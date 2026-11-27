@@ -1134,6 +1134,7 @@
         let lastServerHandCount = 0;
         let initialServerCursorKey = null;
         let serverCursorHasMoved = false;
+        let isLivePythonBackend = false;
         let vfxModuleApi = null;
         let vfxParticleSys = null;
         let lastVfxFrameSec = 0;
@@ -1224,6 +1225,7 @@
             const shouldRenderStageVfx =
                 !isBrowserWebcamMode &&
                 !isCameraHidden &&
+                !isLivePythonBackend &&
                 lastServerHandCount === 0 &&
                 !serverCursorHasMoved;
 
@@ -1339,6 +1341,7 @@
             lastServerHandCount = s.hand_count || 0;
             if (s.delegate) {
                 setTelemetryText('settings-delegate-label', `PYTHON ${s.delegate}`);
+                isLivePythonBackend = true;
             }
 
             // Telemetry values (diffed before DOM write)
@@ -1474,6 +1477,22 @@
             if (lastMouseToggleState !== s.mouse_control_enabled) {
                 updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
                 lastMouseToggleState = s.mouse_control_enabled;
+            }
+            // Sync sensitivity slider from Python backend
+            if (s.sensitivity !== undefined) {
+                const sensSlider = document.getElementById('sensitivity-slider');
+                const sensLabel = document.getElementById('sensitivity-val-label');
+                const sensVal = parseFloat(s.sensitivity).toFixed(2);
+                if (sensSlider && sensSlider.value !== sensVal) { sensSlider.value = sensVal; }
+                if (sensLabel) { sensLabel.textContent = sensVal + 'x'; }
+            }
+            // Sync brightness slider from Python backend
+            if (s.brightness_boost !== undefined) {
+                const brightSlider = document.getElementById('brightness-slider');
+                const brightLabel = document.getElementById('brightness-val-label');
+                const brightVal = parseFloat(s.brightness_boost).toFixed(1);
+                if (brightSlider && brightSlider.value !== brightVal) { brightSlider.value = brightVal; }
+                if (brightLabel) { brightLabel.textContent = brightVal + 'x'; }
             }
 
             // Update left hand card preview only when mappings actually change

@@ -192,6 +192,13 @@ class SingleHandDetector:
         wrist_ratio = 1.02 if was_ext else 1.07
         mcp_ratio = 1.00 if was_ext else 1.04
         ext = (d_tip_wrist > d_pip_wrist * wrist_ratio) and (d_tip_mcp > d_pip_mcp * mcp_ratio)
+        if not ext and name == "index":
+            # Guard against 2D foreshortening when pointing forward toward the webcam
+            z_tip = getattr(tip, "z", 0.0)
+            z_pip = getattr(pip, "z", 0.0)
+            z_mcp = getattr(mcp, "z", 0.0)
+            if abs(z_tip - z_mcp) > 0.04 and z_tip < z_pip and z_tip < z_mcp and d_tip_wrist >= d_pip_wrist * 0.90:
+                ext = True
         self._prev_finger_ext[name] = ext
         return ext
 

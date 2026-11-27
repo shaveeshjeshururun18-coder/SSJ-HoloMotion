@@ -10,6 +10,7 @@ Matches server_app.py's upgraded precision pipeline:
 """
 
 import os
+os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
 import sys
 import threading
 import time
@@ -170,13 +171,23 @@ class AirCommanderApp:
         cam_name = self.camera_names.get(idx, f"Camera {idx}")
         print(f"[AirCommander] Opening {cam_name} (index {idx})...")
 
-        preferred = cv2.CAP_MSMF if idx > 0 else cv2.CAP_DSHOW
-        alt = cv2.CAP_DSHOW if idx > 0 else cv2.CAP_MSMF
-
-        for backend in (preferred, alt, None):
+        # Try MSMF first (HW_TRANSFORMS=0 set at module level): read a frame BEFORE
+        # any cap.set() to avoid ReadSample() error -1072875772 on Windows.
+        # Fall back to DSHOW with MJPG/1280x720 if MSMF fails.
+        for backend, use_msmf in (
+            (cv2.CAP_MSMF, True),
+            (cv2.CAP_DSHOW, False),
+            (None, False),
+        ):
             cap = cv2.VideoCapture(idx) if backend is None else cv2.VideoCapture(idx, backend)
-            if cap is not None and cap.isOpened():
-                # Request MJPG before dimensions/FPS for low-latency 30-60 FPS USB streaming
+            if cap is None or not cap.isOpened():
+                continue
+            ret, _ = cap.read()
+            if not ret:
+                cap.release()
+                continue
+            if not use_msmf:
+                # DSHOW: set MJPG + resolution + FPS after first successful read
                 try:
                     cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
                 except Exception:
@@ -188,11 +199,9 @@ class AirCommanderApp:
                     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
                 except Exception:
                     pass
-                ret, _ = cap.read()
-                if ret:
-                    self.cap = cap
-                    break
-                cap.release()
+            # MSMF: leave defaults intact — already delivers 640x480@30fps cleanly
+            self.cap = cap
+            break
 
         if self.cap is not None and self.cap.isOpened():
             aw = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
@@ -454,6 +463,9 @@ class AirCommanderApp:
                             )
                             self.cursor_active = True
                             self.cursor_last_vision_time = t_inf1
+                        # Release anchor lock immediately when freeze_anchor clears (aborted pinch)
+                        if not cursor_hand.get("anchor_locked", False):
+                            self.input_ctrl.unlock_anchor()
                     else:
                         explicit_clutch = (
                             (primary is not None and primary.get("gesture") == "OPEN_PALM")

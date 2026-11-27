@@ -248,10 +248,10 @@ class KalmanPredictor2D:
     """
     def __init__(
         self,
-        process_noise_pos=1.2e-4,
-        process_noise_vel=2.5e-2,
-        measurement_noise=6.0e-5,
-        max_lead_s=0.020,
+        process_noise_pos=6.0e-4,
+        process_noise_vel=0.65,
+        measurement_noise=1.0e-5,
+        max_lead_s=0.016,
         holdover_s=0.14,
         coast_decay_tau=0.055,
     ):
@@ -267,6 +267,8 @@ class KalmanPredictor2D:
         self.vx = 0.0
         self.y = 0.5
         self.vy = 0.0
+        self.prev_meas_x = 0.5
+        self.prev_meas_y = 0.5
         self.px = [1e-3, 0.0, 1e-1]
         self.py = [1e-3, 0.0, 1e-1]
 
@@ -284,6 +286,8 @@ class KalmanPredictor2D:
         ts = time.perf_counter() if timestamp is None else float(timestamp)
         self.x = float(x)
         self.y = float(y)
+        self.prev_meas_x = self.x
+        self.prev_meas_y = self.y
         self.vx = 0.0
         self.vy = 0.0
         self.px = [1e-4, 0.0, 1e-2]
@@ -291,7 +295,14 @@ class KalmanPredictor2D:
         self.last_update_time = ts
         self.initialized = True
 
-    def _update_axis(self, pos, vel, p, meas, dt):
+    def _update_axis(self, pos, vel, p, prev_meas, meas, dt):
+        # Instantaneous measured velocity to detect abrupt stops or reversals
+        meas_vel = (meas - prev_meas) / max(1e-4, dt)
+        if abs(vel) > 0.12 and ((meas_vel * vel < 0.0) or (abs(meas_vel) < 0.25 * abs(vel))):
+            # Brake residual momentum immediately so fast flicks stop cleanly with zero overshoot
+            braked_vel = max(-6.0, min(6.0, meas_vel * 0.45))
+            return meas, braked_vel, [1e-4, 0.0, 2e-2]
+
         # Predict step: x_pred = pos + vel * dt
         pos_pred = pos + vel * dt
         vel_pred = vel
@@ -342,8 +353,10 @@ class KalmanPredictor2D:
             return self.x, self.y
 
         dt_clamped = min(dt, 0.15)
-        self.x, self.vx, self.px = self._update_axis(self.x, self.vx, self.px, meas_x, dt_clamped)
-        self.y, self.vy, self.py = self._update_axis(self.y, self.vy, self.py, meas_y, dt_clamped)
+        self.x, self.vx, self.px = self._update_axis(self.x, self.vx, self.px, self.prev_meas_x, meas_x, dt_clamped)
+        self.y, self.vy, self.py = self._update_axis(self.y, self.vy, self.py, self.prev_meas_y, meas_y, dt_clamped)
+        self.prev_meas_x = meas_x
+        self.prev_meas_y = meas_y
         self.last_update_time = ts
         return self.x, self.y
 

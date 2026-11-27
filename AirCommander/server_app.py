@@ -20,6 +20,9 @@ if hasattr(sys.stdout, 'reconfigure'):
     except Exception:
         pass
 
+import os
+os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
+
 import threading
 import time
 import urllib.parse
@@ -386,10 +389,15 @@ class VideoCameraEngine:
             self._error_log_times[stage] = now
             print(f"[ServerApp][ERROR] {msg} (total_errors={self.error_count})", file=sys.stderr, flush=True)
 
-    def _configure_capture(self, cap, is_network_stream=False):
-        """Configures low-latency MJPG capture, resolution, FPS, and buffer depth."""
-        if not is_network_stream:
-            # Set MJPG FOURCC *before* width/height/FPS so DirectShow/MSMF selects fast MJPG
+    def _configure_capture(self, cap, is_network_stream=False, is_msmf=False):
+        """Configures low-latency capture, resolution, FPS, and buffer depth.
+
+        For MSMF (HW_TRANSFORMS=0): Do NOT set FOURCC/FPS/BUFFERSIZE before first
+        read — it triggers ReadSample() error -1072875772. Only set after frames flow.
+        For DSHOW / network: set MJPG + 640x480 + FPS=60 + BUFFERSIZE=1 as before.
+        """
+        if not is_network_stream and not is_msmf:
+            # Set MJPG FOURCC *before* width/height/FPS so DirectShow selects fast MJPG
             try:
                 cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
             except Exception:
@@ -402,10 +410,16 @@ class VideoCameraEngine:
                 cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)
             except Exception:
                 pass
-        try:
-            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        except Exception:
-            pass
+            try:
+                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            except Exception:
+                pass
+        elif is_network_stream:
+            try:
+                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            except Exception:
+                pass
+        # For MSMF: leave defaults intact — it already delivers 640x480@30fps cleanly.
 
         actual_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 640)
         actual_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 480)
@@ -442,33 +456,48 @@ class VideoCameraEngine:
                 except Exception:
                     idx = 0
 
-                preferred_backend = cv2.CAP_MSMF if idx > 0 else cv2.CAP_DSHOW
-                alt_backend = cv2.CAP_DSHOW if idx > 0 else cv2.CAP_MSMF
-
-                for backend in (preferred_backend, alt_backend, None):
+                # Try MSMF first (HW_TRANSFORMS=0 is set at module level): read a frame
+                # BEFORE any cap.set() calls to avoid ReadSample() error -1072875772.
+                # Fall back to DSHOW with MJPG if MSMF fails or gives 0 frames.
+                for backend, use_msmf in (
+                    (cv2.CAP_MSMF, True),
+                    (cv2.CAP_DSHOW, False),
+                    (None, False),
+                ):
                     cap = cv2.VideoCapture(idx) if backend is None else cv2.VideoCapture(idx, backend)
-                    if cap is not None and cap.isOpened():
-                        self._configure_capture(cap, is_network_stream=False)
-                        ret, _ = cap.read()
-                        if ret:
-                            break
+                    if cap is None or not cap.isOpened():
+                        cap = None
+                        continue
+                    # For MSMF: read first to let driver negotiate, then log format
+                    ret, _ = cap.read()
+                    if not ret:
                         cap.release()
                         cap = None
+                        continue
+                    self._configure_capture(cap, is_network_stream=False, is_msmf=use_msmf)
+                    break
 
                 if (cap is None or not cap.isOpened()) and idx != 0:
                     print(f"[ServerApp] Camera {idx} failed to open. Trying fallback Camera 0...")
-                    for backend in (cv2.CAP_DSHOW, cv2.CAP_MSMF, None):
+                    for backend, use_msmf in (
+                        (cv2.CAP_MSMF, True),
+                        (cv2.CAP_DSHOW, False),
+                        (None, False),
+                    ):
                         cap = cv2.VideoCapture(0) if backend is None else cv2.VideoCapture(0, backend)
-                        if cap is not None and cap.isOpened():
-                            self._configure_capture(cap, is_network_stream=False)
-                            ret, _ = cap.read()
-                            if ret:
-                                target = 0
-                                break
+                        if cap is None or not cap.isOpened():
+                            cap = None
+                            continue
+                        ret, _ = cap.read()
+                        if not ret:
                             cap.release()
                             cap = None
+                            continue
+                        self._configure_capture(cap, is_network_stream=False, is_msmf=use_msmf)
+                        target = 0
+                        break
             if is_network_stream and cap is not None and cap.isOpened():
-                self._configure_capture(cap, is_network_stream=True)
+                self._configure_capture(cap, is_network_stream=True, is_msmf=False)
 
             self.cap = cap
             self.camera_idx = target
@@ -752,6 +781,9 @@ class VideoCameraEngine:
                     )
                     self.cursor_active = True
                     self.cursor_last_vision_time = now
+                # Release anchor lock immediately when freeze_anchor clears (aborted pinch)
+                if not freeze_anchor:
+                    self.input_ctrl.unlock_anchor()
             else:
                 # If user explicitly opened palm (resting clutch) or paused, stop steering immediately
                 explicit_clutch = (
@@ -1431,7 +1463,8 @@ class SilentThreadingHTTPServer(ThreadingHTTPServer):
 
 def _init_camera_async():
     global camera_engine
-    with open('camera_init.log', 'w', encoding='utf-8') as f:
+    _log_path = os.path.join(BASE_DIR, 'camera_init.log')
+    with open(_log_path, 'w', encoding='utf-8') as f:
         f.write("[ServerApp] Starting _init_camera_async...\n")
         f.flush()
         try:
