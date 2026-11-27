@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSJ HoloMotion | Dual-Hand In-Air Desktop Studio</title>
+    <link rel="icon" type="image/png" href="assets/icons/logo-256x256-transparent.png">
+    
+    <!-- Google Fonts: Inter, JetBrains Mono, Archivo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Archivo:wght@600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tailwind Theme Config from UX Pilot Design System -->
+    <script>
+        tailwind.config = {
+            darkMode: ['class', '[data-theme="dark"]'],
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#EDEAE4',
+                        lilac: '#DEC5F8',
+                        ink: '#170B3B',
+                        darkBg: '#0e0824',
+                        darkCard: '#1a103d',
+                        neon: '#C8FF00',
+                        neonHover: '#b5e600',
+                        magenta: '#F43F5E',
+                        accentPurple: '#7E22CE',
+                        pillYellow: '#d9f99d',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        display: ['Archivo', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'brutal': '0 3px 0 0 #170B3B',
+                        'brutal-lg': '0 6px 0 0 #170B3B',
+                        'brutal-neon': '0 4px 0 0 #C8FF00',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg-color: #EDEAE4;
+            --text-color: #170B3B;
+            --lilac-color: #DEC5F8;
+            --card-bg: #FFFFFF;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0e0824;
+            --text-color: #f3f4f6;
+            --lilac-color: #241452;
+            --card-bg: #1a103d;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        /* Striped ruler border from UX Pilot */
+        .ruler-ticks {
+            background-image: repeating-linear-gradient(
+                to right,
+                #6B21A8 0px,
+                #6B21A8 2px,
+                transparent 2px,
+                transparent 9px
+            );
+            background-size: 100% 10px;
+            background-repeat: repeat-x;
+        }
+        [data-theme="dark"] .ruler-ticks {
+            background-image: repeating-linear-gradient(
+                to right,
+                #C8FF00 0px,
+                #C8FF00 2px,
+                transparent 2px,
+                transparent 9px
+            );
+        }
+
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #EDEAE4;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #C4B5FD;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #170B3B;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col antialiased selection:bg-neon selection:text-ink">
+
+    <!-- STICKY HEADER -->
+    <header class="sticky top-0 z-40 bg-cream/95 dark:bg-[#0e0824]/95 backdrop-blur-md border-b-2 border-ink transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 py-3 flex items-center justify-between">
+            
+            <!-- Brand Logo: Transparent S Logo + SSJ HOLOMOTION -->
+            <a href="#" class="flex items-center gap-3 group focus:outline-none">
+                <div class="w-10 h-10 flex items-center justify-center transition-transform group-hover:scale-110">
+                    <img src="assets/icons/logo-256x256-transparent.png" alt="SSJ HoloMotion Logo" class="w-9 h-9 object-contain dark:brightness-0 dark:invert">
+                </div>
+                <div>
+                    <span class="font-black text-xl tracking-tight text-ink dark:text-white block leading-none">SSJ HOLOMOTION</span>
+                    <span class="text-[10px] font-mono text-purple-700 dark:text-neon uppercase tracking-wider font-bold">Dual-Hand Air Studio</span>
+                </div>
+            </a>
+
+            <!-- Center Pills (UX Pilot yellow pill buttons) -->
+            <div class="hidden md:flex items-center gap-2.5 text-xs font-bold text-ink">
+                <span class="bg-neon px-3 py-1.5 rounded-full border border-ink shadow-brutal flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                    <span>Dual-Hand Tracking</span>
+                </span>
+                
+                <span class="bg-[#DEC5F8] dark:bg-[#341b6b] dark:text-white px-3 py-1.5 rounded-full border border-ink shadow-brutal flex items-center gap-1.5 font-mono">
+                    <span>⚡ 60 FPS Zero-Lag</span>
+                </span>
+
+                <span class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded-full border border-ink shadow-brutal flex items-center gap-1.5 font-mono">
+                    <span>🎯 1€ Sub-Pixel</span>
+                </span>
+            </div>
+
+            <!-- Right Controls: Dark Mode, Sound, Account -->
+            <div class="flex items-center gap-3">
+                <!-- Theme Toggle Button -->
+                <button id="theme-toggle" onclick="toggleTheme()" title="Toggle Theme" class="bg-white dark:bg-ink text-ink dark:text-white font-bold text-xs px-3.5 py-2 rounded-full border-2 border-ink shadow-brutal hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center gap-1.5 cursor-pointer">
+                    <span id="theme-icon">🌙</span>
+                    <span id="theme-text" class="hidden sm:inline">Dark</span>
+                </button>
+
+                <!-- Audio Toggle -->
+                <button onclick="toggleSoundFeedback()" title="Audio Feedback" class="bg-white dark:bg-ink text-ink dark:text-white font-bold text-xs p-2 rounded-full border-2 border-ink shadow-brutal hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                    <span id="audio-icon">🔊</span>
+                </button>
+
+                <!-- Credits Pill -->
+                <div class="hidden lg:flex items-center gap-1.5 bg-white dark:bg-ink px-3 py-1.5 rounded-full border-2 border-ink shadow-brutal text-xs font-mono">
+                    <span class="w-2 h-2 rounded-full bg-neon"></span>
+                    <span class="font-extrabold text-ink dark:text-white">80</span>
+                    <span class="text-ink/50 dark:text-white/50 font-bold">/80</span>
+                </div>
+
+                <!-- Orange User Avatar Circle S with Logo -->
+                <button onclick="openSettingsModal()" title="Settings & Hardware Calibration" class="w-10 h-10 rounded-full bg-[#EA580C] text-white font-black text-base flex items-center justify-center border-2 border-ink shadow-brutal hover:scale-105 transition-transform cursor-pointer p-1.5">
+                    <img src="assets/icons/logo-256x256-transparent.png" alt="S Account" class="w-full h-full object-contain brightness-0 invert">
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- HERO STATUS BAR (UX Pilot Lilac Header) -->
+    <section class="bg-lilac dark:bg-[#1a0f38] relative border-b-2 border-ink py-4 px-4 sm:px-6 transition-colors">
+        <!-- Ruler pattern -->
+        <div class="absolute top-0 left-0 right-0 h-2.5 ruler-ticks opacity-85"></div>
+        
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pt-2">
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-display font-black text-2xl sm:text-3xl tracking-tight text-ink dark:text-white uppercase">
+                        In-Air Dual-Hand Desktop Controller
+                    </h1>
+                    <span class="bg-neon text-ink text-[11px] font-black px-2 py-0.5 rounded border border-ink uppercase">v3.2 PRO</span>
+                </div>
+                <p class="text-ink/80 dark:text-white/80 text-xs sm:text-sm font-medium mt-1">
+                    Direct Windows cursor control with Right Hand (Steering & Clicks) + Left Hand (Smooth Scroll, Volume & Hotkeys).
+                </p>
+            </div>
+
+            <!-- Live Engine Telemetry Strip -->
+            <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-bold">
+                <span id="telemetry-fps" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-emerald-600 dark:text-neon">
+                    FPS: 60.0
+                </span>
+                <span id="telemetry-hands" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-purple-700 dark:text-purple-300">
+                    HANDS: 2 DETECTED
+                </span>
+                <span id="telemetry-pos" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal">
+                    CURSOR: (960, 540)
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- MAIN STUDIO WORKSPACE (Camera Viewport + Dual Hand Controls) -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- LEFT COLUMN: BIG CAMERA VIEWPORT (8 of 12 cols) -->
+            <div class="lg:col-span-8 flex flex-col gap-3">
+                
+                <!-- Viewport Toolbar (Mode Toggles, Camera Picker, Mirror) -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-3 flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
+                    
+                    <!-- Left: Camera Selection Dropdown -->
+                    <div class="flex items-center gap-2">
+                        <label for="camera-select" class="text-ink/70 dark:text-gray-300">Webcam:</label>
+                        <select id="camera-select" onchange="switchCamera(this.value)" class="bg-cream dark:bg-ink text-ink dark:text-white font-bold px-3 py-1.5 rounded border border-ink focus:outline-none cursor-pointer">
+                            <option value="0">📷 Camera 0 (Logi HD WebCam)</option>
+                            <option value="1">📷 Camera 1 (Secondary)</option>
+                        </select>
+                    </div>
+
+                    <!-- Center: Viewport Size Toggles -->
+                    <div class="flex items-center gap-1.5 bg-cream dark:bg-ink p-1 rounded-lg border border-ink">
+                        <button onclick="setCameraSize('cinema')" id="btn-size-cinema" class="px-3 py-1 rounded bg-neon text-ink font-bold shadow-sm transition-all cursor-pointer">
+                            Cinema Wide
+                        </button>
+                        <button onclick="setCameraSize('standard')" id="btn-size-standard" class="px-3 py-1 rounded text-ink dark:text-white font-medium hover:bg-white/50 transition-all cursor-pointer">
+                            Standard
+                        </button>
+                        <button onclick="toggleCameraHide()" id="btn-size-hide" class="px-3 py-1 rounded text-ink dark:text-white font-medium hover:bg-white/50 transition-all cursor-pointer flex items-center gap-1">
+                            <span id="hide-icon">👁️</span>
+                            <span id="hide-text">Hide</span>
+                        </button>
+                    </div>
+
+                    <!-- Right: Mirror Flip & Live Stream Badge -->
+                    <div class="flex items-center gap-2">
+                        <button onclick="toggleMirrorFeed()" class="bg-cream dark:bg-ink hover:bg-gray-200 dark:hover:bg-gray-800 text-ink dark:text-white font-bold px-3 py-1.5 rounded border border-ink transition-colors cursor-pointer flex items-center gap-1">
+                            <span>🪞</span>
+                            <span>Flip Mirror</span>
+                        </button>
+                        <span id="stream-status-badge" class="bg-emerald-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink">
+                            60 FPS MJPEG
+                        </span>
+                    </div>
+                </div>
+
+                <!-- CAMERA DISPLAY FRAME (BIG VIEWPORT) -->
+                <div id="camera-display-box" class="relative bg-black rounded-2xl border-2 border-ink shadow-brutal-lg overflow-hidden w-full aspect-video flex items-center justify-center transition-all duration-300">
+                    
+                    <!-- MJPEG High-Speed Video Stream -->
+                    <img id="mjpeg-stream" src="/video_feed" alt="SSJ HoloMotion Camera Feed" class="w-full h-full object-cover" onerror="handleStreamError(this)" onload="handleStreamLoaded(this)">
+                    
+                    <!-- Stealth Mode Overlay (When camera is hidden) -->
+                    <div id="stealth-mode-overlay" class="hidden absolute inset-0 bg-[#0e0824]/95 flex flex-col items-center justify-center text-center p-6 space-y-3 z-30">
+                        <span class="text-6xl animate-bounce">🖐️</span>
+                        <h3 class="font-display font-black text-2xl text-white uppercase tracking-tight">Stealth Mode Active</h3>
+                        <p class="text-xs text-gray-300 max-w-sm">Hand gestures are actively tracking your desktop cursor in zero-CPU background mode.</p>
+                        <button onclick="toggleCameraHide()" class="bg-neon text-ink font-bold text-xs px-6 py-3 rounded border-2 border-ink shadow-brutal hover:bg-neonHover transition-all cursor-pointer">
+                            Restore Camera Preview
+                        </button>
+                    </div>
+
+                    <!-- In-Camera Real-Time Dual Hand Badges -->
+                    <div class="absolute top-4 left-4 z-20 pointer-events-none flex flex-col gap-2">
+                        <!-- Right Hand Indicator -->
+                        <div class="bg-ink/85 backdrop-blur-md text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2 shadow-lg">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#00FFC8] animate-pulse"></span>
+                            <span id="cam-right-badge">RIGHT: POINT (STEERING)</span>
+                        </div>
+                        <!-- Left Hand Indicator -->
+                        <div class="bg-ink/85 backdrop-blur-md text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2 shadow-lg">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#F43F5E] animate-pulse"></span>
+                            <span id="cam-left-badge">LEFT: NAVIGATOR READY</span>
+                        </div>
+                    </div>
+
+                    <!-- In-Camera Bottom Pill -->
+                    <div class="absolute bottom-4 left-4 right-4 z-20 pointer-events-none flex justify-between items-center text-xs font-mono">
+                        <div class="bg-ink/90 backdrop-blur-md text-white px-4 py-1.5 rounded-full border border-white/20 flex items-center gap-2">
+                            <span class="text-neon">⚡</span>
+                            <span id="camera-active-gesture">Active: POINT</span>
+                        </div>
+                        <div class="bg-ink/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/20">
+                            <span id="cam-cursor-coords">Cursor: (960, 540)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Viewport Status Note -->
+                <div class="text-ink/60 dark:text-gray-400 text-xs font-medium flex items-center justify-between px-2">
+                    <span>💡 Tip: Hold index fingertip up to steer mouse. Pinch thumb + index to left click.</span>
+                    <span class="font-mono text-[11px]">DirectShow · Buffer=1 · Low Latency</span>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: DUAL-HAND INTERACTION PANEL (4 of 12 cols) -->
+            <div class="lg:col-span-4 flex flex-col gap-4">
+                
+                <!-- HAND 1: RIGHT HAND (DOMINANT CURSOR) -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 transition-colors">
+                    <div class="flex items-center justify-between pb-3 border-b border-ink/15 dark:border-white/15">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-[#00FFC8]"></span>
+                            <h2 class="font-display font-black text-sm text-ink dark:text-white uppercase tracking-tight">Right Hand · Cursor Steering</h2>
+                        </div>
+                        <span id="right-gesture-pill" class="bg-neon text-ink text-[10px] font-black font-mono px-2 py-0.5 rounded border border-ink">POINT</span>
+                    </div>
+
+                    <div class="py-3 space-y-3">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-bold text-ink dark:text-gray-300">Active Action:</span>
+                            <span id="right-action-desc" class="font-mono font-bold text-purple-700 dark:text-neon">Sub-Pixel Steering</span>
+                        </div>
+
+                        <!-- Sensitivity Slider with Live Readout -->
+                        <div class="space-y-1.5 pt-1">
+                            <div class="flex justify-between items-center text-xs font-bold">
+                                <span class="text-ink dark:text-white">Cursor Sensitivity</span>
+                                <span id="sensitivity-val-label" class="font-mono text-purple-700 dark:text-neon bg-cream dark:bg-ink px-2 py-0.5 rounded border border-ink/40">1.25x</span>
+                            </div>
+                            <input type="range" id="sensitivity-slider" min="0.4" max="3.0" step="0.05" value="1.25" oninput="updateSensitivity(this.value)" class="w-full accent-neon cursor-pointer">
+                            <div class="flex justify-between text-[10px] font-mono text-gray-500">
+                                <span>Precision (0.4x)</span>
+                                <span>Default (1.25x)</span>
+                                <span>Fast (3.0x)</span>
+                            </div>
+                        </div>
+
+                        <!-- Mouse Control Toggle -->
+                        <div class="flex items-center justify-between pt-2 border-t border-ink/10 dark:border-white/10">
+                            <div>
+                                <span class="text-xs font-bold text-ink dark:text-white block">Mouse Injection</span>
+                                <span class="text-[10px] text-gray-500">Control Windows pointer</span>
+                            </div>
+                            <button id="switch-mouse-btn" onclick="toggleMouseControl()" class="w-11 h-6 bg-emerald-500 rounded-full relative p-0.5 transition-colors cursor-pointer">
+                                <div id="switch-mouse-knob" class="w-5 h-5 bg-white rounded-full translate-x-5 transition-transform shadow-sm"></div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HAND 2: LEFT HAND (NAVIGATOR & HOTKEYS) -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 transition-colors">
+                    <div class="flex items-center justify-between pb-3 border-b border-ink/15 dark:border-white/15">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-[#F43F5E]"></span>
+                            <h2 class="font-display font-black text-sm text-ink dark:text-white uppercase tracking-tight">Left Hand · Navigator</h2>
+                        </div>
+                        <span id="left-gesture-pill" class="bg-[#DEC5F8] dark:bg-purple-900 text-ink dark:text-white text-[10px] font-black font-mono px-2 py-0.5 rounded border border-ink">READY</span>
+                    </div>
+
+                    <div class="py-3 space-y-2.5 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-ink dark:text-gray-300">✌️ Peace Wave:</span>
+                            <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">Inertial Wheel Scroll</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-ink dark:text-gray-300">🤙 Shaka Sign:</span>
+                            <span class="font-mono font-bold text-blue-600 dark:text-blue-400">Master Volume Up/Down</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-ink dark:text-gray-300">🖐️ Open Palm:</span>
+                            <span class="font-mono font-bold text-amber-600 dark:text-amber-400">Show Desktop (Win+D)</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-ink dark:text-gray-300">🖖 3-Fingers:</span>
+                            <span class="font-mono font-bold text-purple-600 dark:text-purple-400">Switch Apps (Alt+Tab)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HARDWARE QUICK SHORTCUT ACTIONS -->
+                <div class="bg-cream dark:bg-ink/50 rounded-xl border-2 border-ink shadow-brutal p-4 space-y-2">
+                    <span class="text-xs font-mono font-black text-ink dark:text-white uppercase tracking-wider block mb-2">Instant Quick Actions</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="togglePauseTracking()" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span id="pause-btn-icon">⏸️</span>
+                            <span id="pause-btn-text">Air Clutch</span>
+                        </button>
+                        <button onclick="triggerHotkey('desktop')" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>🖥️</span>
+                            <span>Desktop</span>
+                        </button>
+                        <button onclick="triggerHotkey('alttab')" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>🔄</span>
+                            <span>Alt+Tab</span>
+                        </button>
+                        <button onclick="openSettingsModal()" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>⚙️</span>
+                            <span>Settings</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- GESTURE MASTER REFERENCE GRID -->
+        <section class="mt-8 pt-6 border-t-2 border-ink">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-black text-lg text-ink dark:text-white uppercase tracking-tight flex items-center gap-2">
+                    <span>🖐️</span>
+                    <span>Dual-Hand Gesture Master Reference</span>
+                </h3>
+                <span class="text-xs font-mono text-ink/70 dark:text-gray-400">Zero-Learning Curve Air Controls</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                
+                <!-- Card 1: Index Point -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl">☝️</span>
+                            <span class="bg-[#00FFC8] text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">RIGHT</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-ink dark:text-white">Index Point</h4>
+                        <p class="text-xs text-ink/70 dark:text-gray-300 mt-1 leading-relaxed">
+                            Extend index finger to steer mouse cursor with 1€ adaptive filtering across monitor.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Card 2: Thumb Pinch -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl">🤏</span>
+                            <span class="bg-[#00FFC8] text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">RIGHT</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-ink dark:text-white">Index Pinch</h4>
+                        <p class="text-xs text-ink/70 dark:text-gray-300 mt-1 leading-relaxed">
+                            Pinch thumb & index tip together for instant Left Click with anti-drift anchor lock.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Card 3: Middle Pinch -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl">✌️</span>
+                            <span class="bg-[#00FFC8] text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">RIGHT</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-ink dark:text-white">Middle Pinch</h4>
+                        <p class="text-xs text-ink/70 dark:text-gray-300 mt-1 leading-relaxed">
+                            Pinch thumb & middle fingertip together to trigger Windows Context Menu (Right Click).
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Card 4: Fist Drag -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl">✊</span>
+                            <span class="bg-[#00FFC8] text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">RIGHT</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-ink dark:text-white">Closed Fist Drag</h4>
+                        <p class="text-xs text-ink/70 dark:text-gray-300 mt-1 leading-relaxed">
+                            Close your fist tight to grab and drag windows, tabs, files, or sliders. Open hand to drop.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Card 5: Left Hand Peace Scroll -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl">✌️</span>
+                            <span class="bg-[#F43F5E] text-white text-[10px] font-mono font-black px-2 py-0.5 rounded">LEFT</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-ink dark:text-white">Two-Finger Scroll</h4>
+                        <p class="text-xs text-ink/70 dark:text-gray-300 mt-1 leading-relaxed">
+                            Hold left hand with two fingers up and wave up or down to scroll web pages effortlessly.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Card 6: Left Hand Shaka Volume -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl">🤙</span>
+                            <span class="bg-[#F43F5E] text-white text-[10px] font-mono font-black px-2 py-0.5 rounded">LEFT</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-ink dark:text-white">Shaka Volume</h4>
+                        <p class="text-xs text-ink/70 dark:text-gray-300 mt-1 leading-relaxed">
+                            Extend thumb and pinky on left hand. Moving hand up increases master volume; down lowers it.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Card 7: Open Palm Desktop -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl">🖐️</span>
+                            <span class="bg-[#F43F5E] text-white text-[10px] font-mono font-black px-2 py-0.5 rounded">LEFT</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-ink dark:text-white">Open Palm Desktop</h4>
+                        <p class="text-xs text-ink/70 dark:text-gray-300 mt-1 leading-relaxed">
+                            Hold left hand open for 0.8s to instantly minimize all apps and Show Desktop (Win+D).
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Card 8: Dual Hand Pinch Zoom -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl">🤏🤏</span>
+                            <span class="bg-neon text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">BOTH</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-ink dark:text-white">Dual Pinch Zoom</h4>
+                        <p class="text-xs text-ink/70 dark:text-gray-300 mt-1 leading-relaxed">
+                            Pinch both hands simultaneously and spread apart to Zoom In, or bring together to Zoom Out.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="mt-auto border-t-2 border-ink bg-white dark:bg-darkCard py-4 px-4 sm:px-6 transition-colors">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono">
+            <div class="flex items-center gap-2">
+                <img src="assets/icons/logo-256x256-transparent.png" alt="SSJ Logo" class="w-5 h-5 object-contain dark:brightness-0 dark:invert">
+                <span class="font-bold text-ink dark:text-white">SSJ HOLOMOTION PRO © 2026</span>
+                <span class="text-gray-400">·</span>
+                <span class="text-gray-500">UX Pilot Windows Studio</span>
+            </div>
+            <div class="flex items-center gap-4 text-ink/70 dark:text-gray-300">
+                <span>DirectShow Video Engine</span>
+                <span>•</span>
+                <span>Sub-Pixel 1€ Filter</span>
+                <span>•</span>
+                <span>Dual-Hand AI Model</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- SETTINGS & HARDWARE MODAL -->
+    <div id="settings-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-cream dark:bg-darkCard w-full max-w-lg rounded-2xl border-2 border-ink shadow-brutal-lg p-6 relative">
+            <div class="flex items-center justify-between pb-4 border-b-2 border-ink">
+                <div class="flex items-center gap-2.5">
+                    <img src="assets/icons/logo-256x256-transparent.png" alt="Settings" class="w-7 h-7 object-contain dark:brightness-0 dark:invert">
+                    <h3 class="font-display font-black text-lg text-ink dark:text-white uppercase tracking-tight">Studio Settings</h3>
+                </div>
+                <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-white dark:bg-ink border-2 border-ink flex items-center justify-center text-sm font-bold shadow-sm hover:scale-105 cursor-pointer">✕</button>
+            </div>
+
+            <div class="py-4 space-y-4 text-xs font-medium">
+                <div>
+                    <label class="font-bold text-ink dark:text-white block mb-1">Active AI Model</label>
+                    <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono">
+                        <span>hand_landmarker.task (MediaPipe)</span>
+                        <span class="text-emerald-500 font-bold">LOADED</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="font-bold text-ink dark:text-white block mb-1">Inference Resolution</label>
+                    <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono">
+                        <span>480 x 270 (Fast 60 FPS Mode)</span>
+                        <span class="text-neon bg-ink px-2 py-0.5 rounded text-[10px]">ULTRA-LOW LATENCY</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-ink/15 dark:border-white/15">
+                    <div>
+                        <span class="font-bold text-ink dark:text-white block">Audio Clicks & Sounds</span>
+                        <span class="text-gray-500 text-[11px]">Play subtle clicks on air pinch</span>
+                    </div>
+                    <button onclick="toggleSoundFeedback()" class="bg-neon text-ink font-bold px-3 py-1.5 rounded border border-ink shadow-sm cursor-pointer">
+                        Toggle
+                    </button>
+                </div>
+            </div>
+
+            <div class="pt-4 border-t-2 border-ink flex justify-end">
+                <button onclick="closeSettingsModal()" class="bg-neon hover:bg-neonHover text-ink font-bold text-xs px-6 py-2.5 rounded border-2 border-ink shadow-brutal cursor-pointer">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT APP LOGIC -->
+    <script>
+        const API_BASE = (window.location.protocol === 'file:' || !window.location.host) ? 'http://127.0.0.1:8765' : '';
+
+        // Initialize stream source with API_BASE
+        window.addEventListener('DOMContentLoaded', () => {
+            const streamImg = document.getElementById('mjpeg-stream');
+            if (streamImg && API_BASE) {
+                streamImg.src = API_BASE + '/video_feed';
+            }
+        });
+
+        // Theme Toggle
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme') || 'light';
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            document.getElementById('theme-icon').textContent = next === 'dark' ? '☀️' : '🌙';
+            document.getElementById('theme-text').textContent = next === 'dark' ? 'Light' : 'Dark';
+        }
+
+        // Camera Viewport Size Modes
+        let isCameraHidden = false;
+        function setCameraSize(mode) {
+            const box = document.getElementById('camera-display-box');
+            const btnCinema = document.getElementById('btn-size-cinema');
+            const btnStandard = document.getElementById('btn-size-standard');
+
+            if (mode === 'cinema') {
+                box.className = "relative bg-black rounded-2xl border-2 border-ink shadow-brutal-lg overflow-hidden w-full aspect-video flex items-center justify-center transition-all duration-300";
+                btnCinema.className = "px-3 py-1 rounded bg-neon text-ink font-bold shadow-sm transition-all cursor-pointer";
+                btnStandard.className = "px-3 py-1 rounded text-ink dark:text-white font-medium hover:bg-white/50 transition-all cursor-pointer";
+            } else if (mode === 'standard') {
+                box.className = "relative bg-black rounded-2xl border-2 border-ink shadow-brutal-lg overflow-hidden w-full aspect-[4/3] max-h-[500px] flex items-center justify-center transition-all duration-300";
+                btnStandard.className = "px-3 py-1 rounded bg-neon text-ink font-bold shadow-sm transition-all cursor-pointer";
+                btnCinema.className = "px-3 py-1 rounded text-ink dark:text-white font-medium hover:bg-white/50 transition-all cursor-pointer";
+            }
+        }
+
+        function toggleCameraHide() {
+            isCameraHidden = !isCameraHidden;
+            const overlay = document.getElementById('stealth-mode-overlay');
+            const streamImg = document.getElementById('mjpeg-stream');
+            const hideText = document.getElementById('hide-text');
+            const hideIcon = document.getElementById('hide-icon');
+
+            if (isCameraHidden) {
+                overlay.classList.remove('hidden');
+                streamImg.classList.add('opacity-0');
+                hideText.textContent = "Show";
+                hideIcon.textContent = "👁️‍🗨️";
+            } else {
+                overlay.classList.add('hidden');
+                streamImg.classList.remove('opacity-0');
+                hideText.textContent = "Hide";
+                hideIcon.textContent = "👁️";
+            }
+        }
+
+        // High-Speed Polling for Telemetry & Dual-Hand Status (every 100ms)
+        async function pollStatus() {
+            try {
+                const res = await fetch(API_BASE + '/api/status');
+                if (res.ok) {
+                    const s = await res.json();
+                    
+                    // Main Telemetry
+                    document.getElementById('telemetry-fps').textContent = `FPS: ${s.fps}`;
+                    document.getElementById('telemetry-hands').textContent = `HANDS: ${s.hand_count || 1} DETECTED`;
+                    document.getElementById('telemetry-pos').textContent = `CURSOR: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
+                    document.getElementById('cam-cursor-coords').textContent = `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
+                    document.getElementById('camera-active-gesture').textContent = `Active: ${s.active_gesture || 'POINT'}`;
+
+                    // Hand 1 (Right Hand) Status
+                    const prim = s.primary_hand || {};
+                    const primGesture = prim.gesture || s.active_gesture || "IDLE";
+                    document.getElementById('right-gesture-pill').textContent = primGesture;
+                    document.getElementById('cam-right-badge').textContent = `RIGHT: ${primGesture}`;
+                    if (s.action_desc) {
+                        document.getElementById('right-action-desc').textContent = s.action_desc;
+                    }
+
+                    // Hand 2 (Left Hand) Status
+                    const sec = s.secondary_hand || {};
+                    const secGesture = sec.gesture || (s.hand_count > 1 ? "ACTIVE" : "READY");
+                    document.getElementById('left-gesture-pill').textContent = secGesture;
+                    document.getElementById('cam-left-badge').textContent = `LEFT: ${secGesture}`;
+
+                    // Sliders & Toggles
+                    updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
+                    
+                    // Pause Button State
+                    if (s.is_paused) {
+                        document.getElementById('pause-btn-text').textContent = "Resume";
+                        document.getElementById('pause-btn-icon').textContent = "▶️";
+                    } else {
+                        document.getElementById('pause-btn-text').textContent = "Air Clutch";
+                        document.getElementById('pause-btn-icon').textContent = "⏸️";
+                    }
+                }
+            } catch (e) {}
+        }
+        setInterval(pollStatus, 100);
+
+        function updateToggleBtn(btnId, knobId, isOn) {
+            const btn = document.getElementById(btnId);
+            const knob = document.getElementById(knobId);
+            if (!btn || !knob) return;
+            if (isOn) {
+                btn.className = "w-11 h-6 bg-emerald-500 rounded-full relative p-0.5 transition-colors cursor-pointer";
+                knob.className = "w-5 h-5 bg-white rounded-full translate-x-5 transition-transform shadow-sm";
+            } else {
+                btn.className = "w-11 h-6 bg-gray-400 rounded-full relative p-0.5 transition-colors cursor-pointer";
+                knob.className = "w-5 h-5 bg-white rounded-full translate-x-0 transition-transform shadow-sm";
+            }
+        }
+
+        // Hardware API Calls
+        async function switchCamera(idx) {
+            try {
+                await fetch(API_BASE + `/api/set_camera?idx=${idx}`);
+                document.getElementById('mjpeg-stream').src = API_BASE + `/video_feed?t=${Date.now()}`;
+            } catch(e) {}
+        }
+        async function togglePauseTracking() { fetch(API_BASE + '/api/toggle_pause'); }
+        async function toggleMouseControl() { fetch(API_BASE + '/api/toggle_mouse'); }
+        async function toggleSoundFeedback() { fetch(API_BASE + '/api/toggle_sound'); }
+        async function toggleMirrorFeed() { fetch(API_BASE + '/api/toggle_mirror'); }
+        async function updateSensitivity(v) {
+            document.getElementById('sensitivity-val-label').textContent = v + 'x';
+            fetch(API_BASE + `/api/set_sensitivity?val=${v}`);
+        }
+        async function triggerHotkey(action) {
+            // Hotkey triggers via status or server
+            if (action === 'desktop') {
+                fetch(API_BASE + '/api/hotkey?action=desktop');
+            } else if (action === 'alttab') {
+                fetch(API_BASE + '/api/hotkey?action=alttab');
+            }
+        }
+
+        function handleStreamError(img) {
+            document.getElementById('stream-status-badge').textContent = 'RECONNECTING...';
+            document.getElementById('stream-status-badge').className = 'bg-amber-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+            setTimeout(() => {
+                const target = img || document.getElementById('mjpeg-stream');
+                if (target) {
+                    target.src = API_BASE + '/video_feed?t=' + Date.now();
+                }
+            }, 800);
+        }
+        function handleStreamLoaded() {
+            document.getElementById('stream-status-badge').textContent = 'LIVE WEBCAM';
+            document.getElementById('stream-status-badge').className = 'bg-emerald-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+        }
+
+        // Modals
+        function openSettingsModal() { 
+            const m = document.getElementById('settings-modal');
+            m.classList.remove('opacity-0', 'pointer-events-none'); 
+        }
+        function closeSettingsModal() { 
+            const m = document.getElementById('settings-modal');
+            m.classList.add('opacity-0', 'pointer-events-none'); 
+        }
+    </script>
+</body>
+</html>

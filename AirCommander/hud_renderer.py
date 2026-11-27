@@ -1,0 +1,387 @@
+"""
+SSJ HoloMotion - Doctor Strange Mystic Sorcerer & Cyberpunk HUD Renderer.
+Renders authentic Marvel Doctor Strange / Ancient One Tao Mandalas (Mystic Spell Circles),
+rotating sacred geometry, fiery ember sparks, and real-time gesture spellcraft.
+Optimized for ultra-high FPS (>1000 FPS draw time) with vectorized OpenCV.
+"""
+
+import math
+import random
+import time
+import cv2
+import numpy as np
+
+
+class ModernHUDRenderer:
+    """
+    High-Performance Visual Overlay Engine.
+    Supports Doctor Strange Eldritch Tao Mandalas and Cyberpunk Neon telemetry.
+    """
+    def __init__(self):
+        # Active Visual Theme: "DOCTOR_STRANGE" (Default) or "CYBERPUNK"
+        self.visual_theme = "DOCTOR_STRANGE"
+
+        # Doctor Strange Eldritch Color Palette (BGR)
+        self.C_WHITE_HOT = (210, 245, 255)    # Intense Core White-Gold
+        self.C_RADIANT_GOLD = (30, 205, 255)  # Pure Marvel Eldritch Gold
+        self.C_FIRE_ORANGE = (0, 135, 255)    # Burning Sorcery Orange
+        self.C_EMBER_RED = (10, 45, 210)      # Outer Rim Crimson Glow
+        self.C_GLOW_HALO = (0, 30, 120)       # Ambient Heat Aura
+
+        # Cyberpunk Palette (BGR)
+        self.COLOR_BG_CARD = (18, 18, 24)
+        self.COLOR_CYAN = (250, 220, 0)
+        self.COLOR_EMERALD = (80, 240, 100)
+        self.COLOR_PURPLE = (235, 100, 180)
+        self.COLOR_AMBER = (30, 160, 255)
+        self.COLOR_RED = (70, 70, 240)
+        self.COLOR_WHITE = (245, 245, 245)
+        self.COLOR_GRAY = (140, 140, 150)
+        
+        self.show_help = False
+        self.show_minimal = False
+
+        # Persistent Magic Sparks Particle Pool
+        self.sparks = []
+
+        # Hand bone connections (pairs of landmark indices)
+        self.HAND_CONNECTIONS = [
+            (0, 1), (1, 2), (2, 3), (3, 4),        # Thumb
+            (0, 5), (5, 6), (6, 7), (7, 8),        # Index
+            (0, 9), (9, 10), (10, 11), (11, 12),    # Middle
+            (0, 13), (13, 14), (14, 15), (15, 16),  # Ring
+            (0, 17), (17, 18), (18, 19), (19, 20),  # Pinky
+            (5, 9), (9, 13), (13, 17)               # Palm base
+        ]
+
+    def emit_sparks(self, cx, cy, count=1, speed=2.5, upward=True):
+        """Spawns fiery embers that radiate outward and float upwards like magic sparks."""
+        if len(self.sparks) >= 25:
+            return
+        for _ in range(count):
+            ang = random.uniform(0, 2 * math.pi)
+            spd = random.uniform(0.8, speed)
+            vx = math.cos(ang) * spd
+            vy = math.sin(ang) * spd - (random.uniform(0.8, 2.5) if upward else 0.0)
+            life = random.uniform(0.15, 0.45)
+            self.sparks.append({
+                'x': float(cx), 'y': float(cy),
+                'vx': vx, 'vy': vy,
+                'life': life, 'max_life': life,
+                'size': random.uniform(1.2, 2.5),
+            })
+
+    def update_and_draw_sparks(self, img, dt=0.033):
+        """Updates physics and renders flying magic embers."""
+        if not self.sparks:
+            return
+        h, w, _ = img.shape
+        alive = []
+        for s in self.sparks:
+            s['life'] -= dt
+            if s['life'] <= 0:
+                continue
+            s['x'] += s['vx']
+            s['y'] += s['vy']
+            s['vy'] -= 0.12 * dt * 60  # upward thermal float
+            s['vx'] *= 0.97
+            ratio = s['life'] / s['max_life']
+            px, py = int(s['x']), int(s['y'])
+            if 0 <= px < w and 0 <= py < h:
+                col = self.C_WHITE_HOT if ratio > 0.65 else (self.C_RADIANT_GOLD if ratio > 0.3 else self.C_EMBER_RED)
+                sz = max(1, int(s['size'] * ratio))
+                # Spark head
+                cv2.circle(img, (px, py), sz, col, -1, cv2.LINE_AA)
+            alive.append(s)
+        self.sparks = alive[-25:]  # Cap particles for extreme real-time CPU performance
+
+    def _draw_glass_rect(self, img, pt1, pt2, color=(20, 22, 28), alpha=0.75, radius=12, border_color=(70, 75, 90)):
+        """Draws a sleek translucent rounded glass card with sub-array slice blending."""
+        x1, y1 = pt1
+        x2, y2 = pt2
+        h, w, _ = img.shape
+        x1, x2 = max(0, min(x1, w)), max(0, min(x2, w))
+        y1, y2 = max(0, min(y1, h)), max(0, min(y2, h))
+        if x2 <= x1 or y2 <= y1:
+            return
+
+        sub = img[y1:y2, x1:x2]
+        rect = np.full_like(sub, color)
+        cv2.addWeighted(rect, alpha, sub, 1.0 - alpha, 0, sub)
+        if border_color is not None:
+            cv2.rectangle(img, (x1, y1), (x2, y2), border_color, 1, cv2.LINE_AA)
+
+    def draw_glowing_circle(self, img, center, radius, color_core, color_glow, thick_core=1, thick_glow=3):
+        """Draws dual-pass anti-aliased glowing energy circles."""
+        cv2.circle(img, center, radius, color_glow, thick_glow, cv2.LINE_AA)
+        cv2.circle(img, center, radius, color_core, thick_core, cv2.LINE_AA)
+
+    def draw_tao_mandala(self, img, center, radius, t, gesture="IDLE"):
+        """Renders Doctor Strange / Ancient One Tao Mandala Spell Circles with sacred geometry."""
+        cx, cy = int(center[0]), int(center[1])
+        r = int(radius)
+        if r < 12:
+            return
+
+        if gesture == "OPEN_PALM":
+            # Shield of the Seraphim expands into full shield
+            r = int(r * 1.5)
+        elif gesture in ("FIST_DRAG", "DRAG"):
+            r = int(r * 0.75)
+
+        # 1. Outer Runestone Ring (Rotates clockwise)
+        rot_cw = t * 1.6
+        self.draw_glowing_circle(img, (cx, cy), r, self.C_RADIANT_GOLD, self.C_FIRE_ORANGE, 2, 4)
+        self.draw_glowing_circle(img, (cx, cy), max(2, r - 7), self.C_WHITE_HOT, self.C_FIRE_ORANGE, 1, 2)
+
+        # Mystic Runes & Arcane Notches
+        num_runes = 32
+        for i in range(num_runes):
+            a = rot_cw + i * (2 * math.pi / num_runes)
+            cos_a = math.cos(a)
+            sin_a = math.sin(a)
+            inner_r = r - (9 if i % 4 == 0 else 5)
+            x1 = int(cx + inner_r * cos_a)
+            y1 = int(cy + inner_r * sin_a)
+            x2 = int(cx + (r - 1) * cos_a)
+            y2 = int(cy + (r - 1) * sin_a)
+            c = self.C_WHITE_HOT if (i % 2 == 0) else self.C_RADIANT_GOLD
+            cv2.line(img, (x1, y1), (x2, y2), c, 1, cv2.LINE_AA)
+
+        # 2. Interlocking Octagram Sacred Geometry (Rotates counter-clockwise)
+        rot_ccw = -t * 1.9
+        r_poly = int(r * 0.74)
+        if r_poly > 6:
+            # Dual interlaced squares forming 8-point Tao Mandala
+            for offset in (0.0, math.pi / 4.0):
+                pts = []
+                for k in range(4):
+                    ang = rot_ccw + offset + k * (math.pi / 2.0)
+                    pts.append([int(cx + r_poly * math.cos(ang)), int(cy + r_poly * math.sin(ang))])
+                arr = np.array(pts, np.int32).reshape((-1, 1, 2))
+                cv2.polylines(img, [arr], True, self.C_FIRE_ORANGE, 3, cv2.LINE_AA)
+                cv2.polylines(img, [arr], True, self.C_WHITE_HOT, 1, cv2.LINE_AA)
+
+        # 3. Inner Astrological Star & Glyphs
+        r_mid = int(r * 0.48)
+        if r_mid > 5:
+            self.draw_glowing_circle(img, (cx, cy), r_mid, self.C_RADIANT_GOLD, self.C_EMBER_RED, 1, 3)
+            star_pts = []
+            for k in range(12):
+                ang = rot_cw * 1.2 + k * (math.pi / 6.0)
+                cur_r = r_mid if (k % 2 == 0) else int(r_mid * 0.65)
+                star_pts.append([int(cx + cur_r * math.cos(ang)), int(cy + cur_r * math.sin(ang))])
+            cv2.polylines(img, [np.array(star_pts, np.int32).reshape((-1, 1, 2))], True, self.C_WHITE_HOT, 1, cv2.LINE_AA)
+
+        # 4. Burning Core & Arcane Energy Ring
+        r_core = max(2, int(r * 0.20))
+        pulse = int(3 * math.sin(t * 14))
+        self.draw_glowing_circle(img, (cx, cy), r_core + pulse, self.C_WHITE_HOT, self.C_FIRE_ORANGE, 2, 4)
+        cv2.circle(img, (cx, cy), max(1, r_core + pulse - 2), self.C_WHITE_HOT, -1, cv2.LINE_AA)
+
+        # Ambient sparks shooting out from outer mandala perimeter
+        if random.random() < 0.80:
+            sp_a = random.uniform(0, 2 * math.pi)
+            self.emit_sparks(cx + r * math.cos(sp_a), cy + r * math.sin(sp_a), count=2, speed=3.0)
+
+    def draw_mystic_hand(self, img, landmarks, gesture="IDLE", hand_type="RIGHT", t=0.0):
+        """Renders Doctor Strange Eldritch Sorcery effects across hand landmarks."""
+        h, w, _ = img.shape
+        pts = [(int(lm.x * w), int(lm.y * h)) for lm in landmarks]
+
+        # 1. Palm Center (Centroid of wrist 0, index base 5, middle base 9, ring base 13, pinky base 17)
+        palm_cx = int((pts[0][0] + pts[5][0] + pts[9][0] + pts[13][0] + pts[17][0]) / 5.0)
+        palm_cy = int((pts[0][1] + pts[5][1] + pts[9][1] + pts[13][1] + pts[17][1]) / 5.0)
+
+        # Scale reference based on palm span
+        scale_px = math.hypot(pts[0][0] - pts[9][0], pts[0][1] - pts[9][1])
+        mandala_radius = max(38, int(scale_px * 0.85))
+
+        # 2. Draw Fiery Glowing Energy Conduits (replacing plain green lines)
+        for p1, p2 in self.HAND_CONNECTIONS:
+            pt1 = pts[p1]
+            pt2 = pts[p2]
+            # Outer burning ember glow
+            cv2.line(img, pt1, pt2, self.C_FIRE_ORANGE, 4, cv2.LINE_AA)
+            # Inner white-gold beam
+            cv2.line(img, pt1, pt2, self.C_WHITE_HOT, 2, cv2.LINE_AA)
+
+        # 3. Draw Arcane Nodes at Joints
+        for i, pt in enumerate(pts):
+            if i in (4, 8, 12, 16, 20):  # Fingertips
+                # Fiery fingertip orb
+                cv2.circle(img, pt, 6, self.C_FIRE_ORANGE, -1, cv2.LINE_AA)
+                cv2.circle(img, pt, 3, self.C_WHITE_HOT, -1, cv2.LINE_AA)
+                if random.random() < 0.45:
+                    self.emit_sparks(pt[0], pt[1], count=1, speed=2.2)
+            else:
+                cv2.circle(img, pt, 3, self.C_RADIANT_GOLD, -1, cv2.LINE_AA)
+
+        # 4. Draw Doctor Strange Tao Mandala Centered on Palm
+        self.draw_tao_mandala(img, (palm_cx, palm_cy), mandala_radius, t, gesture)
+
+        # 5. Gesture-Specific Special Spell Effects:
+        if gesture == "POINT":
+            # Steering Index Pointer: Spinning Focus Crosshair Ring on index fingertip
+            tip = pts[8]
+            focus_r = int(14 + 3 * math.sin(t * 16))
+            self.draw_glowing_circle(img, tip, focus_r, self.C_WHITE_HOT, self.C_RADIANT_GOLD, 1, 3)
+            # Crosshair runes
+            cv2.line(img, (tip[0] - focus_r - 4, tip[1]), (tip[0] + focus_r + 4, tip[1]), self.C_WHITE_HOT, 1, cv2.LINE_AA)
+            cv2.line(img, (tip[0], tip[1] - focus_r - 4), (tip[0], tip[1] + focus_r + 4), self.C_WHITE_HOT, 1, cv2.LINE_AA)
+            self.emit_sparks(tip[0], tip[1], count=2, speed=3.2)
+
+        elif gesture in ("PINCH_INDEX", "LEFT_CLICK"):
+            # Pinch Shockwave burst & Eldritch Arc
+            thumb_tip = pts[4]
+            index_tip = pts[8]
+            mid_x = (thumb_tip[0] + index_tip[0]) // 2
+            mid_y = (thumb_tip[1] + index_tip[1]) // 2
+            shock_r = int(22 + 8 * math.sin(t * 24))
+            self.draw_glowing_circle(img, (mid_x, mid_y), shock_r, self.C_WHITE_HOT, self.C_FIRE_ORANGE, 2, 5)
+            self.emit_sparks(mid_x, mid_y, count=5, speed=4.5)
+
+        elif gesture == "FIST_DRAG":
+            # Crimson Bands of Cyttorak: Fiery orbital rings around fist
+            knuckle = pts[9]
+            cv2.ellipse(img, knuckle, (36, 18), int(t * 130), 0, 360, self.C_FIRE_ORANGE, 2, cv2.LINE_AA)
+            cv2.ellipse(img, knuckle, (18, 36), int(-t * 100), 0, 360, self.C_WHITE_HOT, 1, cv2.LINE_AA)
+            self.emit_sparks(knuckle[0], knuckle[1], count=4, speed=3.5)
+
+        # Role badge
+        label_text = "SORCERER SUPREME · CURSOR" if hand_type == "RIGHT" else "MYSTIC SHIELD · NAVIGATOR"
+        cv2.putText(img, label_text, (max(10, pts[0][0] - 80), min(h - 15, pts[0][1] + 30)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, self.C_RADIANT_GOLD, 1, cv2.LINE_AA)
+
+    def draw_skeleton(self, img, landmarks, active_gesture="IDLE", hand_type="RIGHT"):
+        """Draws hand effects based on active visual theme."""
+        if self.visual_theme == "DOCTOR_STRANGE":
+            self.draw_mystic_hand(img, landmarks, active_gesture, hand_type, t=time.time())
+            return
+
+        # Fallback Cyberpunk Neon Mode
+        h, w, _ = img.shape
+        pts = [(int(lm.x * w), int(lm.y * h)) for lm in landmarks]
+        if hand_type == "LEFT":
+            base_bone_color = (240, 70, 210)
+            glow_color = (180, 20, 160)
+            wrist_label = "LEFT HAND - NAVIGATOR"
+            label_col = (255, 120, 230)
+        else:
+            base_bone_color = (0, 255, 180)
+            glow_color = (0, 160, 110)
+            wrist_label = "RIGHT HAND - CURSOR"
+            label_col = (50, 255, 120)
+
+        bone_color = base_bone_color
+        for p1_idx, p2_idx in self.HAND_CONNECTIONS:
+            pt1 = pts[p1_idx]
+            pt2 = pts[p2_idx]
+            cv2.line(img, pt1, pt2, (bone_color[0]//2, bone_color[1]//2, bone_color[2]//2), 4, cv2.LINE_AA)
+            cv2.line(img, pt1, pt2, bone_color, 2, cv2.LINE_AA)
+
+        for i, pt in enumerate(pts):
+            if i in (4, 8, 12, 16, 20):
+                tip_color = self.COLOR_EMERALD if i == 8 else self.COLOR_WHITE
+                cv2.circle(img, pt, 5, tip_color, -1, cv2.LINE_AA)
+            else:
+                cv2.circle(img, pt, 3, self.COLOR_WHITE, -1, cv2.LINE_AA)
+
+        wrist_pt = pts[0]
+        cv2.putText(img, wrist_label, (max(10, wrist_pt[0] - 60), min(h - 15, wrist_pt[1] + 25)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.40, label_col, 1, cv2.LINE_AA)
+
+    def draw_zone(self, img, zone_box):
+        """Draws the desktop interaction bounding box."""
+        zx1, zy1, zx2, zy2 = zone_box
+        bracket_len = 24
+        thick = 2
+        col = self.C_RADIANT_GOLD if self.visual_theme == "DOCTOR_STRANGE" else self.COLOR_CYAN
+
+        # Top-Left
+        cv2.line(img, (zx1, zy1), (zx1 + bracket_len, zy1), col, thick, cv2.LINE_AA)
+        cv2.line(img, (zx1, zy1), (zx1, zy1 + bracket_len), col, thick, cv2.LINE_AA)
+        # Top-Right
+        cv2.line(img, (zx2, zy1), (zx2 - bracket_len, zy1), col, thick, cv2.LINE_AA)
+        cv2.line(img, (zx2, zy1), (zx2, zy1 + bracket_len), col, thick, cv2.LINE_AA)
+        # Bottom-Left
+        cv2.line(img, (zx1, zy2), (zx1 + bracket_len, zy2), col, thick, cv2.LINE_AA)
+        cv2.line(img, (zx1, zy2), (zx1, zy2 - bracket_len), col, thick, cv2.LINE_AA)
+        # Bottom-Right
+        cv2.line(img, (zx2, zy2), (zx2 - bracket_len, zy2), col, thick, cv2.LINE_AA)
+        cv2.line(img, (zx2, zy2), (zx2, zy2 - bracket_len), col, thick, cv2.LINE_AA)
+
+        label = "SANCTUM DESKTOP SANCTUARY" if self.visual_theme == "DOCTOR_STRANGE" else "DESKTOP ACTIVE ZONE"
+        cv2.putText(img, label, (zx1 + 8, zy1 + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.38, col, 1, cv2.LINE_AA)
+
+    def draw_top_hud(self, img, fps, is_paused, sensitivity, active_gesture, cursor_coords):
+        """Draws the glassmorphism header status bar."""
+        h, w, _ = img.shape
+        is_ds = (self.visual_theme == "DOCTOR_STRANGE")
+        border_col = self.C_FIRE_ORANGE if is_ds else (50, 60, 75)
+        self._draw_glass_rect(img, (14, 12), (w - 14, 56), color=(14, 16, 22), alpha=0.85, border_color=border_col)
+
+        # Brand Title
+        if is_ds:
+            cv2.putText(img, "DOCTOR STRANGE", (26, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.62, self.C_RADIANT_GOLD, 2, cv2.LINE_AA)
+            cv2.putText(img, "SORCERER SUPREME", (220, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.46, self.C_WHITE_HOT, 1, cv2.LINE_AA)
+        else:
+            cv2.putText(img, "SSJ HOLOMOTION", (26, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.62, self.COLOR_CYAN, 2, cv2.LINE_AA)
+            cv2.putText(img, "PRO", (205, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.50, self.COLOR_AMBER, 1, cv2.LINE_AA)
+
+        # Status Badge
+        status_color = self.C_RADIANT_GOLD if is_ds else self.COLOR_WHITE
+        status_text = "MYSTIC SPELL ACTIVE" if is_ds else "ACTIVE"
+        if is_paused:
+            status_text = "PAUSED (CLUTCH)"
+            status_color = self.C_EMBER_RED if is_ds else self.COLOR_AMBER
+        elif active_gesture in ("DRAG", "FIST_DRAG"):
+            status_text = "SPELL DRAGGING"
+            status_color = self.C_FIRE_ORANGE
+        elif active_gesture == "POINT":
+            status_text = "CURSOR CASTING"
+            status_color = self.C_WHITE_HOT
+
+        bx1, by1 = 430, 20
+        bx2, by2 = 600, 48
+        self._draw_glass_rect(img, (bx1, by1), (bx2, by2), color=(25, 30, 40), alpha=0.9, border_color=status_color)
+        cv2.circle(img, (bx1 + 14, (by1 + by2)//2), 5, status_color, -1, cv2.LINE_AA)
+        cv2.putText(img, status_text, (bx1 + 26, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.40, status_color, 1, cv2.LINE_AA)
+
+        # Telemetry metrics
+        cur_x, cur_y = cursor_coords
+        metrics_str = f"FPS {int(fps)} | SENS {sensitivity:.1f}x | POS ({cur_x}, {cur_y})"
+        cv2.putText(img, metrics_str, (w - 365, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (180, 190, 200), 1, cv2.LINE_AA)
+
+    def draw_bottom_pill(self, img, active_gesture, action_info=""):
+        """Draws the dynamic floating gesture action bar at the bottom."""
+        h, w, _ = img.shape
+        is_ds = (self.visual_theme == "DOCTOR_STRANGE")
+        card_w = min(580, w - 28)
+        cx1 = (w - card_w) // 2
+        cx2 = cx1 + card_w
+        cy1 = h - 60
+        cy2 = h - 14
+
+        border_col = self.C_FIRE_ORANGE if is_ds else (60, 70, 85)
+        self._draw_glass_rect(img, (cx1, cy1), (cx2, cy2), color=(14, 16, 22), alpha=0.88, border_color=border_col)
+
+        gesture_hints = {
+            "POINT": "👆 Point Finger: Steer Cursor  |  🤏 Pinch: Left Click  |  ✊ Fist: Drag & Drop",
+            "PINCH_INDEX": "🤏 Pinching Index: Left Click / Drag Shockwave Locked",
+            "PINCH_MIDDLE": "✌️ Pinching Middle: Right Click (Context Menu)",
+            "PEACE_SCROLL": "✌️ Peace Sign: Wave Up/Down to Scroll Page",
+            "FIST_DRAG": "✊ Closed Fist: Holding & Dragging (Open Hand to Release)",
+            "SHAKA_VOLUME": "🤙 Shaka Sign: Move Up/Down for Master Volume",
+            "OPEN_PALM": "🖐️ Open Palm: Shield of the Seraphim (Cursor Resting)",
+            "THREE_FINGERS": "🖖 Three Fingers: App Switcher (Alt + Tab)",
+            "IDLE": "👆 Point Finger to Steer Cursor  |  🖐️ Open Palm to Rest"
+        }
+
+        hint = gesture_hints.get(active_gesture, "Point to steer cursor")
+        if action_info:
+            hint = f"[{action_info}]  {hint}"
+
+        icon_col = self.C_RADIANT_GOLD if is_ds else self.COLOR_CYAN
+        cv2.putText(img, "*", (cx1 + 18, cy1 + 32), cv2.FONT_HERSHEY_SIMPLEX, 0.70, icon_col, 2, cv2.LINE_AA)
+        cv2.putText(img, hint, (cx1 + 42, cy1 + 29), cv2.FONT_HERSHEY_SIMPLEX, 0.40, self.COLOR_WHITE, 1, cv2.LINE_AA)

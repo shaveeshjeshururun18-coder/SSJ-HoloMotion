@@ -1,0 +1,51 @@
+# Environment & Secrets
+.env
+.env.*
+*.keystore
+*.jks
+*.pem
+*.key
+
+# Python Virtual Environments & Caches
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Build Artifacts & Compiled Binaries
+dist/
+build_temp/
+**/build_temp/
+*.exe
+*.apk
+*.idsig
+*.lnk
+mobile_build/bin_classes/
+mobile_build/dex/
+mobile_build/compiled_res.zip
+test_logo.ico
+
+# Logs
+*.log
+
+# Non-SSJ-HoloMotion workspace files (excluded from this repo)
+chikkom_fix/
+tests/
+.agents/
+.chikkom-mutations/
+.chikkom-debug.json
+chikkom_hub.py
+cluster_swarm.py
+chikkom-fix.bat
+chikkom.cmd
+box-swarm.bat
+run_multi_model_debug.bat
+generate_master_deck.py
+generate_pdf_report.py
+Renewable_Energy_Interactive_Presentation.html
+Renewable_vs_NonRenewable_MasterDeck.pptx
+test_morph.pptx
+SSJ_HoloMotion_MultiAgent_Project_Report.pdf

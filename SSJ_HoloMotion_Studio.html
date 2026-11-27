@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSJ HoloMotion | Dual-Hand In-Air Desktop Studio</title>
+    <link rel="icon" type="image/png" href="/assets/logo-256x256-transparent.png">
+    
+    <!-- Google Fonts: Inter, JetBrains Mono, Archivo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Archivo:wght@600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tailwind Theme Config from UX Pilot Design System -->
+    <script>
+        tailwind.config = {
+            darkMode: ['class', '[data-theme="dark"]'],
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#EDEAE4',
+                        lilac: '#DEC5F8',
+                        ink: '#170B3B',
+                        darkBg: '#0e0824',
+                        darkCard: '#1a103d',
+                        neon: '#C8FF00',
+                        neonHover: '#b5e600',
+                        magenta: '#F43F5E',
+                        accentPurple: '#7E22CE',
+                        pillYellow: '#d9f99d',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        display: ['Archivo', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'brutal': '0 3px 0 0 #170B3B',
+                        'brutal-lg': '0 6px 0 0 #170B3B',
+                        'brutal-neon': '0 4px 0 0 #C8FF00',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg-color: #EDEAE4;
+            --text-color: #170B3B;
+            --lilac-color: #DEC5F8;
+            --card-bg: #FFFFFF;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0e0824;
+            --text-color: #f3f4f6;
+            --lilac-color: #241452;
+            --card-bg: #1a103d;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .ruler-ticks {
+            background-image: repeating-linear-gradient(
+                to right,
+                #6B21A8 0px,
+                #6B21A8 2px,
+                transparent 2px,
+                transparent 9px
+            );
+            background-size: 100% 10px;
+            background-repeat: repeat-x;
+        }
+        [data-theme="dark"] .ruler-ticks {
+            background-image: repeating-linear-gradient(
+                to right,
+                #C8FF00 0px,
+                #C8FF00 2px,
+                transparent 2px,
+                transparent 9px
+            );
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #EDEAE4;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #C4B5FD;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #170B3B;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col antialiased selection:bg-neon selection:text-ink">
+
+    <!-- STICKY HEADER -->
+    <header class="sticky top-0 z-40 bg-cream/95 dark:bg-[#0e0824]/95 backdrop-blur-md border-b-2 border-ink transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 py-3 flex items-center justify-between">
+            
+            <!-- Brand Logo -->
+            <a href="#" class="flex items-center gap-3 group focus:outline-none">
+                <div class="w-10 h-10 flex items-center justify-center transition-transform group-hover:scale-110">
+                    <img src="/assets/logo-256x256-transparent.png" alt="SSJ Logo" class="w-9 h-9 object-contain" onerror="this.src='/logo-256x256-transparent.png'">
+                </div>
+                <div>
+                    <span class="font-black text-xl tracking-tight text-ink dark:text-white block leading-none">SSJ HOLOMOTION</span>
+                    <span class="text-[10px] font-mono text-purple-700 dark:text-neon uppercase tracking-wider font-bold">Dual-Hand Air Studio</span>
+                </div>
+            </a>
+
+            <!-- Quick Action Command Buttons (Tracking, Pause, Customize) -->
+            <div class="flex items-center gap-2">
+                <!-- Master Tracking Toggle Button -->
+                <button id="btn-master-tracking" onclick="toggleMasterTracking()" class="px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-neon text-ink hover:scale-105 transition-all">
+                    <span id="master-tracking-icon" class="w-2.5 h-2.5 rounded-full bg-emerald-700 animate-pulse"></span>
+                    <span id="master-tracking-text">Tracking: ACTIVE</span>
+                </button>
+
+                <!-- Pause / Resume Gestures (Air Clutch) -->
+                <button id="btn-air-clutch" onclick="togglePauseTracking()" title="Pause/Resume Gestures (Shortcut: Space)" class="px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-white dark:bg-ink text-ink dark:text-white hover:scale-105 transition-all">
+                    <span id="pause-gestures-icon">⏸️</span>
+                    <span id="pause-gestures-text">Air Clutch</span>
+                </button>
+
+                <!-- Customize Gestures Modal Trigger -->
+                <button onclick="openGestureModal()" class="px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-lilac hover:bg-purple-300 dark:bg-purple-900 dark:text-white text-ink hover:scale-105 transition-all">
+                    <span>⚙️</span>
+                    <span>Customize Gestures</span>
+                </button>
+
+                <!-- Doctor Strange Mystic Magic Toggle -->
+                <button id="btn-vfx-theme" onclick="toggleVfxTheme()" title="Switch between Doctor Strange Magic & Cyberpunk Neon" class="px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-amber-400 hover:bg-amber-300 text-ink hover:scale-105 transition-all">
+                    <span>🔥</span>
+                    <span id="vfx-theme-text">Doctor Strange Magic</span>
+                </button>
+            </div>
+
+            <!-- Right Controls: Dark Mode, Sound, Settings -->
+            <div class="flex items-center gap-2.5">
+                <!-- Theme Toggle Button -->
+                <button id="theme-toggle" onclick="toggleTheme()" title="Toggle Theme" class="bg-white dark:bg-ink text-ink dark:text-white font-bold text-xs px-3 py-1.5 rounded-full border-2 border-ink shadow-brutal hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center gap-1 cursor-pointer">
+                    <span id="theme-icon">🌙</span>
+                    <span id="theme-text" class="hidden sm:inline">Dark</span>
+                </button>
+
+                <!-- Audio Toggle -->
+                <button onclick="toggleSoundFeedback()" title="Audio Feedback" class="bg-white dark:bg-ink text-ink dark:text-white font-bold text-xs p-2 rounded-full border-2 border-ink shadow-brutal hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                    <span id="audio-icon">🔊</span>
+                </button>
+
+                <!-- Settings Button -->
+                <button onclick="openSettingsModal()" title="Hardware Calibration" class="w-9 h-9 rounded-full bg-[#EA580C] text-white font-black text-sm flex items-center justify-center border-2 border-ink shadow-brutal hover:scale-105 transition-transform cursor-pointer">
+                    ⚙️
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- HERO STATUS BAR -->
+    <section class="bg-lilac dark:bg-[#1a0f38] relative border-b-2 border-ink py-3 px-4 sm:px-6 transition-colors">
+        <div class="absolute top-0 left-0 right-0 h-2.5 ruler-ticks opacity-85"></div>
+        
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pt-1">
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-display font-black text-xl sm:text-2xl tracking-tight text-ink dark:text-white uppercase">
+                        In-Air Dual-Hand Desktop Controller
+                    </h1>
+                    <span class="bg-neon text-ink text-[10px] font-black px-2 py-0.5 rounded border border-ink uppercase">v3.3 ULTRA</span>
+                </div>
+                <p class="text-ink/80 dark:text-white/80 text-xs font-medium mt-0.5">
+                    Right Hand: Steering & Clicks · Left Hand: Scroll, Volume & Hotkeys · Customizable Gestures · Zero Lag (60 FPS)
+                </p>
+            </div>
+
+            <!-- Live Engine Telemetry Strip -->
+            <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-bold">
+                <span id="telemetry-tracking-state" class="bg-emerald-500 text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal">
+                    ACTIVE
+                </span>
+                <span id="telemetry-fps" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-emerald-600 dark:text-neon">
+                    FPS: 60.0
+                </span>
+                <span id="telemetry-hands" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-purple-700 dark:text-purple-300">
+                    HANDS: 0 DETECTED
+                </span>
+                <span id="telemetry-pos" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal">
+                    CURSOR: (960, 540)
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- MAIN STUDIO WORKSPACE -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 py-5 w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- LEFT COLUMN: BIG CAMERA VIEWPORT (8 of 12 cols) -->
+            <div class="lg:col-span-8 flex flex-col gap-3">
+                
+                <!-- Viewport Toolbar (Mode Toggles, Camera Picker, Mirror) -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-3 flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
+                    
+                    <!-- Left: Camera Selection Dropdown & Mobile Setup -->
+                    <div class="flex items-center gap-2">
+                        <label for="camera-select" class="text-ink/70 dark:text-gray-300 font-bold">Camera:</label>
+                        <select id="camera-select" onchange="handleCameraChange(this.value)" onfocus="loadAvailableCameras(false)" class="bg-cream dark:bg-ink text-ink dark:text-white font-bold px-3 py-1.5 rounded border border-ink focus:outline-none cursor-pointer">
+                            <option value="0">📷 Camera 0 (HP Wide Vision HD Camera)</option>
+                            <option value="1">📷 Camera 1 (Logi C310 HD WebCam)</option>
+                            <option value="mobile_stream">📱 Mobile / IP Camera Stream</option>
+                        </select>
+                        <button onclick="openMobileModal()" title="Connect your Mobile Phone as Webcam via WiFi or USB" class="bg-neon hover:bg-yellow-400 text-ink font-black px-2.5 py-1.5 rounded border border-ink shadow-brutal-sm cursor-pointer flex items-center gap-1 transition-transform active:scale-95 text-xs">
+                            <span>📱</span>
+                            <span>Mobile Setup</span>
+                        </button>
+                    </div>
+
+                    <!-- Center: Viewport Size Toggles -->
+                    <div class="flex items-center gap-1.5 bg-cream dark:bg-ink p-1 rounded-lg border border-ink">
+                        <button onclick="setCameraSize('cinema')" id="btn-size-cinema" class="px-3 py-1 rounded bg-neon text-ink font-bold shadow-sm transition-all cursor-pointer">
+                            Cinema Wide
+                        </button>
+                        <button onclick="setCameraSize('standard')" id="btn-size-standard" class="px-3 py-1 rounded text-ink dark:text-white font-medium hover:bg-white/50 transition-all cursor-pointer">
+                            Standard
+                        </button>
+                        <button onclick="toggleCameraHide()" id="btn-size-hide" class="px-3 py-1 rounded text-ink dark:text-white font-medium hover:bg-white/50 transition-all cursor-pointer flex items-center gap-1">
+                            <span id="hide-icon">👁️</span>
+                            <span id="hide-text">Hide</span>
+                        </button>
+                    </div>
+
+                    <!-- Right: Mirror Flip & Live Stream Badge -->
+                    <div class="flex items-center gap-2">
+                        <button onclick="toggleMirrorFeed()" class="bg-cream dark:bg-ink hover:bg-gray-200 dark:hover:bg-gray-800 text-ink dark:text-white font-bold px-3 py-1.5 rounded border border-ink transition-colors cursor-pointer flex items-center gap-1">
+                            <span>🪞</span>
+                            <span>Flip Mirror</span>
+                        </button>
+                        <span id="stream-status-badge" class="bg-emerald-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink">
+                            LIVE WEBCAM
+                        </span>
+                    </div>
+                </div>
+
+                <!-- CAMERA DISPLAY FRAME (BIG VIEWPORT) -->
+                <div id="camera-display-box" class="relative bg-black rounded-2xl border-2 border-ink shadow-brutal-lg overflow-hidden w-full aspect-video flex items-center justify-center transition-all duration-300">
+                    
+                    <!-- MJPEG High-Speed Video Stream -->
+                    <img id="mjpeg-stream" src="/video_feed" alt="SSJ HoloMotion Camera Feed" class="w-full h-full object-cover" onerror="handleStreamError(this)" onload="handleStreamLoaded(this)">
+                    
+                    <!-- Tracking Stopped Full Overlay -->
+                    <div id="tracking-stopped-overlay" class="hidden absolute inset-0 bg-[#0e0824]/90 flex flex-col items-center justify-center text-center p-6 space-y-4 z-30">
+                        <span class="text-6xl animate-pulse">🛑</span>
+                        <h3 class="font-display font-black text-2xl text-white uppercase tracking-tight">Tracking is Stopped</h3>
+                        <p class="text-xs text-gray-300 max-w-sm">Vision loop and MediaPipe inference are currently disabled (0% CPU usage).</p>
+                        <button onclick="toggleMasterTracking()" class="bg-neon text-ink font-black text-sm px-8 py-3 rounded-xl border-2 border-ink shadow-brutal hover:bg-neonHover transition-all cursor-pointer flex items-center gap-2">
+                            <span>▶️</span>
+                            <span>START TRACKING</span>
+                        </button>
+                    </div>
+
+                    <!-- Stealth Mode Overlay (When camera preview is hidden) -->
+                    <div id="stealth-mode-overlay" class="hidden absolute inset-0 bg-[#0e0824]/95 flex flex-col items-center justify-center text-center p-6 space-y-3 z-30">
+                        <span class="text-6xl animate-bounce">🖐️</span>
+                        <h3 class="font-display font-black text-2xl text-white uppercase tracking-tight">Stealth Mode Active</h3>
+                        <p class="text-xs text-gray-300 max-w-sm">Hand gestures are actively tracking your desktop cursor in background preview mode.</p>
+                        <button onclick="toggleCameraHide()" class="bg-neon text-ink font-bold text-xs px-6 py-3 rounded border-2 border-ink shadow-brutal hover:bg-neonHover transition-all cursor-pointer">
+                            Restore Camera Preview
+                        </button>
+                    </div>
+
+                    <!-- In-Camera Real-Time Dual Hand Badges -->
+                    <div class="absolute top-4 left-4 z-20 pointer-events-none flex flex-col gap-2">
+                        <!-- Right Hand Indicator -->
+                        <div class="bg-ink/85 backdrop-blur-md text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2 shadow-lg">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#00FFC8] animate-pulse"></span>
+                            <span id="cam-right-badge">RIGHT: IDLE</span>
+                        </div>
+                        <!-- Left Hand Indicator -->
+                        <div class="bg-ink/85 backdrop-blur-md text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2 shadow-lg">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#F43F5E] animate-pulse"></span>
+                            <span id="cam-left-badge">LEFT: IDLE</span>
+                        </div>
+                    </div>
+
+                    <!-- In-Camera Bottom Pill -->
+                    <div class="absolute bottom-4 left-4 right-4 z-20 pointer-events-none flex justify-between items-center text-xs font-mono">
+                        <div class="bg-ink/90 backdrop-blur-md text-white px-4 py-1.5 rounded-full border border-white/20 flex items-center gap-2">
+                            <span class="text-neon">⚡</span>
+                            <span id="camera-active-gesture">Active: IDLE</span>
+                        </div>
+                        <div class="bg-ink/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/20">
+                            <span id="cam-cursor-coords">Cursor: (960, 540)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Viewport Shortcuts Strip -->
+                <div class="bg-cream dark:bg-ink/40 rounded-xl border border-ink/20 p-2.5 flex items-center justify-between text-xs font-medium">
+                    <div class="flex items-center gap-4 text-ink/80 dark:text-gray-300">
+                        <span>⌨️ <kbd class="px-2 py-0.5 rounded bg-white dark:bg-ink border font-mono font-bold text-[10px]">Space</kbd> Air Clutch (Pause/Resume)</span>
+                        <span>⌨️ <kbd class="px-2 py-0.5 rounded bg-white dark:bg-ink border font-mono font-bold text-[10px]">Esc</kbd> Stop/Start Tracking</span>
+                    </div>
+                    <span class="font-mono text-[11px] text-emerald-600 dark:text-neon font-bold">⚡ Zero-Lag (MJPG 30+ FPS)</span>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: DUAL-HAND INTERACTION PANEL (4 of 12 cols) -->
+            <div class="lg:col-span-4 flex flex-col gap-4">
+                
+                <!-- HAND 1: RIGHT HAND (DOMINANT CURSOR) -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 transition-colors">
+                    <div class="flex items-center justify-between pb-3 border-b border-ink/15 dark:border-white/15">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-[#00FFC8]"></span>
+                            <h2 class="font-display font-black text-sm text-ink dark:text-white uppercase tracking-tight">Right Hand · Cursor Steering</h2>
+                        </div>
+                        <span id="right-gesture-pill" class="bg-neon text-ink text-[10px] font-black font-mono px-2 py-0.5 rounded border border-ink">IDLE</span>
+                    </div>
+
+                    <div class="py-3 space-y-3">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-bold text-ink dark:text-gray-300">Active Action:</span>
+                            <span id="right-action-desc" class="font-mono font-bold text-purple-700 dark:text-neon">Waiting for hand...</span>
+                        </div>
+
+                        <!-- Sensitivity Slider -->
+                        <div class="space-y-1 pt-1">
+                            <div class="flex justify-between items-center text-xs font-bold">
+                                <span class="text-ink dark:text-white">Cursor Sensitivity</span>
+                                <span id="sensitivity-val-label" class="font-mono text-purple-700 dark:text-neon bg-cream dark:bg-ink px-2 py-0.5 rounded border border-ink/40">1.1x</span>
+                            </div>
+                            <input type="range" id="sensitivity-slider" min="0.4" max="3.0" step="0.05" value="1.1" oninput="updateSensitivity(this.value)" class="w-full accent-neon cursor-pointer">
+                            <div class="flex justify-between text-[10px] font-mono text-gray-500">
+                                <span>Precision (0.4x)</span>
+                                <span>Default (1.1x)</span>
+                                <span>Fast (3.0x)</span>
+                            </div>
+                        </div>
+
+                        <!-- Low-Light Camera Brightness Boost Slider -->
+                        <div class="space-y-1 pt-1">
+                            <div class="flex justify-between items-center text-xs font-bold">
+                                <span class="text-ink dark:text-white">Low-Light Brightness Boost</span>
+                                <span id="brightness-val-label" class="font-mono text-purple-700 dark:text-neon bg-cream dark:bg-ink px-2 py-0.5 rounded border border-ink/40">1.0x</span>
+                            </div>
+                            <input type="range" id="brightness-slider" min="1.0" max="2.5" step="0.1" value="1.0" oninput="updateBrightness(this.value)" class="w-full accent-neon cursor-pointer">
+                            <div class="flex justify-between text-[10px] font-mono text-gray-500">
+                                <span>Normal (1.0x)</span>
+                                <span>Dim Room (1.5x)</span>
+                                <span>Dark (2.5x)</span>
+                            </div>
+                        </div>
+
+                        <!-- Mouse Injection Toggle -->
+                        <div class="flex items-center justify-between pt-2 border-t border-ink/10 dark:border-white/10">
+                            <div>
+                                <span class="text-xs font-bold text-ink dark:text-white block">Mouse Pointer Control</span>
+                                <span class="text-[10px] text-gray-500">Inject cursor into Windows</span>
+                            </div>
+                            <button id="switch-mouse-btn" onclick="toggleMouseControl()" class="w-11 h-6 bg-emerald-500 rounded-full relative p-0.5 transition-colors cursor-pointer">
+                                <div id="switch-mouse-knob" class="w-5 h-5 bg-white rounded-full translate-x-5 transition-transform shadow-sm"></div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HAND 2: LEFT HAND (CURSOR & ACTIONS) -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 transition-colors">
+                    <div class="flex items-center justify-between pb-3 border-b border-ink/15 dark:border-white/15">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-[#F43F5E]"></span>
+                            <h2 class="font-display font-black text-sm text-ink dark:text-white uppercase tracking-tight">Left Hand · Cursor & Actions</h2>
+                        </div>
+                        <span id="left-gesture-pill" class="bg-[#DEC5F8] dark:bg-purple-900 text-ink dark:text-white text-[10px] font-black font-mono px-2 py-0.5 rounded border border-ink">IDLE</span>
+                    </div>
+
+                    <div class="py-3 space-y-3">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-bold text-ink dark:text-gray-300">Active Action:</span>
+                            <span id="left-action-desc" class="font-mono font-bold text-purple-700 dark:text-neon">Waiting for hand...</span>
+                        </div>
+
+                        <!-- Dynamically rendered mapped gestures for Left Hand -->
+                        <div id="left-hand-mappings-list" class="space-y-1.5 text-xs pt-1 border-t border-ink/10 dark:border-white/10">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-ink dark:text-gray-300">👆 Point Finger:</span>
+                                <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">Move Cursor</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-ink dark:text-gray-300">🤏 Index Pinch:</span>
+                                <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">Left Click</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-ink dark:text-gray-300">✊ Closed Fist:</span>
+                                <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">Drag & Drop</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-ink dark:text-gray-300">✌️ Peace Sign:</span>
+                                <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">Smooth Scroll</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-ink dark:text-gray-300">🤙 Shaka Sign:</span>
+                                <span class="font-mono font-bold text-blue-600 dark:text-blue-400">Master Volume</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-ink dark:text-gray-300">🤟 Spider-Man:</span>
+                                <span class="font-mono font-bold text-amber-600 dark:text-amber-400">Show Desktop</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HARDWARE QUICK SHORTCUT ACTIONS -->
+                <div class="bg-cream dark:bg-ink/50 rounded-xl border-2 border-ink shadow-brutal p-4 space-y-2">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-mono font-black text-ink dark:text-white uppercase tracking-wider block">Master Air Controls</span>
+                        <button onclick="openGestureModal()" class="text-[11px] font-bold text-purple-700 dark:text-neon underline cursor-pointer">Configure</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="toggleMasterTracking()" id="btn-quick-stop" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span id="quick-stop-icon">🛑</span>
+                            <span id="quick-stop-text">Stop Tracking</span>
+                        </button>
+                        <button onclick="togglePauseTracking()" id="btn-quick-pause" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span id="quick-pause-icon">⏸️</span>
+                            <span id="quick-pause-text">Air Clutch</span>
+                        </button>
+                        <button onclick="triggerHotkey('desktop')" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>🖥️</span>
+                            <span>Desktop (Win+D)</span>
+                        </button>
+                        <button onclick="triggerHotkey('alttab')" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>🔄</span>
+                            <span>Alt+Tab</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- GESTURE MASTER REFERENCE & CUSTOMIZER BUTTON -->
+        <section class="mt-8 pt-6 border-t-2 border-ink">
+            <div class="flex flex-wrap items-center justify-between mb-4 gap-3">
+                <div>
+                    <h3 class="font-display font-black text-lg text-ink dark:text-white uppercase tracking-tight flex items-center gap-2">
+                        <span>🖐️</span>
+                        <span>In-Air Gesture Functions & Control Center</span>
+                    </h3>
+                    <p class="text-xs text-ink/70 dark:text-gray-400">Change any gesture's function in real time using the customizer below.</p>
+                </div>
+                <button onclick="openGestureModal()" class="bg-neon hover:bg-neonHover text-ink font-black text-xs px-5 py-2.5 rounded-lg border-2 border-ink shadow-brutal transition-all cursor-pointer flex items-center gap-2">
+                    <span>⚙️</span>
+                    <span>CHANGE GESTURE FUNCTIONS</span>
+                </button>
+            </div>
+
+            <div id="gesture-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Dynamically populated gesture cards -->
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="mt-auto border-t-2 border-ink bg-white dark:bg-darkCard py-4 px-4 sm:px-6 transition-colors">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono">
+            <div class="flex items-center gap-2">
+                <img src="/assets/logo-256x256-transparent.png" alt="SSJ Logo" class="w-5 h-5 object-contain" onerror="this.src='/logo-256x256-transparent.png'">
+                <span class="font-bold text-ink dark:text-white">SSJ HOLOMOTION PRO © 2026</span>
+                <span class="text-gray-400">·</span>
+                <span class="text-gray-500">Custom In-Air Controller</span>
+            </div>
+            <div class="flex items-center gap-4 text-ink/70 dark:text-gray-300">
+                <span>DirectShow MJPG Engine</span>
+                <span>•</span>
+                <span>Sub-Pixel 1€ Filter</span>
+                <span>•</span>
+                <span>Custom Dual-Hand AI</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- GESTURE CUSTOMIZER MODAL -->
+    <div id="gesture-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-cream dark:bg-darkCard w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border-2 border-ink shadow-brutal-lg relative overflow-hidden">
+            
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between p-5 border-b-2 border-ink bg-white dark:bg-ink/50">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">⚙️</span>
+                    <div>
+                        <h3 class="font-display font-black text-lg text-ink dark:text-white uppercase tracking-tight">Customize Gesture Functions</h3>
+                        <p class="text-[11px] text-gray-500">Assign any action to each hand gesture. Changes apply immediately in real time.</p>
+                    </div>
+                </div>
+                <button onclick="closeGestureModal()" class="w-8 h-8 rounded-full bg-white dark:bg-ink border-2 border-ink flex items-center justify-center text-sm font-bold shadow-sm hover:scale-105 cursor-pointer">✕</button>
+            </div>
+
+            <!-- Tab Switcher (Right Hand vs Left Hand) -->
+            <div class="flex border-b-2 border-ink bg-cream dark:bg-ink/30 px-5 pt-3 gap-2">
+                <button onclick="switchGestureTab('RIGHT')" id="tab-btn-right" class="px-5 py-2.5 rounded-t-xl font-black text-xs border-2 border-b-0 border-ink bg-neon text-ink transition-all cursor-pointer flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#00FFC8]"></span>
+                    <span>Right Hand (Cursor & Actions)</span>
+                </button>
+                <button onclick="switchGestureTab('LEFT')" id="tab-btn-left" class="px-5 py-2.5 rounded-t-xl font-bold text-xs border-2 border-b-0 border-ink/40 bg-white/50 dark:bg-ink text-ink dark:text-white transition-all cursor-pointer flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#F43F5E]"></span>
+                    <span>Left Hand (Cursor & Actions)</span>
+                </button>
+            </div>
+
+            <!-- Symmetrical Dual-Hand Controls Bar -->
+            <div class="bg-amber-100 dark:bg-amber-950/40 border-b-2 border-ink px-5 py-2.5 flex items-center justify-between flex-wrap gap-2">
+                <label class="flex items-center gap-2 text-xs font-bold text-ink dark:text-white cursor-pointer select-none">
+                    <input type="checkbox" id="apply-both-hands-checkbox" checked class="w-4 h-4 accent-neon rounded cursor-pointer">
+                    <span>⚡ Apply Changes to Both Hands (Symmetrical Dual-Hand Controls)</span>
+                </label>
+                <button onclick="syncCurrentHandToBoth()" title="Copy active hand configuration to both hands" class="px-3 py-1 rounded-lg bg-white dark:bg-ink border border-ink text-[11px] font-bold text-ink dark:text-white hover:bg-neon hover:text-ink transition-all cursor-pointer shadow-sm flex items-center gap-1">
+                    <span>🔄</span>
+                    <span>Sync Both Hands Now</span>
+                </button>
+            </div>
+
+            <!-- Modal Content (Scrollable List of Gestures) -->
+            <div class="p-5 overflow-y-auto space-y-3 flex-grow">
+                <div id="gesture-customizer-rows" class="space-y-3">
+                    <!-- Loaded dynamically via JavaScript -->
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 border-t-2 border-ink bg-white dark:bg-ink/50 flex items-center justify-between">
+                <button onclick="resetGestureDefaults()" class="text-xs font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer flex items-center gap-1">
+                    <span>↺</span>
+                    <span>Reset to Defaults</span>
+                </button>
+                <button onclick="closeGestureModal()" class="bg-neon hover:bg-neonHover text-ink font-black text-xs px-7 py-2.5 rounded-xl border-2 border-ink shadow-brutal cursor-pointer">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS & HARDWARE MODAL -->
+    <div id="settings-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-cream dark:bg-darkCard w-full max-w-lg rounded-2xl border-2 border-ink shadow-brutal-lg p-6 relative">
+            <div class="flex items-center justify-between pb-4 border-b-2 border-ink">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">⚙️</span>
+                    <h3 class="font-display font-black text-lg text-ink dark:text-white uppercase tracking-tight">Studio Hardware & Vision Settings</h3>
+                </div>
+                <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-white dark:bg-ink border-2 border-ink flex items-center justify-center text-sm font-bold shadow-sm hover:scale-105 cursor-pointer">✕</button>
+            </div>
+
+            <div class="py-4 space-y-4 text-xs font-medium">
+                <div>
+                    <label class="font-bold text-ink dark:text-white block mb-1">Active AI Model</label>
+                    <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono">
+                        <span>hand_landmarker.task (MediaPipe Dual Hand)</span>
+                        <span class="text-emerald-500 font-bold">LOADED</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="font-bold text-ink dark:text-white block mb-1">Inference Resolution</label>
+                    <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono">
+                        <span>320 x 240 (Fast 60 FPS Low-Lag Mode)</span>
+                        <span class="text-neon bg-ink px-2 py-0.5 rounded text-[10px]">ULTRA-LOW LATENCY</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="font-bold text-ink dark:text-white block mb-1">Video Format</label>
+                    <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono">
+                        <span>DirectShow · MJPG FourCC · Buffer=1</span>
+                        <span class="text-emerald-500 font-bold">OPTIMIZED</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-ink/15 dark:border-white/15">
+                    <div>
+                        <span class="font-bold text-ink dark:text-white block">Audio Clicks & Sounds</span>
+                        <span class="text-gray-500 text-[11px]">Play subtle clicks on air pinch</span>
+                    </div>
+                    <button onclick="toggleSoundFeedback()" class="bg-neon text-ink font-bold px-3 py-1.5 rounded border border-ink shadow-sm cursor-pointer">
+                        Toggle
+                    </button>
+                </div>
+            </div>
+
+            <div class="pt-4 border-t-2 border-ink flex justify-end">
+                <button onclick="closeSettingsModal()" class="bg-neon hover:bg-neonHover text-ink font-bold text-xs px-6 py-2.5 rounded border-2 border-ink shadow-brutal cursor-pointer">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile & IP Camera Configuration Modal (Combines Method A & Method B) -->
+    <div id="mobile-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-cream dark:bg-darkCard w-full max-w-xl rounded-2xl border-2 border-ink shadow-brutal-lg p-6 relative">
+            <div class="flex items-center justify-between pb-3 border-b-2 border-ink">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">📱</span>
+                    <div>
+                        <h2 class="text-xl font-black text-ink dark:text-white">Mobile Camera Setup</h2>
+                        <span class="text-[11px] text-ink/70 dark:text-gray-400">Android & iPhone Wireless / USB Integration</span>
+                    </div>
+                </div>
+                <button onclick="closeMobileModal()" class="w-8 h-8 rounded-lg border border-ink bg-white dark:bg-ink hover:bg-red-500 hover:text-white font-black flex items-center justify-center cursor-pointer transition-colors">✕</button>
+            </div>
+
+            <!-- Two Method Tabs -->
+            <div class="flex border-b-2 border-ink mt-3">
+                <button type="button" onclick="switchMobileMethod('method-a')" id="tab-btn-method-a" class="px-4 py-2 font-black text-xs border-2 border-b-0 border-ink bg-neon text-ink rounded-t-xl cursor-pointer transition-all flex items-center gap-1.5">
+                    <span>🔌</span>
+                    <span>Method A: Virtual Webcam Driver</span>
+                </button>
+                <button type="button" onclick="switchMobileMethod('method-b')" id="tab-btn-method-b" class="px-4 py-2 font-bold text-xs border-2 border-b-0 border-ink/40 bg-white/50 dark:bg-ink text-ink dark:text-white rounded-t-xl cursor-pointer transition-all flex items-center gap-1.5 ml-1">
+                    <span>🌐</span>
+                    <span>Method B: Direct Wi-Fi Stream</span>
+                </button>
+            </div>
+
+            <!-- Method A Content: Virtual Webcam Driver (DroidCam / Iriun / Camo) -->
+            <div id="method-a-content" class="py-4 space-y-3 text-xs">
+                <div class="p-3 bg-white dark:bg-ink/50 rounded-xl border border-ink space-y-1.5">
+                    <div class="font-bold text-ink dark:text-white flex items-center gap-1">
+                        <span>💡</span>
+                        <span>How Method A Works (Lowest Latency & Easiest):</span>
+                    </div>
+                    <p class="text-[11px] text-ink/80 dark:text-gray-300 leading-relaxed">
+                        1. Install <b>DroidCam</b>, <b>Iriun 4K Webcam</b>, or <b>Camo</b> on your phone and Windows PC.<br>
+                        2. Connect your phone via Wi-Fi or USB cable. Windows automatically detects it as a camera!<br>
+                        3. Click any detected camera below to start in-air tracking with your phone.
+                    </p>
+                </div>
+
+                <!-- Detected Windows Camera Devices -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="font-bold text-ink dark:text-white">Detected Cameras & Virtual Phone Devices:</label>
+                        <button type="button" onclick="scanWindowsCameras(true)" class="text-[11px] font-bold text-ink dark:text-neon underline hover:opacity-80 cursor-pointer flex items-center gap-1">
+                            <span>🔄</span>
+                            <span>Refresh Devices</span>
+                        </button>
+                    </div>
+                    <div id="detected-cameras-list" class="space-y-1.5 max-h-36 overflow-y-auto">
+                        <div class="p-2.5 rounded-lg border border-ink bg-white dark:bg-ink flex items-center justify-between">
+                            <span class="font-mono text-xs">Scanning devices...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Method B Content: Direct IP Stream (No PC Driver) -->
+            <div id="method-b-content" class="py-4 space-y-3 text-xs hidden">
+                <div class="p-3 bg-white dark:bg-ink/50 rounded-xl border border-ink space-y-1.5">
+                    <div class="font-bold text-ink dark:text-white flex items-center gap-1">
+                        <span>🌐</span>
+                        <span>How Method B Works (No PC Software Needed):</span>
+                    </div>
+                    <p class="text-[11px] text-ink/80 dark:text-gray-300 leading-relaxed">
+                        1. Install <b>IP Webcam</b> (Android) or <b>IP Camera Lite</b> (iOS) on your phone.<br>
+                        2. Tap <b>"Start Server"</b> at the bottom of the app. It gives you a local URL (e.g., <code class="font-mono bg-cream dark:bg-ink px-1 rounded">http://192.168.1.50:8080/video</code>).<br>
+                        3. Paste the URL below and click Connect!
+                    </p>
+                </div>
+
+                <!-- Quick Presets -->
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                    <button type="button" onclick="applyPreset('ipwebcam')" class="p-2 text-left rounded-lg border border-ink/40 hover:border-ink hover:bg-neon/20 transition-all cursor-pointer">
+                        <span class="font-bold text-ink dark:text-white">📱 IP Webcam (Android)</span>
+                        <span class="block text-ink/70 dark:text-gray-400 text-[10px]">Port 8080 · /video stream</span>
+                    </button>
+                    <button type="button" onclick="applyPreset('droidcam')" class="p-2 text-left rounded-lg border border-ink/40 hover:border-ink hover:bg-neon/20 transition-all cursor-pointer">
+                        <span class="font-bold text-ink dark:text-white">📱 DroidCam Wi-Fi Stream</span>
+                        <span class="block text-ink/70 dark:text-gray-400 text-[10px]">Port 4747 · /video stream</span>
+                    </button>
+                </div>
+
+                <!-- URL Input -->
+                <div>
+                    <label for="mobile-stream-url" class="block font-bold text-ink dark:text-white mb-1">Phone Stream URL (HTTP / RTSP):</label>
+                    <input type="text" id="mobile-stream-url" placeholder="http://192.168.1.50:8080/video" class="w-full px-3 py-2 text-xs font-mono rounded-lg border-2 border-ink bg-white dark:bg-ink text-ink dark:text-white focus:outline-none focus:ring-2 focus:ring-neon">
+                    <div class="mt-1 flex items-center justify-between text-[10px]">
+                        <span class="text-ink/60 dark:text-gray-400">Example: http://192.168.1.x:8080/video</span>
+                        <span id="mobile-connection-status" class="font-bold text-ink/70 dark:text-gray-300">Ready</span>
+                    </div>
+                </div>
+
+                <div class="pt-1">
+                    <button type="button" onclick="connectMobileCamera()" id="btn-connect-mobile" class="w-full py-2.5 rounded-xl border-2 border-ink bg-neon hover:bg-yellow-400 text-ink font-black shadow-brutal-sm cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-2">
+                        <span>⚡</span>
+                        <span id="btn-connect-mobile-text">Connect Direct Wi-Fi Stream</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Footer Action Buttons -->
+            <div class="pt-3 border-t-2 border-ink flex items-center justify-between">
+                <button type="button" onclick="resetToDefaultWebcam()" class="py-2 px-3.5 rounded-xl border-2 border-ink bg-white dark:bg-ink hover:bg-gray-100 dark:hover:bg-gray-800 text-ink dark:text-white font-bold cursor-pointer transition-colors text-xs flex items-center gap-1.5">
+                    <span>📷</span>
+                    <span>Reset to Default Laptop Webcam</span>
+                </button>
+                <button type="button" onclick="closeMobileModal()" class="py-2 px-5 rounded-xl border-2 border-ink bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 text-ink dark:text-white font-bold cursor-pointer transition-colors text-xs">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT APP LOGIC -->
+    <script>
+        const API_BASE = (window.location.protocol === 'file:' || !window.location.host) ? 'http://127.0.0.1:8766' : '';
+
+        let currentActiveTab = 'RIGHT';
+        let gestureSchema = null;
+        let isCameraHidden = false;
+        let isTrackingActive = true;
+        let isPaused = false;
+
+        // Initialize stream source with API_BASE
+        window.addEventListener('DOMContentLoaded', () => {
+            const streamImg = document.getElementById('mjpeg-stream');
+            if (streamImg && API_BASE) {
+                streamImg.src = API_BASE + '/video_feed';
+            }
+            loadGestureSchema();
+            loadAvailableCameras(true);
+        });
+
+        // Theme Toggle
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme') || 'light';
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            document.getElementById('theme-icon').textContent = next === 'dark' ? '☀️' : '🌙';
+            document.getElementById('theme-text').textContent = next === 'dark' ? 'Light' : 'Dark';
+        }
+
+        // Camera Viewport Size Modes
+        function setCameraSize(mode) {
+            const box = document.getElementById('camera-display-box');
+            const btnCinema = document.getElementById('btn-size-cinema');
+            const btnStandard = document.getElementById('btn-size-standard');
+
+            if (mode === 'cinema') {
+                box.className = "relative bg-black rounded-2xl border-2 border-ink shadow-brutal-lg overflow-hidden w-full aspect-video flex items-center justify-center transition-all duration-300";
+                btnCinema.className = "px-3 py-1 rounded bg-neon text-ink font-bold shadow-sm transition-all cursor-pointer";
+                btnStandard.className = "px-3 py-1 rounded text-ink dark:text-white font-medium hover:bg-white/50 transition-all cursor-pointer";
+            } else if (mode === 'standard') {
+                box.className = "relative bg-black rounded-2xl border-2 border-ink shadow-brutal-lg overflow-hidden w-full aspect-[4/3] max-h-[500px] flex items-center justify-center transition-all duration-300";
+                btnStandard.className = "px-3 py-1 rounded bg-neon text-ink font-bold shadow-sm transition-all cursor-pointer";
+                btnCinema.className = "px-3 py-1 rounded text-ink dark:text-white font-medium hover:bg-white/50 transition-all cursor-pointer";
+            }
+        }
+
+        function toggleCameraHide() {
+            isCameraHidden = !isCameraHidden;
+            const overlay = document.getElementById('camera-hidden-overlay') || document.getElementById('stealth-mode-overlay');
+            const streamImg = document.getElementById('mjpeg-stream');
+            const hideText = document.getElementById('hide-text');
+            const hideIcon = document.getElementById('hide-icon');
+
+            if (isCameraHidden) {
+                if (overlay) overlay.classList.remove('hidden');
+                if (streamImg) streamImg.classList.add('opacity-0');
+                if (hideText) hideText.textContent = "Show";
+                if (hideIcon) hideIcon.textContent = "👁️‍🗨️";
+            } else {
+                if (overlay) overlay.classList.add('hidden');
+                if (streamImg) streamImg.classList.remove('opacity-0');
+                if (hideText) hideText.textContent = "Hide";
+                if (hideIcon) hideIcon.textContent = "👁️";
+            }
+        }
+
+        // Keyboard Shortcuts
+        window.addEventListener('keydown', (e) => {
+            // Prevent shortcuts when typing in an input
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                togglePauseTracking();
+            } else if (e.code === 'Escape') {
+                e.preventDefault();
+                toggleMasterTracking();
+            }
+        });
+
+        // Telemetry & Status Polling (every 80ms)
+        async function pollStatus() {
+            try {
+                const res = await fetch(API_BASE + '/api/status');
+                if (res.ok) {
+                    const s = await res.json();
+                    
+                    isTrackingActive = s.tracking_active !== false;
+                    isPaused = s.is_paused === true;
+
+                    // Telemetry values
+                    document.getElementById('telemetry-fps').textContent = `FPS: ${s.fps}`;
+                    document.getElementById('telemetry-hands').textContent = `HANDS: ${s.hand_count || 0} DETECTED`;
+                    document.getElementById('telemetry-pos').textContent = `CURSOR: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
+                    document.getElementById('cam-cursor-coords').textContent = `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
+                    document.getElementById('camera-active-gesture').textContent = `Active: ${s.active_gesture || 'IDLE'}`;
+
+                    // Tracking State Badge
+                    const badge = document.getElementById('telemetry-tracking-state');
+                    if (!isTrackingActive) {
+                        badge.textContent = "STOPPED";
+                        badge.className = "bg-rose-600 text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal animate-pulse";
+                        document.getElementById('tracking-stopped-overlay').classList.remove('hidden');
+                    } else if (isPaused) {
+                        badge.textContent = "PAUSED (CLUTCH)";
+                        badge.className = "bg-amber-500 text-ink px-3 py-1.5 rounded border-2 border-ink shadow-brutal font-black";
+                        document.getElementById('tracking-stopped-overlay').classList.add('hidden');
+                    } else {
+                        badge.textContent = "ACTIVE";
+                        badge.className = "bg-emerald-500 text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal";
+                        document.getElementById('tracking-stopped-overlay').classList.add('hidden');
+                    }
+
+                    // Master Tracking Button State
+                    const masterBtn = document.getElementById('btn-master-tracking');
+                    const masterIcon = document.getElementById('master-tracking-icon');
+                    const masterText = document.getElementById('master-tracking-text');
+                    const quickStopText = document.getElementById('quick-stop-text');
+                    const quickStopIcon = document.getElementById('quick-stop-icon');
+                    
+                    if (isTrackingActive) {
+                        masterBtn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-neon text-ink hover:scale-105 transition-all";
+                        masterIcon.className = "w-2.5 h-2.5 rounded-full bg-emerald-700 animate-pulse";
+                        masterText.textContent = "Tracking: ACTIVE";
+                        quickStopText.textContent = "Stop Tracking";
+                        quickStopIcon.textContent = "🛑";
+                    } else {
+                        masterBtn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-rose-500 text-white hover:scale-105 transition-all animate-pulse";
+                        masterIcon.className = "w-2.5 h-2.5 rounded-full bg-white";
+                        masterText.textContent = "Tracking: STOPPED";
+                        quickStopText.textContent = "Start Tracking";
+                        quickStopIcon.textContent = "▶️";
+                    }
+
+                    // Air Clutch / Pause Button State
+                    const clutchBtn = document.getElementById('btn-air-clutch');
+                    const clutchIcon = document.getElementById('pause-gestures-icon');
+                    const clutchText = document.getElementById('pause-gestures-text');
+                    const quickPauseText = document.getElementById('quick-pause-text');
+                    const quickPauseIcon = document.getElementById('quick-pause-icon');
+
+                    if (isPaused) {
+                        clutchBtn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-amber-400 text-ink hover:scale-105 transition-all";
+                        clutchIcon.textContent = "▶️";
+                        clutchText.textContent = "Resume Gestures";
+                        quickPauseText.textContent = "Resume Gestures";
+                        quickPauseIcon.textContent = "▶️";
+                    } else {
+                        clutchBtn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-white dark:bg-ink text-ink dark:text-white hover:scale-105 transition-all";
+                        clutchIcon.textContent = "⏸️";
+                        clutchText.textContent = "Air Clutch";
+                        quickPauseText.textContent = "Air Clutch";
+                        quickPauseIcon.textContent = "⏸️";
+                    }
+
+                    // Hand 1 (Right Hand) Status
+                    const prim = s.primary_hand || {};
+                    const primGesture = prim.gesture || (s.hand_count > 0 ? "POINT" : "IDLE");
+                    document.getElementById('right-gesture-pill').textContent = primGesture;
+                    document.getElementById('cam-right-badge').textContent = `RIGHT: ${primGesture}`;
+                    if (s.action_desc && (s.action_desc.startsWith("RIGHT:") || !s.action_desc.startsWith("LEFT:"))) {
+                        document.getElementById('right-action-desc').textContent = s.action_desc;
+                    } else if (primGesture === "POINT") {
+                        document.getElementById('right-action-desc').textContent = "☝️ Steering Cursor";
+                    } else if (primGesture !== "IDLE") {
+                        document.getElementById('right-action-desc').textContent = prim.action || primGesture;
+                    } else {
+                        document.getElementById('right-action-desc').textContent = "Waiting for hand...";
+                    }
+
+                    // Hand 2 (Left Hand) Status
+                    const sec = s.secondary_hand || {};
+                    const secGesture = sec.gesture || "IDLE";
+                    document.getElementById('left-gesture-pill').textContent = secGesture;
+                    document.getElementById('cam-left-badge').textContent = `LEFT: ${secGesture}`;
+                    const leftDescEl = document.getElementById('left-action-desc');
+                    if (leftDescEl) {
+                        if (s.action_desc && s.action_desc.startsWith("LEFT:")) {
+                            leftDescEl.textContent = s.action_desc;
+                        } else if (secGesture === "POINT") {
+                            leftDescEl.textContent = "☝️ Steering Cursor";
+                        } else if (secGesture !== "IDLE") {
+                            leftDescEl.textContent = sec.action || secGesture;
+                        } else {
+                            leftDescEl.textContent = "Waiting for hand...";
+                        }
+                    }
+
+                    // Camera Dropdown sync
+                    if (s.camera_idx !== undefined) {
+                        const sel = document.getElementById('camera-select');
+                        if (sel) {
+                            const hasOpt = Array.from(sel.options).some(o => o.value == String(s.camera_idx));
+                            if (!hasOpt) {
+                                loadAvailableCameras(false);
+                            } else if (sel.value != String(s.camera_idx)) {
+                                sel.value = String(s.camera_idx);
+                            }
+                        }
+                    }
+
+                    // Sliders & Toggles
+                    updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
+
+                    // Update left hand card preview
+                    if (s.gesture_mappings && s.gesture_mappings.LEFT) {
+                        renderLeftHandList(s.gesture_mappings.LEFT);
+                    }
+
+                    // Doctor Strange VFX Theme Sync
+                    if (s.visual_theme) {
+                        updateVfxThemeUI(s.visual_theme);
+                    }
+                }
+            } catch (e) {}
+        }
+
+        let isPolling = false;
+        async function pollStatusLoop() {
+            if (isPolling) return;
+            isPolling = true;
+            try {
+                await pollStatus();
+            } finally {
+                isPolling = false;
+                setTimeout(pollStatusLoop, 150);
+            }
+        }
+        pollStatusLoop();
+
+        function updateToggleBtn(btnId, knobId, isOn) {
+            const btn = document.getElementById(btnId);
+            const knob = document.getElementById(knobId);
+            if (!btn || !knob) return;
+            if (isOn) {
+                btn.className = "w-11 h-6 bg-emerald-500 rounded-full relative p-0.5 transition-colors cursor-pointer";
+                knob.className = "w-5 h-5 bg-white rounded-full translate-x-5 transition-transform shadow-sm";
+            } else {
+                btn.className = "w-11 h-6 bg-gray-400 rounded-full relative p-0.5 transition-colors cursor-pointer";
+                knob.className = "w-5 h-5 bg-white rounded-full translate-x-0 transition-transform shadow-sm";
+            }
+        }
+
+        // Doctor Strange Visual Theme Handlers
+        async function toggleVfxTheme() {
+            try {
+                const res = await fetch(API_BASE + '/api/toggle_visual_theme');
+                const data = await res.json();
+                if (data.visual_theme) {
+                    updateVfxThemeUI(data.visual_theme);
+                }
+            } catch(e) {}
+        }
+
+        function updateVfxThemeUI(theme) {
+            const btn = document.getElementById('btn-vfx-theme');
+            const txt = document.getElementById('vfx-theme-text');
+            if (!btn || !txt) return;
+            if (theme === "DOCTOR_STRANGE") {
+                btn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-amber-400 hover:bg-amber-300 text-ink hover:scale-105 transition-all";
+                txt.textContent = "Doctor Strange Magic 🔥";
+            } else {
+                btn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-cyan-400 hover:bg-cyan-300 text-ink hover:scale-105 transition-all";
+                txt.textContent = "Cyberpunk Neon ⚡";
+            }
+        }
+
+        // Hardware & State API Calls
+        async function toggleMasterTracking() {
+            try {
+                const res = await fetch(API_BASE + '/api/toggle_tracking');
+                const data = await res.json();
+                isTrackingActive = data.tracking_active;
+            } catch (e) {}
+        }
+
+        async function togglePauseTracking() {
+            try {
+                const res = await fetch(API_BASE + '/api/toggle_pause');
+                const data = await res.json();
+                isPaused = data.is_paused;
+            } catch(e) {}
+        }
+
+        function openMobileModal() {
+            const m = document.getElementById('mobile-modal');
+            if (m) {
+                m.classList.remove('opacity-0', 'pointer-events-none');
+                scanWindowsCameras(false);
+                fetch(API_BASE + '/api/get_camera_config')
+                    .then(r => r.json())
+                    .then(cfg => {
+                        if (cfg && cfg.camera_url) {
+                            document.getElementById('mobile-stream-url').value = cfg.camera_url;
+                        }
+                    }).catch(() => {});
+            }
+        }
+
+        function closeMobileModal() {
+            const m = document.getElementById('mobile-modal');
+            if (m) m.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function switchMobileMethod(method) {
+            const btnA = document.getElementById('tab-btn-method-a');
+            const btnB = document.getElementById('tab-btn-method-b');
+            const contentA = document.getElementById('method-a-content');
+            const contentB = document.getElementById('method-b-content');
+
+            if (method === 'method-a') {
+                btnA.className = "px-4 py-2 font-black text-xs border-2 border-b-0 border-ink bg-neon text-ink rounded-t-xl cursor-pointer transition-all flex items-center gap-1.5";
+                btnB.className = "px-4 py-2 font-bold text-xs border-2 border-b-0 border-ink/40 bg-white/50 dark:bg-ink text-ink dark:text-white rounded-t-xl cursor-pointer transition-all flex items-center gap-1.5 ml-1";
+                contentA.classList.remove('hidden');
+                contentB.classList.add('hidden');
+                scanWindowsCameras(false);
+            } else {
+                btnB.className = "px-4 py-2 font-black text-xs border-2 border-b-0 border-ink bg-neon text-ink rounded-t-xl cursor-pointer transition-all flex items-center gap-1.5 ml-1";
+                btnA.className = "px-4 py-2 font-bold text-xs border-2 border-b-0 border-ink/40 bg-white/50 dark:bg-ink text-ink dark:text-white rounded-t-xl cursor-pointer transition-all flex items-center gap-1.5";
+                contentB.classList.remove('hidden');
+                contentA.classList.add('hidden');
+            }
+        }
+
+        let lastCameraScanTime = 0;
+        async function loadAvailableCameras(force = false) {
+            const now = Date.now();
+            if (!force && (now - lastCameraScanTime < 2500)) return;
+            lastCameraScanTime = now;
+
+            const modalContainer = document.getElementById('detected-cameras-list');
+            if (modalContainer && force) {
+                modalContainer.innerHTML = `<div class="p-2.5 rounded-lg border border-ink bg-white dark:bg-ink font-mono text-xs">Scanning Windows devices...</div>`;
+            }
+
+            try {
+                const res = await fetch(API_BASE + `/api/cameras?refresh=${force ? '1' : '0'}`);
+                if (!res.ok) return;
+                const data = await res.json();
+                const cameras = data.cameras || [];
+                const active = data.active;
+
+                // 1. Dynamically populate main toolbar camera dropdown
+                const selectEl = document.getElementById('camera-select');
+                if (selectEl) {
+                    const currentVal = selectEl.value;
+                    let optionsHtml = '';
+                    cameras.forEach(c => {
+                        optionsHtml += `<option value="${c.idx}">${c.name}</option>`;
+                    });
+                    optionsHtml += `<option value="mobile_stream">📱 Mobile / IP Camera Stream</option>`;
+                    selectEl.innerHTML = optionsHtml;
+
+                    if (active !== undefined && active !== null) {
+                        selectEl.value = String(active);
+                    } else if (currentVal) {
+                        selectEl.value = currentVal;
+                    }
+                }
+
+                // 2. Populate Mobile Setup modal list
+                if (modalContainer) {
+                    if (cameras.length === 0) {
+                        modalContainer.innerHTML = `<div class="p-2.5 rounded-lg border border-red-500 bg-red-50 dark:bg-red-950/30 text-xs">No cameras found. Connect USB/phone driver.</div>`;
+                    } else {
+                        modalContainer.innerHTML = cameras.map(c => {
+                            const isActive = (String(active) === String(c.idx));
+                            return `
+                                <div class="p-2.5 rounded-lg border-2 ${isActive ? 'border-neon bg-neon/10' : 'border-ink bg-white dark:bg-ink'} flex items-center justify-between transition-colors">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-base">${c.idx === 0 ? '💻' : '📷'}</span>
+                                        <div>
+                                            <span class="font-bold text-ink dark:text-white text-xs">${c.name}</span>
+                                            <span class="block text-[10px] text-ink/60 dark:text-gray-400 font-mono">Device Index: ${c.idx} ${isActive ? '· [ACTIVE]' : ''}</span>
+                                        </div>
+                                    </div>
+                                    <button type="button" onclick="selectDiscoveredCamera(${c.idx})" class="px-3 py-1 text-xs font-black rounded-md border border-ink ${isActive ? 'bg-emerald-500 text-white' : 'bg-neon hover:bg-yellow-400 text-ink'} shadow-sm cursor-pointer transition-transform active:scale-95">
+                                        ${isActive ? 'Active ✓' : 'Use Camera'}
+                                    </button>
+                                </div>
+                            `;
+                        }).join('');
+                    }
+                }
+            } catch (e) {
+                if (modalContainer) {
+                    modalContainer.innerHTML = `<div class="p-2.5 rounded-lg border border-red-500 bg-red-50 text-xs text-red-600">Error scanning cameras: ${e.message}</div>`;
+                }
+            }
+        }
+
+        function scanWindowsCameras(force = false) {
+            loadAvailableCameras(force);
+        }
+
+        async function selectDiscoveredCamera(idx) {
+            await switchCamera(idx);
+            loadAvailableCameras(false);
+            setTimeout(closeMobileModal, 600);
+        }
+
+        function applyPreset(app) {
+            const input = document.getElementById('mobile-stream-url');
+            if (app === 'ipwebcam') {
+                input.value = 'http://192.168.1.50:8080/video';
+            } else if (app === 'droidcam') {
+                input.value = 'http://192.168.1.50:4747/video';
+            }
+            input.focus();
+        }
+
+        async function connectMobileCamera() {
+            const url = document.getElementById('mobile-stream-url').value.trim();
+            if (!url) {
+                alert("Please enter a valid stream URL (e.g. http://192.168.1.50:8080/video)");
+                return;
+            }
+            const btn = document.getElementById('btn-connect-mobile-text');
+            const statusLabel = document.getElementById('mobile-connection-status');
+            btn.textContent = "Connecting to Phone...";
+            statusLabel.textContent = "Switching stream...";
+            try {
+                const res = await fetch(API_BASE + `/api/set_camera?url=${encodeURIComponent(url)}`);
+                const data = await res.json();
+                if (data.success) {
+                    btn.textContent = "Connected! ✓";
+                    statusLabel.textContent = "Active Mobile Stream";
+                    statusLabel.className = "font-bold text-emerald-600";
+                    document.getElementById('camera-select').value = 'mobile_stream';
+                    document.getElementById('mjpeg-stream').src = API_BASE + `/video_feed?t=${Date.now()}`;
+                    setTimeout(closeMobileModal, 800);
+                } else {
+                    btn.textContent = "Connect Direct Wi-Fi Stream";
+                    statusLabel.textContent = "Connection failed";
+                    statusLabel.className = "font-bold text-red-500";
+                }
+            } catch (e) {
+                btn.textContent = "Connect Direct Wi-Fi Stream";
+                statusLabel.textContent = "Error: " + e.message;
+            }
+        }
+
+        async function resetToDefaultWebcam() {
+            await switchCamera(0);
+            document.getElementById('camera-select').value = '0';
+            closeMobileModal();
+        }
+
+        function handleCameraChange(val) {
+            if (val === 'mobile_stream') {
+                openMobileModal();
+            } else {
+                switchCamera(val);
+            }
+        }
+
+        async function switchCamera(idx) {
+            try {
+                await fetch(API_BASE + `/api/set_camera?idx=${idx}`);
+                const streamImg = document.getElementById('mjpeg-stream');
+                if (streamImg) {
+                    streamImg.src = API_BASE + `/video_feed?t=${Date.now()}`;
+                }
+                const sel = document.getElementById('camera-select');
+                if (sel) sel.value = String(idx);
+            } catch(e) {}
+        }
+
+        async function toggleMouseControl() { fetch(API_BASE + '/api/toggle_mouse'); }
+        async function toggleSoundFeedback() { fetch(API_BASE + '/api/toggle_sound'); }
+        async function toggleMirrorFeed() { fetch(API_BASE + '/api/toggle_mirror'); }
+
+        async function updateSensitivity(v) {
+            document.getElementById('sensitivity-val-label').textContent = v + 'x';
+            fetch(API_BASE + `/api/set_sensitivity?val=${v}`);
+        }
+
+        async function updateBrightness(v) {
+            document.getElementById('brightness-val-label').textContent = v + 'x';
+            fetch(API_BASE + `/api/set_brightness?val=${v}`);
+        }
+
+        async function triggerHotkey(action) {
+            fetch(API_BASE + `/api/hotkey?action=${action}`);
+        }
+
+        function handleStreamError(img) {
+            document.getElementById('stream-status-badge').textContent = 'CONNECTING...';
+            document.getElementById('stream-status-badge').className = 'bg-amber-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+            setTimeout(() => {
+                const target = img || document.getElementById('mjpeg-stream');
+                if (target) {
+                    target.src = API_BASE + '/video_feed?t=' + Date.now();
+                }
+            }, 800);
+        }
+
+        function handleStreamLoaded() {
+            document.getElementById('stream-status-badge').textContent = 'LIVE WEBCAM';
+            document.getElementById('stream-status-badge').className = 'bg-emerald-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+        }
+
+        // ==================== GESTURE CUSTOMIZATION ENGINE ====================
+
+        async function loadGestureSchema() {
+            try {
+                const res = await fetch(API_BASE + '/api/get_gesture_mappings');
+                if (res.ok) {
+                    gestureSchema = await res.json();
+                    renderGestureCustomizerRows();
+                    renderMasterReferenceCards();
+                }
+            } catch (e) {}
+        }
+
+        function switchGestureTab(tab) {
+            currentActiveTab = tab;
+            const btnRight = document.getElementById('tab-btn-right');
+            const btnLeft = document.getElementById('tab-btn-left');
+
+            if (tab === 'RIGHT') {
+                btnRight.className = "px-5 py-2.5 rounded-t-xl font-black text-xs border-2 border-b-0 border-ink bg-neon text-ink transition-all cursor-pointer flex items-center gap-1.5";
+                btnLeft.className = "px-5 py-2.5 rounded-t-xl font-bold text-xs border-2 border-b-0 border-ink/40 bg-white/50 dark:bg-ink text-ink dark:text-white transition-all cursor-pointer flex items-center gap-1.5";
+            } else {
+                btnLeft.className = "px-5 py-2.5 rounded-t-xl font-black text-xs border-2 border-b-0 border-ink bg-neon text-ink transition-all cursor-pointer flex items-center gap-1.5";
+                btnRight.className = "px-5 py-2.5 rounded-t-xl font-bold text-xs border-2 border-b-0 border-ink/40 bg-white/50 dark:bg-ink text-ink dark:text-white transition-all cursor-pointer flex items-center gap-1.5";
+            }
+            renderGestureCustomizerRows();
+        }
+
+        function renderGestureCustomizerRows() {
+            if (!gestureSchema) return;
+            const container = document.getElementById('gesture-customizer-rows');
+            const currentMappings = gestureSchema.current[currentActiveTab] || {};
+            const gestures = gestureSchema.available_gestures || [];
+            const actions = gestureSchema.available_actions || [];
+
+            container.innerHTML = gestures.map(g => {
+                const mappedAction = currentMappings[g.id] || "NONE";
+                const actionOptionsHtml = actions.map(a => `
+                    <option value="${a.id}" ${a.id === mappedAction ? 'selected' : ''}>
+                        ${a.name}
+                    </option>
+                `).join('');
+
+                return `
+                    <div class="bg-white dark:bg-ink/70 rounded-xl border border-ink p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:shadow-sm transition-all">
+                        <div class="flex items-center gap-3">
+                            <span class="text-3xl">${g.icon}</span>
+                            <div>
+                                <h4 class="font-bold text-sm text-ink dark:text-white">${g.name}</h4>
+                                <p class="text-[11px] text-gray-500 dark:text-gray-400">${g.desc}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-[11px] font-bold text-gray-500 whitespace-nowrap">Triggers:</label>
+                            <select onchange="saveGestureChange('${currentActiveTab}', '${g.id}', this.value)" class="bg-cream dark:bg-darkCard text-ink dark:text-white font-bold text-xs px-3 py-2 rounded-lg border-2 border-ink focus:outline-none focus:ring-2 focus:ring-neon cursor-pointer min-w-[190px]">
+                                ${actionOptionsHtml}
+                            </select>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function saveGestureChange(hand, gestureId, actionId) {
+            const checkbox = document.getElementById('apply-both-hands-checkbox');
+            const applyBoth = checkbox ? checkbox.checked : true;
+            try {
+                const bothParam = applyBoth ? '1' : '0';
+                await fetch(API_BASE + `/api/set_gesture_mapping?hand=${hand}&gesture=${gestureId}&action=${actionId}&both=${bothParam}`);
+                if (gestureSchema && gestureSchema.current) {
+                    if (applyBoth) {
+                        if (gestureSchema.current.RIGHT) gestureSchema.current.RIGHT[gestureId] = actionId;
+                        if (gestureSchema.current.LEFT) gestureSchema.current.LEFT[gestureId] = actionId;
+                    } else if (gestureSchema.current[hand]) {
+                        gestureSchema.current[hand][gestureId] = actionId;
+                    }
+                }
+                renderGestureCustomizerRows();
+                renderMasterReferenceCards();
+                if (gestureSchema && gestureSchema.current && gestureSchema.current.LEFT) {
+                    renderLeftHandList(gestureSchema.current.LEFT);
+                }
+            } catch (e) {
+                console.error("Save gesture error:", e);
+            }
+        }
+
+        async function syncCurrentHandToBoth() {
+            try {
+                const res = await fetch(API_BASE + `/api/sync_gesture_mappings?source=${currentActiveTab}`);
+                const data = await res.json();
+                if (gestureSchema && data.mappings) {
+                    gestureSchema.current = data.mappings;
+                }
+                renderGestureCustomizerRows();
+                renderMasterReferenceCards();
+                if (gestureSchema && gestureSchema.current && gestureSchema.current.LEFT) {
+                    renderLeftHandList(gestureSchema.current.LEFT);
+                }
+            } catch (e) {
+                console.error("Sync error:", e);
+            }
+        }
+
+        async function resetGestureDefaults() {
+            try {
+                const res = await fetch(API_BASE + '/api/reset_gesture_mappings');
+                const data = await res.json();
+                if (gestureSchema) {
+                    gestureSchema.current = data.mappings;
+                }
+                renderGestureCustomizerRows();
+                renderMasterReferenceCards();
+                if (gestureSchema && gestureSchema.current && gestureSchema.current.LEFT) {
+                    renderLeftHandList(gestureSchema.current.LEFT);
+                }
+            } catch (e) {}
+        }
+
+        function renderLeftHandList(leftMappings) {
+            const container = document.getElementById('left-hand-mappings-list');
+            if (!container || !gestureSchema) return;
+
+            const actionMap = {};
+            (gestureSchema.available_actions || []).forEach(a => actionMap[a.id] = a.name);
+
+            const displayGestures = [
+                { id: "POINT", icon: "👆", name: "Point Finger" },
+                { id: "PINCH_INDEX", icon: "🤏", name: "Index Pinch" },
+                { id: "FIST_DRAG", icon: "✊", name: "Closed Fist" },
+                { id: "PEACE_SCROLL", icon: "✌️", name: "Peace Sign" },
+                { id: "SHAKA_VOLUME", icon: "🤙", name: "Shaka Sign" },
+                { id: "SPIDERMAN", icon: "🤟", name: "Spider-Man" }
+            ];
+
+            container.innerHTML = displayGestures.map(g => {
+                const actId = leftMappings[g.id] || "NONE";
+                const actName = actionMap[actId] || actId;
+                return `
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-ink dark:text-gray-300">${g.icon} ${g.name}:</span>
+                        <span class="font-mono font-bold text-purple-600 dark:text-neon">${actName}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderMasterReferenceCards() {
+            const grid = document.getElementById('gesture-cards-grid');
+            if (!grid || !gestureSchema) return;
+
+            const actionMap = {};
+            (gestureSchema.available_actions || []).forEach(a => actionMap[a.id] = a.name);
+
+            const gestures = gestureSchema.available_gestures || [];
+            const rightMappings = (gestureSchema.current && gestureSchema.current.RIGHT) || {};
+            const leftMappings = (gestureSchema.current && gestureSchema.current.LEFT) || {};
+
+            grid.innerHTML = gestures.map(g => {
+                const rAct = actionMap[rightMappings[g.id]] || rightMappings[g.id] || "None";
+                const lAct = actionMap[leftMappings[g.id]] || leftMappings[g.id] || "None";
+
+                return `
+                    <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between hover:-translate-y-1 transition-transform">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-3xl">${g.icon}</span>
+                                <span class="bg-cream dark:bg-ink text-ink dark:text-white text-[10px] font-mono font-black px-2 py-0.5 rounded border border-ink/40">CONFIGURABLE</span>
+                            </div>
+                            <h4 class="font-bold text-sm text-ink dark:text-white">${g.name}</h4>
+                            <p class="text-xs text-ink/70 dark:text-gray-300 mt-1 leading-relaxed">${g.desc}</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-ink/10 dark:border-white/10 space-y-1.5 text-xs font-mono">
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-500 font-bold">Right Hand:</span>
+                                <span class="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded">${rAct}</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-500 font-bold">Left Hand:</span>
+                                <span class="font-bold text-purple-600 dark:text-neon bg-purple-50 dark:bg-purple-950/50 px-2 py-0.5 rounded">${lAct}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Modals
+        function openGestureModal() {
+            const m = document.getElementById('gesture-modal');
+            m.classList.remove('opacity-0', 'pointer-events-none');
+            renderGestureCustomizerRows();
+        }
+        function closeGestureModal() {
+            const m = document.getElementById('gesture-modal');
+            m.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function openSettingsModal() { 
+            const m = document.getElementById('settings-modal');
+            m.classList.remove('opacity-0', 'pointer-events-none'); 
+        }
+        function closeSettingsModal() { 
+            const m = document.getElementById('settings-modal');
+            m.classList.add('opacity-0', 'pointer-events-none'); 
+        }
+    </script>
+</body>
+</html>
