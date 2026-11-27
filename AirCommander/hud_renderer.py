@@ -18,7 +18,7 @@ class ModernHUDRenderer:
     Supports Doctor Strange Eldritch Tao Mandalas and Cyberpunk Neon telemetry.
     """
     def __init__(self):
-        # Active Visual Theme: "DOCTOR_STRANGE" (Default) or "CYBERPUNK"
+        # Active Visual Theme: "DOCTOR_STRANGE" | "SPIDER_MAN" | "IRON_MAN" | "CYBERPUNK"
         self.visual_theme = "DOCTOR_STRANGE"
 
         # Doctor Strange Eldritch Color Palette (BGR)
@@ -27,6 +27,18 @@ class ModernHUDRenderer:
         self.C_FIRE_ORANGE = (0, 135, 255)    # Burning Sorcery Orange
         self.C_EMBER_RED = (10, 45, 210)      # Outer Rim Crimson Glow
         self.C_GLOW_HALO = (0, 30, 120)       # Ambient Heat Aura
+
+        # Spider-Man Web-Slinger Palette (BGR)
+        self.C_SPIDEY_RED = (66, 42, 255)     # Vibrant Web Crimson
+        self.C_SPIDEY_BLUE = (235, 99, 37)    # Electric Cobalt Blue
+        self.C_SPIDEY_SILK = (252, 250, 248)  # Crisp Silk White
+        self.C_SPIDEY_SENSE = (21, 204, 250)  # Spider-Sense Gold
+
+        # Iron Man Mark-85 J.A.R.V.I.S. Palette (BGR)
+        self.C_ARC_CYAN = (255, 240, 0)       # Arc Reactor Cyan
+        self.C_ARC_CORE = (255, 247, 224)     # Plasma Ice Core
+        self.C_STARK_GOLD = (11, 158, 245)    # Titanium Gold
+        self.C_STARK_RED = (38, 38, 220)      # Armor Crimson
 
         # Cyberpunk Palette (BGR)
         self.COLOR_BG_CARD = (18, 18, 24)
@@ -129,23 +141,27 @@ class ModernHUDRenderer:
         elif gesture in ("FIST_DRAG", "DRAG"):
             r = int(r * 0.75)
 
-        # 1. Outer Runestone Ring (Rotates clockwise)
+        # 1. Outer Runestone Ring & Counter-Rotating Corona (CW / CCW)
         rot_cw = t * 1.6
-        self.draw_glowing_circle(img, (cx, cy), r, self.C_RADIANT_GOLD, self.C_FIRE_ORANGE, 2, 4)
+        self.draw_glowing_circle(img, (cx, cy), r, self.C_RADIANT_GOLD, self.C_FIRE_ORANGE, 2, 5)
         self.draw_glowing_circle(img, (cx, cy), max(2, r - 7), self.C_WHITE_HOT, self.C_FIRE_ORANGE, 1, 2)
+        # Orbiting Eldritch Corona Arcs
+        for seg in range(4):
+            a0 = int(((-t * 85) + seg * 90) % 360)
+            cv2.ellipse(img, (cx, cy), (r + 7, r + 7), 0, a0, a0 + 52, self.C_RADIANT_GOLD, 1, cv2.LINE_AA)
 
-        # Mystic Runes & Arcane Notches
-        num_runes = 32
+        # Mystic Runes & Arcane Notches (36 precision glyphs)
+        num_runes = 36
         for i in range(num_runes):
             a = rot_cw + i * (2 * math.pi / num_runes)
             cos_a = math.cos(a)
             sin_a = math.sin(a)
-            inner_r = r - (9 if i % 4 == 0 else 5)
+            inner_r = r - (11 if i % 3 == 0 else 5)
             x1 = int(cx + inner_r * cos_a)
             y1 = int(cy + inner_r * sin_a)
             x2 = int(cx + (r - 1) * cos_a)
             y2 = int(cy + (r - 1) * sin_a)
-            c = self.C_WHITE_HOT if (i % 2 == 0) else self.C_RADIANT_GOLD
+            c = self.C_WHITE_HOT if (i % 3 == 0) else self.C_RADIANT_GOLD
             cv2.line(img, (x1, y1), (x2, y2), c, 1, cv2.LINE_AA)
 
         # 2. Interlocking Octagram Sacred Geometry (Rotates counter-clockwise)
@@ -162,27 +178,27 @@ class ModernHUDRenderer:
                 cv2.polylines(img, [arr], True, self.C_FIRE_ORANGE, 3, cv2.LINE_AA)
                 cv2.polylines(img, [arr], True, self.C_WHITE_HOT, 1, cv2.LINE_AA)
 
-        # 3. Inner Astrological Star & Glyphs
-        r_mid = int(r * 0.48)
+        # 3. Inner Astrological 12-Point Celestial Star & Mirror Ring
+        r_mid = int(r * 0.50)
         if r_mid > 5:
             self.draw_glowing_circle(img, (cx, cy), r_mid, self.C_RADIANT_GOLD, self.C_EMBER_RED, 1, 3)
             star_pts = []
-            for k in range(12):
-                ang = rot_cw * 1.2 + k * (math.pi / 6.0)
-                cur_r = r_mid if (k % 2 == 0) else int(r_mid * 0.65)
+            for k in range(24):
+                ang = rot_cw * 1.25 + k * (math.pi / 12.0)
+                cur_r = r_mid if (k % 2 == 0) else int(r_mid * 0.64)
                 star_pts.append([int(cx + cur_r * math.cos(ang)), int(cy + cur_r * math.sin(ang))])
             cv2.polylines(img, [np.array(star_pts, np.int32).reshape((-1, 1, 2))], True, self.C_WHITE_HOT, 1, cv2.LINE_AA)
 
         # 4. Burning Core & Arcane Energy Ring
-        r_core = max(2, int(r * 0.20))
-        pulse = int(3 * math.sin(t * 14))
+        r_core = max(2, int(r * 0.21))
+        pulse = int(3 * math.sin(t * 12))
         self.draw_glowing_circle(img, (cx, cy), r_core + pulse, self.C_WHITE_HOT, self.C_FIRE_ORANGE, 2, 4)
         cv2.circle(img, (cx, cy), max(1, r_core + pulse - 2), self.C_WHITE_HOT, -1, cv2.LINE_AA)
 
         # Ambient sparks shooting out from outer mandala perimeter
-        if random.random() < 0.80:
+        if random.random() < 0.85:
             sp_a = random.uniform(0, 2 * math.pi)
-            self.emit_sparks(cx + r * math.cos(sp_a), cy + r * math.sin(sp_a), count=2, speed=3.0)
+            self.emit_sparks(cx + r * math.cos(sp_a), cy + r * math.sin(sp_a), count=2, speed=3.4)
 
     def draw_mystic_hand(self, img, landmarks, gesture="IDLE", hand_type="RIGHT", t=0.0):
         """Renders Doctor Strange Eldritch Sorcery effects across hand landmarks."""
@@ -253,10 +269,112 @@ class ModernHUDRenderer:
         cv2.putText(img, label_text, (max(10, pts[0][0] - 80), min(h - 15, pts[0][1] + 30)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.42, self.C_RADIANT_GOLD, 1, cv2.LINE_AA)
 
+    def draw_spiderman_hand(self, img, landmarks, gesture="IDLE", hand_type="RIGHT", t=0.0):
+        """Renders unique Spider-Man Web-Slinger silk lattice, spider-lens & Spider-Sense HUD."""
+        h, w, _ = img.shape
+        pts = [(int(lm.x * w), int(lm.y * h)) for lm in landmarks]
+        palm_cx = int((pts[0][0] + pts[5][0] + pts[9][0] + pts[13][0] + pts[17][0]) / 5.0)
+        palm_cy = int((pts[0][1] + pts[5][1] + pts[9][1] + pts[13][1] + pts[17][1]) / 5.0)
+        scale_px = math.hypot(pts[0][0] - pts[9][0], pts[0][1] - pts[9][1])
+        r = max(34, int(scale_px * 0.82))
+
+        # Elastic corner anchor webs
+        for ax, ay in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+            cv2.line(img, (palm_cx, palm_cy), (ax, ay), (210, 210, 220), 1, cv2.LINE_AA)
+
+        # Woven radial silk web around palm
+        spokes = 10
+        rot = t * 0.35
+        for i in range(spokes):
+            a = rot + i * (2 * math.pi / spokes)
+            cv2.line(img, (palm_cx, palm_cy),
+                     (int(palm_cx + r * 1.15 * math.cos(a)), int(palm_cy + r * 1.15 * math.sin(a))),
+                     self.C_SPIDEY_SILK, 1, cv2.LINE_AA)
+        for ring in range(1, 4):
+            rr = int(r * ring / 3)
+            col = self.C_SPIDEY_RED if ring == 3 else self.C_SPIDEY_SILK
+            poly = [[int(palm_cx + rr * math.cos(rot + i * 2 * math.pi / spokes)),
+                     int(palm_cy + rr * math.sin(rot + i * 2 * math.pi / spokes))] for i in range(spokes)]
+            cv2.polylines(img, [np.array(poly, np.int32).reshape((-1, 1, 2))], True, col, 2 if ring == 3 else 1, cv2.LINE_AA)
+
+        # Web-silk hand skeleton
+        for p1, p2 in self.HAND_CONNECTIONS:
+            cv2.line(img, pts[p1], pts[p2], self.C_SPIDEY_RED, 3, cv2.LINE_AA)
+            cv2.line(img, pts[p1], pts[p2], self.C_SPIDEY_SILK, 1, cv2.LINE_AA)
+        for i, pt in enumerate(pts):
+            cv2.circle(img, pt, 5 if i in (4, 8, 12, 16, 20) else 3,
+                       self.C_SPIDEY_BLUE if i == 8 else self.C_SPIDEY_SILK, -1, cv2.LINE_AA)
+
+        # Comic Spider-Sense zig-zag waves above palm
+        phase = (t * 2.5) % 1.0
+        wave_r = int(r * (1.2 + phase * 0.4))
+        for arc_c in (-math.pi * 0.75, -math.pi * 0.25):
+            zig_pts = []
+            for s in range(7):
+                a = arc_c - 0.35 + (s / 6.0) * 0.70
+                zr = wave_r + (-5 if s % 2 == 0 else 5)
+                zig_pts.append([int(palm_cx + zr * math.cos(a)), int(palm_cy + zr * math.sin(a))])
+            cv2.polylines(img, [np.array(zig_pts, np.int32).reshape((-1, 1, 2))], False, self.C_SPIDEY_SENSE, 2, cv2.LINE_AA)
+
+        label_text = "WEB-SLINGER · CURSOR" if hand_type == "RIGHT" else "SPIDER-SENSE · NAVIGATOR"
+        cv2.putText(img, label_text, (max(10, pts[0][0] - 80), min(h - 15, pts[0][1] + 30)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, self.C_SPIDEY_RED, 1, cv2.LINE_AA)
+
+    def draw_ironman_hand(self, img, landmarks, gesture="IDLE", hand_type="RIGHT", t=0.0):
+        """Renders unique Iron Man Mark-85 J.A.R.V.I.S. Arc Reactor & Target-Lock HUD."""
+        h, w, _ = img.shape
+        pts = [(int(lm.x * w), int(lm.y * h)) for lm in landmarks]
+        palm_cx = int((pts[0][0] + pts[5][0] + pts[9][0] + pts[13][0] + pts[17][0]) / 5.0)
+        palm_cy = int((pts[0][1] + pts[5][1] + pts[9][1] + pts[13][1] + pts[17][1]) / 5.0)
+        scale_px = math.hypot(pts[0][0] - pts[9][0], pts[0][1] - pts[9][1])
+        r = max(36, int(scale_px * 0.85))
+
+        # Segmented rotating J.A.R.V.I.S. rings
+        rot_deg = int((t * 65) % 360)
+        for seg in range(4):
+            a0 = (rot_deg + seg * 90 + 10) % 360
+            col = self.C_ARC_CYAN if seg % 2 == 0 else self.C_STARK_GOLD
+            cv2.ellipse(img, (palm_cx, palm_cy), (r, r), 0, a0, a0 + 68, col, 2, cv2.LINE_AA)
+        cv2.ellipse(img, (palm_cx, palm_cy), (int(r * 0.72), int(r * 0.72)), 0,
+                    int((-t * 95) % 360), int((-t * 95) % 360) + 120, self.C_STARK_RED, 2, cv2.LINE_AA)
+
+        # Mark-85 Inverted Triangular Arc Reactor Core
+        tri_r = max(10, int(r * 0.38))
+        tri_pts = [[int(palm_cx + tri_r * math.cos(math.pi / 2 + k * 2 * math.pi / 3)),
+                    int(palm_cy + tri_r * math.sin(math.pi / 2 + k * 2 * math.pi / 3))] for k in range(3)]
+        cv2.polylines(img, [np.array(tri_pts, np.int32).reshape((-1, 1, 2))], True, self.C_ARC_CORE, 2, cv2.LINE_AA)
+        cv2.circle(img, (palm_cx, palm_cy), 4, self.C_ARC_CORE, -1, cv2.LINE_AA)
+
+        # Target-lock aerospace brackets
+        lock = int(r * 1.15)
+        blen = 12
+        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            bx, by = palm_cx + sx * lock, palm_cy + sy * lock
+            cv2.line(img, (bx, by), (bx - sx * blen, by), self.C_STARK_GOLD, 2, cv2.LINE_AA)
+            cv2.line(img, (bx, by), (bx, by - sy * blen), self.C_STARK_GOLD, 2, cv2.LINE_AA)
+
+        # Holographic cyan-gold hand conduits
+        for p1, p2 in self.HAND_CONNECTIONS:
+            cv2.line(img, pts[p1], pts[p2], self.C_ARC_CYAN, 2, cv2.LINE_AA)
+        for i, pt in enumerate(pts):
+            cv2.circle(img, pt, 5 if i == 8 else 3,
+                       self.C_ARC_CORE if i == 8 else self.C_STARK_GOLD, -1, cv2.LINE_AA)
+
+        label_text = "J.A.R.V.I.S. MK-85 · TARGET" if hand_type == "RIGHT" else "STARK HUD · AUXILIARY"
+        cv2.putText(img, label_text, (max(10, pts[0][0] - 80), min(h - 15, pts[0][1] + 30)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, self.C_ARC_CYAN, 1, cv2.LINE_AA)
+
     def draw_skeleton(self, img, landmarks, active_gesture="IDLE", hand_type="RIGHT"):
         """Draws hand effects based on active visual theme."""
+        now_t = time.time()
         if self.visual_theme == "DOCTOR_STRANGE":
-            self.draw_mystic_hand(img, landmarks, active_gesture, hand_type, t=time.time())
+            self.draw_mystic_hand(img, landmarks, active_gesture, hand_type, t=now_t)
+            return
+        if self.visual_theme == "SPIDER_MAN":
+            self.draw_spiderman_hand(img, landmarks, active_gesture, hand_type, t=now_t)
+            return
+        if self.visual_theme == "IRON_MAN":
+            self.draw_ironman_hand(img, landmarks, active_gesture, hand_type, t=now_t)
             return
 
         # Fallback Cyberpunk Neon Mode
@@ -291,12 +409,21 @@ class ModernHUDRenderer:
         cv2.putText(img, wrist_label, (max(10, wrist_pt[0] - 60), min(h - 15, wrist_pt[1] + 25)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.40, label_col, 1, cv2.LINE_AA)
 
+    def _theme_accent_and_titles(self):
+        if self.visual_theme == "DOCTOR_STRANGE":
+            return self.C_RADIANT_GOLD, self.C_FIRE_ORANGE, "DOCTOR STRANGE", "SORCERER SUPREME", "SANCTUM DESKTOP SANCTUARY"
+        if self.visual_theme == "SPIDER_MAN":
+            return self.C_SPIDEY_RED, self.C_SPIDEY_BLUE, "SPIDER-MAN", "WEB-SLINGER HUD", "WEB-SLINGER ACTIVE ZONE"
+        if self.visual_theme == "IRON_MAN":
+            return self.C_ARC_CYAN, self.C_STARK_GOLD, "IRON MAN MK-85", "J.A.R.V.I.S. HUD", "STARK TARGETING ZONE"
+        return self.COLOR_CYAN, (50, 60, 75), "SSJ HOLOMOTION", "PRO", "DESKTOP ACTIVE ZONE"
+
     def draw_zone(self, img, zone_box):
         """Draws the desktop interaction bounding box."""
         zx1, zy1, zx2, zy2 = zone_box
         bracket_len = 24
         thick = 2
-        col = self.C_RADIANT_GOLD if self.visual_theme == "DOCTOR_STRANGE" else self.COLOR_CYAN
+        col, _, _, _, label = self._theme_accent_and_titles()
 
         # Top-Left
         cv2.line(img, (zx1, zy1), (zx1 + bracket_len, zy1), col, thick, cv2.LINE_AA)
@@ -311,36 +438,33 @@ class ModernHUDRenderer:
         cv2.line(img, (zx2, zy2), (zx2 - bracket_len, zy2), col, thick, cv2.LINE_AA)
         cv2.line(img, (zx2, zy2), (zx2, zy2 - bracket_len), col, thick, cv2.LINE_AA)
 
-        label = "SANCTUM DESKTOP SANCTUARY" if self.visual_theme == "DOCTOR_STRANGE" else "DESKTOP ACTIVE ZONE"
         cv2.putText(img, label, (zx1 + 8, zy1 + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.38, col, 1, cv2.LINE_AA)
 
     def draw_top_hud(self, img, fps, is_paused, sensitivity, active_gesture, cursor_coords):
         """Draws the glassmorphism header status bar."""
         h, w, _ = img.shape
-        is_ds = (self.visual_theme == "DOCTOR_STRANGE")
-        border_col = self.C_FIRE_ORANGE if is_ds else (50, 60, 75)
+        accent_col, border_col, brand_title, brand_sub, _ = self._theme_accent_and_titles()
         self._draw_glass_rect(img, (14, 12), (w - 14, 56), color=(14, 16, 22), alpha=0.85, border_color=border_col)
 
-        # Brand Title
-        if is_ds:
-            cv2.putText(img, "DOCTOR STRANGE", (26, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.62, self.C_RADIANT_GOLD, 2, cv2.LINE_AA)
-            cv2.putText(img, "SORCERER SUPREME", (220, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.46, self.C_WHITE_HOT, 1, cv2.LINE_AA)
-        else:
-            cv2.putText(img, "SSJ HOLOMOTION", (26, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.62, self.COLOR_CYAN, 2, cv2.LINE_AA)
-            cv2.putText(img, "PRO", (205, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.50, self.COLOR_AMBER, 1, cv2.LINE_AA)
+        cv2.putText(img, brand_title, (26, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.62, accent_col, 2, cv2.LINE_AA)
+        cv2.putText(img, brand_sub, (220, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.46, self.COLOR_WHITE, 1, cv2.LINE_AA)
 
         # Status Badge
-        status_color = self.C_RADIANT_GOLD if is_ds else self.COLOR_WHITE
-        status_text = "MYSTIC SPELL ACTIVE" if is_ds else "ACTIVE"
+        status_color = accent_col
+        status_text = {
+            "DOCTOR_STRANGE": "MYSTIC SPELL ACTIVE",
+            "SPIDER_MAN": "SPIDER-SENSE ACTIVE",
+            "IRON_MAN": "MK-85 ONLINE",
+        }.get(self.visual_theme, "ACTIVE")
         if is_paused:
             status_text = "PAUSED (CLUTCH)"
-            status_color = self.C_EMBER_RED if is_ds else self.COLOR_AMBER
+            status_color = self.COLOR_AMBER
         elif active_gesture in ("DRAG", "FIST_DRAG"):
-            status_text = "SPELL DRAGGING"
-            status_color = self.C_FIRE_ORANGE
+            status_text = "ACTIVE DRAG"
+            status_color = border_col
         elif active_gesture == "POINT":
-            status_text = "CURSOR CASTING"
-            status_color = self.C_WHITE_HOT
+            status_text = "CURSOR TRACKING"
+            status_color = self.COLOR_WHITE
 
         bx1, by1 = 430, 20
         bx2, by2 = 600, 48
@@ -356,32 +480,30 @@ class ModernHUDRenderer:
     def draw_bottom_pill(self, img, active_gesture, action_info=""):
         """Draws the dynamic floating gesture action bar at the bottom."""
         h, w, _ = img.shape
-        is_ds = (self.visual_theme == "DOCTOR_STRANGE")
+        accent_col, border_col, _, _, _ = self._theme_accent_and_titles()
         card_w = min(580, w - 28)
         cx1 = (w - card_w) // 2
         cx2 = cx1 + card_w
         cy1 = h - 60
         cy2 = h - 14
 
-        border_col = self.C_FIRE_ORANGE if is_ds else (60, 70, 85)
         self._draw_glass_rect(img, (cx1, cy1), (cx2, cy2), color=(14, 16, 22), alpha=0.88, border_color=border_col)
 
         gesture_hints = {
-            "POINT": "👆 Point Finger: Steer Cursor  |  🤏 Pinch: Left Click  |  ✊ Fist: Drag & Drop",
-            "PINCH_INDEX": "🤏 Pinching Index: Left Click / Drag Shockwave Locked",
-            "PINCH_MIDDLE": "✌️ Pinching Middle: Right Click (Context Menu)",
-            "PEACE_SCROLL": "✌️ Peace Sign: Wave Up/Down to Scroll Page",
-            "FIST_DRAG": "✊ Closed Fist: Holding & Dragging (Open Hand to Release)",
-            "SHAKA_VOLUME": "🤙 Shaka Sign: Move Up/Down for Master Volume",
-            "OPEN_PALM": "🖐️ Open Palm: Shield of the Seraphim (Cursor Resting)",
-            "THREE_FINGERS": "🖖 Three Fingers: App Switcher (Alt + Tab)",
-            "IDLE": "👆 Point Finger to Steer Cursor  |  🖐️ Open Palm to Rest"
+            "POINT": "Point Finger: Steer Cursor  |  Pinch: Left Click  |  Fist: Drag & Drop",
+            "PINCH_INDEX": "Pinching Index: Left Click / Drag Anchor Locked",
+            "PINCH_MIDDLE": "Pinching Middle: Right Click (Context Menu)",
+            "PEACE_SCROLL": "Peace Sign: Wave Up/Down to Scroll Page",
+            "FIST_DRAG": "Closed Fist: Holding & Dragging (Open Hand to Release)",
+            "SHAKA_VOLUME": "Shaka Sign: Move Up/Down for Master Volume",
+            "OPEN_PALM": "Open Palm: Resting Air Clutch (Cursor Frozen)",
+            "THREE_FINGERS": "Three Fingers: App Switcher (Alt + Tab)",
+            "IDLE": "Point Finger to Steer Cursor  |  Open Palm to Rest"
         }
 
         hint = gesture_hints.get(active_gesture, "Point to steer cursor")
         if action_info:
             hint = f"[{action_info}]  {hint}"
 
-        icon_col = self.C_RADIANT_GOLD if is_ds else self.COLOR_CYAN
-        cv2.putText(img, "*", (cx1 + 18, cy1 + 32), cv2.FONT_HERSHEY_SIMPLEX, 0.70, icon_col, 2, cv2.LINE_AA)
+        cv2.putText(img, "*", (cx1 + 18, cy1 + 32), cv2.FONT_HERSHEY_SIMPLEX, 0.70, accent_col, 2, cv2.LINE_AA)
         cv2.putText(img, hint, (cx1 + 42, cy1 + 29), cv2.FONT_HERSHEY_SIMPLEX, 0.40, self.COLOR_WHITE, 1, cv2.LINE_AA)

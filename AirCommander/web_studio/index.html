@@ -906,40 +906,93 @@
             }
         }
 
-        // API Polling for real-time gesture telemetry
+        // Vsync-Synchronized API Polling for real-time gesture telemetry (requestAnimationFrame)
+        const STATUS_POLL_INTERVAL_MS = 120;
+        const GESTURE_INFO_MAP = {
+            'POINT': { emoji: '☝️', title: 'Index Pointer', desc: 'Steering Windows desktop cursor with 1€ adaptive filtering.' },
+            'PINCH_INDEX': { emoji: '🤏', title: 'Thumb Pinch', desc: 'Left click triggered with position lock.' },
+            'PINCH_MIDDLE': { emoji: '✌️', title: 'Middle Pinch', desc: 'Windows context menu (Right click).' },
+            'DRAG': { emoji: '✊', title: 'Active Dragging', desc: 'Holding window or file across desktop.' },
+            'FIST_DRAG': { emoji: '✊', title: 'Closed Fist Drag', desc: 'Holding window or file across desktop.' },
+            'PEACE_SCROLL': { emoji: '✌️', title: 'Two-Finger Scroll', desc: 'Scrolling pages smoothly in real-time.' },
+            'SHAKA_VOLUME': { emoji: '🤙', title: 'Volume Control', desc: 'Moving hand up/down adjusts master volume.' },
+            'OPEN_PALM': { emoji: '🖐️', title: 'Open Palm', desc: 'Holding open hand triggers Show Desktop.' },
+            'IDLE': { emoji: '🖐️', title: 'Ready / Idle', desc: 'Raise hand in front of camera to steer.' }
+        };
+        const telemetryTextCache = Object.create(null);
+        let isPollingStatus = false;
+        let statusRafId = null;
+        let lastPollDispatchMs = -Infinity;
+        let pendingStatusData = null;
+
+        function setTextIfChanged(id, value) {
+            if (telemetryTextCache[id] === value) return;
+            const el = document.getElementById(id);
+            if (el) {
+                el.textContent = value;
+                telemetryTextCache[id] = value;
+            }
+        }
+
+        function renderStatusTelemetry(s) {
+            if (!s) return;
+            setTextIfChanged('telemetry-fps', `FPS: ${s.fps}`);
+            setTextIfChanged('camera-cursor-pos', `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`);
+            setTextIfChanged('camera-active-gesture', `Gesture: ${s.active_gesture}`);
+            setTextIfChanged('side-gesture-badge', s.active_gesture);
+
+            const info = GESTURE_INFO_MAP[s.active_gesture] || GESTURE_INFO_MAP['IDLE'];
+            setTextIfChanged('side-gesture-emoji', info.emoji);
+            setTextIfChanged('side-gesture-title', info.title);
+            setTextIfChanged('side-gesture-desc', info.desc);
+
+            updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
+            updateToggleBtn('switch-sound-btn', 'switch-sound-knob', s.sound_enabled);
+            updateToggleBtn('switch-mirror-btn', 'switch-mirror-knob', s.mirror_feed);
+        }
+
         async function pollStatus() {
+            if (isPollingStatus) return;
+            isPollingStatus = true;
             try {
                 const res = await fetch('/api/status');
                 if (res.ok) {
-                    const s = await res.json();
-                    document.getElementById('telemetry-fps').textContent = `FPS: ${s.fps}`;
-                    document.getElementById('camera-cursor-pos').textContent = `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
-                    document.getElementById('camera-active-gesture').textContent = `Gesture: ${s.active_gesture}`;
-                    document.getElementById('side-gesture-badge').textContent = s.active_gesture;
-
-                    const gMap = {
-                        'POINT': { emoji: '☝️', title: 'Index Pointer', desc: 'Steering Windows desktop cursor with 1€ adaptive filtering.' },
-                        'PINCH_INDEX': { emoji: '🤏', title: 'Thumb Pinch', desc: 'Left click triggered with position lock.' },
-                        'PINCH_MIDDLE': { emoji: '✌️', title: 'Middle Pinch', desc: 'Windows context menu (Right click).' },
-                        'DRAG': { emoji: '✊', title: 'Active Dragging', desc: 'Holding window or file across desktop.' },
-                        'FIST_DRAG': { emoji: '✊', title: 'Closed Fist Drag', desc: 'Holding window or file across desktop.' },
-                        'PEACE_SCROLL': { emoji: '✌️', title: 'Two-Finger Scroll', desc: 'Scrolling pages smoothly in real-time.' },
-                        'SHAKA_VOLUME': { emoji: '🤙', title: 'Volume Control', desc: 'Moving hand up/down adjusts master volume.' },
-                        'OPEN_PALM': { emoji: '🖐️', title: 'Open Palm', desc: 'Holding open hand triggers Show Desktop.' },
-                        'IDLE': { emoji: '🖐️', title: 'Ready / Idle', desc: 'Raise hand in front of camera to steer.' }
-                    };
-                    const info = gMap[s.active_gesture] || gMap['IDLE'];
-                    document.getElementById('side-gesture-emoji').textContent = info.emoji;
-                    document.getElementById('side-gesture-title').textContent = info.title;
-                    document.getElementById('side-gesture-desc').textContent = info.desc;
-
-                    updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
-                    updateToggleBtn('switch-sound-btn', 'switch-sound-knob', s.sound_enabled);
-                    updateToggleBtn('switch-mirror-btn', 'switch-mirror-knob', s.mirror_feed);
+                    pendingStatusData = await res.json();
                 }
-            } catch (e) {}
+            } catch (e) {
+            } finally {
+                isPollingStatus = false;
+            }
         }
-        setInterval(pollStatus, 150);
+
+        function pollStatusFrame(rafNow) {
+            statusRafId = null;
+            if (document.hidden) return;
+            if (pendingStatusData) {
+                const s = pendingStatusData;
+                pendingStatusData = null;
+                renderStatusTelemetry(s);
+            }
+            if (!isPollingStatus && (rafNow - lastPollDispatchMs >= STATUS_POLL_INTERVAL_MS)) {
+                lastPollDispatchMs = rafNow;
+                pollStatus();
+            }
+            statusRafId = requestAnimationFrame(pollStatusFrame);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (statusRafId !== null) {
+                    cancelAnimationFrame(statusRafId);
+                    statusRafId = null;
+                }
+            } else if (statusRafId === null) {
+                lastPollDispatchMs = -Infinity;
+                statusRafId = requestAnimationFrame(pollStatusFrame);
+            }
+        });
+
+        statusRafId = requestAnimationFrame(pollStatusFrame);
 
         function updateToggleBtn(btnId, knobId, isOn) {
             const btn = document.getElementById(btnId);

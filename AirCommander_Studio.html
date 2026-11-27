@@ -655,50 +655,102 @@
             }
         }
 
-        // High-Speed Polling for Telemetry & Dual-Hand Status (every 100ms)
+        // Vsync-Synchronized Polling for Telemetry & Dual-Hand Status (requestAnimationFrame)
+        const STATUS_POLL_INTERVAL_MS = 100;
+        const telemetryTextCache = Object.create(null);
+        let isPollingStatus = false;
+        let statusRafId = null;
+        let lastPollDispatchMs = -Infinity;
+        let pendingStatusData = null;
+
+        function setTextIfChanged(id, value) {
+            if (telemetryTextCache[id] === value) return;
+            const el = document.getElementById(id);
+            if (el) {
+                el.textContent = value;
+                telemetryTextCache[id] = value;
+            }
+        }
+
+        function renderStatusTelemetry(s) {
+            if (!s) return;
+            // Main Telemetry
+            setTextIfChanged('telemetry-fps', `FPS: ${s.fps}`);
+            setTextIfChanged('telemetry-hands', `HANDS: ${s.hand_count || 1} DETECTED`);
+            setTextIfChanged('telemetry-pos', `CURSOR: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`);
+            setTextIfChanged('cam-cursor-coords', `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`);
+            setTextIfChanged('camera-active-gesture', `Active: ${s.active_gesture || 'POINT'}`);
+
+            // Hand 1 (Right Hand) Status
+            const prim = s.primary_hand || {};
+            const primGesture = prim.gesture || s.active_gesture || 'IDLE';
+            setTextIfChanged('right-gesture-pill', primGesture);
+            setTextIfChanged('cam-right-badge', `RIGHT: ${primGesture}`);
+            if (s.action_desc) {
+                setTextIfChanged('right-action-desc', s.action_desc);
+            }
+
+            // Hand 2 (Left Hand) Status
+            const sec = s.secondary_hand || {};
+            const secGesture = sec.gesture || (s.hand_count > 1 ? 'ACTIVE' : 'READY');
+            setTextIfChanged('left-gesture-pill', secGesture);
+            setTextIfChanged('cam-left-badge', `LEFT: ${secGesture}`);
+
+            // Sliders & Toggles
+            updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
+
+            // Pause Button State
+            if (s.is_paused) {
+                setTextIfChanged('pause-btn-text', 'Resume');
+                setTextIfChanged('pause-btn-icon', '▶️');
+            } else {
+                setTextIfChanged('pause-btn-text', 'Air Clutch');
+                setTextIfChanged('pause-btn-icon', '⏸️');
+            }
+        }
+
         async function pollStatus() {
+            if (isPollingStatus) return;
+            isPollingStatus = true;
             try {
                 const res = await fetch(API_BASE + '/api/status');
                 if (res.ok) {
-                    const s = await res.json();
-                    
-                    // Main Telemetry
-                    document.getElementById('telemetry-fps').textContent = `FPS: ${s.fps}`;
-                    document.getElementById('telemetry-hands').textContent = `HANDS: ${s.hand_count || 1} DETECTED`;
-                    document.getElementById('telemetry-pos').textContent = `CURSOR: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
-                    document.getElementById('cam-cursor-coords').textContent = `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
-                    document.getElementById('camera-active-gesture').textContent = `Active: ${s.active_gesture || 'POINT'}`;
-
-                    // Hand 1 (Right Hand) Status
-                    const prim = s.primary_hand || {};
-                    const primGesture = prim.gesture || s.active_gesture || "IDLE";
-                    document.getElementById('right-gesture-pill').textContent = primGesture;
-                    document.getElementById('cam-right-badge').textContent = `RIGHT: ${primGesture}`;
-                    if (s.action_desc) {
-                        document.getElementById('right-action-desc').textContent = s.action_desc;
-                    }
-
-                    // Hand 2 (Left Hand) Status
-                    const sec = s.secondary_hand || {};
-                    const secGesture = sec.gesture || (s.hand_count > 1 ? "ACTIVE" : "READY");
-                    document.getElementById('left-gesture-pill').textContent = secGesture;
-                    document.getElementById('cam-left-badge').textContent = `LEFT: ${secGesture}`;
-
-                    // Sliders & Toggles
-                    updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
-                    
-                    // Pause Button State
-                    if (s.is_paused) {
-                        document.getElementById('pause-btn-text').textContent = "Resume";
-                        document.getElementById('pause-btn-icon').textContent = "▶️";
-                    } else {
-                        document.getElementById('pause-btn-text').textContent = "Air Clutch";
-                        document.getElementById('pause-btn-icon').textContent = "⏸️";
-                    }
+                    pendingStatusData = await res.json();
                 }
-            } catch (e) {}
+            } catch (e) {
+            } finally {
+                isPollingStatus = false;
+            }
         }
-        setInterval(pollStatus, 100);
+
+        function pollStatusFrame(rafNow) {
+            statusRafId = null;
+            if (document.hidden) return;
+            if (pendingStatusData) {
+                const s = pendingStatusData;
+                pendingStatusData = null;
+                renderStatusTelemetry(s);
+            }
+            if (!isPollingStatus && (rafNow - lastPollDispatchMs >= STATUS_POLL_INTERVAL_MS)) {
+                lastPollDispatchMs = rafNow;
+                pollStatus();
+            }
+            statusRafId = requestAnimationFrame(pollStatusFrame);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (statusRafId !== null) {
+                    cancelAnimationFrame(statusRafId);
+                    statusRafId = null;
+                }
+            } else if (statusRafId === null) {
+                lastPollDispatchMs = -Infinity;
+                statusRafId = requestAnimationFrame(pollStatusFrame);
+            }
+        });
+
+        statusRafId = requestAnimationFrame(pollStatusFrame);
 
         function updateToggleBtn(btnId, knobId, isOn) {
             const btn = document.getElementById(btnId);

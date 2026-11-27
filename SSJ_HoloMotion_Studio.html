@@ -146,10 +146,10 @@
                     <span>Customize Gestures</span>
                 </button>
 
-                <!-- Doctor Strange Mystic Magic Toggle -->
-                <button id="btn-vfx-theme" onclick="toggleVfxTheme()" title="Switch between Doctor Strange Magic & Cyberpunk Neon" class="px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-amber-400 hover:bg-amber-300 text-ink hover:scale-105 transition-all">
-                    <span>🔥</span>
-                    <span id="vfx-theme-text">Doctor Strange Magic</span>
+                <!-- Visual VFX Theme Cycle Button -->
+                <button id="btn-vfx-theme" onclick="toggleVfxTheme()" title="Cycle VFX Theme: Doctor Strange, Spider-Man, Iron Man, Cyberpunk" class="px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-amber-400 hover:bg-amber-300 text-ink hover:scale-105 transition-all whitespace-nowrap shrink-0">
+                    <span id="vfx-theme-icon">🔥</span>
+                    <span id="vfx-theme-text">Doctor Strange</span>
                 </button>
             </div>
 
@@ -199,6 +199,9 @@
                 <span id="telemetry-fps" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-emerald-600 dark:text-neon">
                     FPS: 60.0
                 </span>
+                <span id="telemetry-latency" title="End-to-end latency (current time minus camera frame metadata timestamp)" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-emerald-600 dark:text-neon">
+                    LATENCY: -- ms
+                </span>
                 <span id="telemetry-hands" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-purple-700 dark:text-purple-300">
                     HANDS: 0 DETECTED
                 </span>
@@ -231,6 +234,10 @@
                             <span>📱</span>
                             <span>Mobile Setup</span>
                         </button>
+                        <button id="btn-browser-cam-mode" onclick="toggleBrowserWebcamMode()" title="Run MediaPipe HandLandmarker directly in your browser using WebGL GPU + requestVideoFrameCallback" class="bg-lilac hover:bg-purple-300 dark:bg-purple-900 dark:text-white text-ink font-black px-2.5 py-1.5 rounded border border-ink shadow-brutal-sm cursor-pointer flex items-center gap-1 transition-transform active:scale-95 text-xs">
+                            <span id="browser-cam-icon">🎥</span>
+                            <span id="browser-cam-text">Live Browser Cam</span>
+                        </button>
                     </div>
 
                     <!-- Center: Viewport Size Toggles -->
@@ -259,11 +266,62 @@
                     </div>
                 </div>
 
+                <!-- VFX Theme Switcher Bar (Doctor Strange · Spider-Man · Iron Man · Cyberpunk) -->
+                <div class="bg-white dark:bg-inkDark px-3 py-2 rounded-xl border-2 border-ink shadow-brutal flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="font-display font-black uppercase tracking-tight text-ink dark:text-white whitespace-nowrap shrink-0">VFX HUD Theme</span>
+                        <span id="vfx-theme-subtitle" class="font-mono text-[11px] text-ink/65 dark:text-gray-300 hidden md:inline truncate">Eldritch Tao Mandala · Mirror Dimension</span>
+                    </div>
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0" role="group" aria-label="VFX HUD Theme Selector">
+                        <button type="button" id="btn-theme-doctor-strange" data-vfx-theme="DOCTOR_STRANGE" onclick="setVfxTheme('DOCTOR_STRANGE')" class="px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-amber-400 text-ink shadow-brutal-sm">
+                            Doctor Strange
+                        </button>
+                        <button type="button" id="btn-theme-spider-man" data-vfx-theme="SPIDER_MAN" onclick="setVfxTheme('SPIDER_MAN')" class="px-3 py-1.5 rounded-lg border-2 border-ink font-bold text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-rose-100 dark:hover:bg-rose-950">
+                            Spider-Man
+                        </button>
+                        <button type="button" id="btn-theme-iron-man" data-vfx-theme="IRON_MAN" onclick="setVfxTheme('IRON_MAN')" class="px-3 py-1.5 rounded-lg border-2 border-ink font-bold text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-sky-100 dark:hover:bg-sky-950">
+                            Iron Man
+                        </button>
+                        <button type="button" id="btn-theme-cyberpunk" data-vfx-theme="CYBERPUNK" onclick="setVfxTheme('CYBERPUNK')" class="px-3 py-1.5 rounded-lg border-2 border-ink font-bold text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-cyan-100 dark:hover:bg-cyan-950">
+                            Cyberpunk
+                        </button>
+                    </div>
+                </div>
+
                 <!-- CAMERA DISPLAY FRAME (BIG VIEWPORT) -->
                 <div id="camera-display-box" class="relative bg-black rounded-2xl border-2 border-ink shadow-brutal-lg overflow-hidden w-full aspect-video flex items-center justify-center transition-all duration-300">
                     
-                    <!-- MJPEG High-Speed Video Stream -->
-                    <img id="mjpeg-stream" src="/video_feed" alt="SSJ HoloMotion Camera Feed" class="w-full h-full object-cover" onerror="handleStreamError(this)" onload="handleStreamLoaded(this)">
+                    <!-- MJPEG High-Speed Video Stream (Windows Backend Mode) -->
+                    <img id="mjpeg-stream" src="/video_feed" alt="SSJ HoloMotion Camera Feed" class="w-full h-full object-cover">
+
+                    <!-- 60-144 Hz Animated Multi-Theme VFX Stage Canvas (Preview Mode) -->
+                    <canvas id="vfx-stage-canvas" data-testid="vfx-stage-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+
+                    <!-- Live Browser Webcam Video & 60-144 Hz HUD Canvas (Browser Mode) -->
+                    <video id="browser-webcam-video" autoplay playsinline muted class="hidden"></video>
+                    <canvas id="browser-hud-canvas" data-testid="browser-hud-canvas" class="hidden w-full h-full object-cover"></canvas>
+
+                    <!-- Live Vsync-Synced Cursor Tracking Reticle (Fallback when canvas unavailable) -->
+                    <div id="stage-cursor-reticle" data-testid="stage-cursor-reticle" class="hidden pointer-events-none absolute top-0 left-0 z-20 will-change-transform">
+                        <div id="stage-cursor-ring" class="w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-neon bg-neon/15 shadow-[0_0_16px_rgba(200,255,0,0.6)] flex items-center justify-center transition-transform duration-75">
+                            <div class="w-2 h-2 rounded-full bg-neon"></div>
+                        </div>
+                    </div>
+
+                    <!-- Browser Webcam Loading / Permission / Fallback Overlay -->
+                    <div id="browser-cam-status-overlay" class="hidden absolute inset-0 bg-[#0e0824]/92 flex flex-col items-center justify-center text-center p-6 space-y-3 z-25">
+                        <span id="browser-cam-status-icon" class="text-5xl">🎥</span>
+                        <h3 id="browser-cam-status-title" class="font-display font-black text-xl text-white uppercase tracking-tight">Starting Browser Webcam…</h3>
+                        <p id="browser-cam-status-detail" class="text-xs text-gray-300 max-w-md leading-relaxed">Initializing MediaPipe HandLandmarker (WebGL GPU + requestVideoFrameCallback)</p>
+                        <div id="browser-cam-status-actions" class="hidden flex flex-wrap items-center justify-center gap-2 pt-2">
+                            <button type="button" onclick="startBrowserWebcamMode()" class="bg-neon hover:bg-neonHover text-ink font-black text-xs px-5 py-2.5 rounded-lg border-2 border-ink shadow-brutal cursor-pointer">
+                                Retry Webcam
+                            </button>
+                            <button type="button" onclick="stopBrowserWebcamMode()" class="bg-white dark:bg-ink text-ink dark:text-white font-bold text-xs px-5 py-2.5 rounded-lg border-2 border-ink shadow-brutal cursor-pointer">
+                                Back to Windows Backend
+                            </button>
+                        </div>
+                    </div>
                     
                     <!-- Tracking Stopped Full Overlay -->
                     <div id="tracking-stopped-overlay" class="hidden absolute inset-0 bg-[#0e0824]/90 flex flex-col items-center justify-center text-center p-6 space-y-4 z-30">
@@ -579,17 +637,17 @@
                 </div>
 
                 <div>
-                    <label class="font-bold text-ink dark:text-white block mb-1">Inference Resolution</label>
+                    <label class="font-bold text-ink dark:text-white block mb-1">Inference Pipeline</label>
                     <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono">
-                        <span>320 x 240 (Fast 60 FPS Low-Lag Mode)</span>
-                        <span class="text-neon bg-ink px-2 py-0.5 rounded text-[10px]">ULTRA-LOW LATENCY</span>
+                        <span>640×480 MediaPipe VIDEO · 1€ + 120 Hz Kalman</span>
+                        <span id="settings-delegate-label" class="text-neon bg-ink px-2 py-0.5 rounded text-[10px]">GPU/CPU AUTO</span>
                     </div>
                 </div>
 
                 <div>
-                    <label class="font-bold text-ink dark:text-white block mb-1">Video Format</label>
+                    <label class="font-bold text-ink dark:text-white block mb-1">Video & Input Transport</label>
                     <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono">
-                        <span>DirectShow · MJPG FourCC · Buffer=1</span>
+                        <span>MJPG DirectShow / Browser rVFC · SendInput V2</span>
                         <span class="text-emerald-500 font-bold">OPTIMIZED</span>
                     </div>
                 </div>
@@ -736,12 +794,80 @@
         let isCameraHidden = false;
         let isTrackingActive = true;
         let isPaused = false;
+        let isBrowserWebcamMode = false;
+        let browserTrackerInstance = null;
+        let localMirrorFeed = true;
+        let localMouseEnabled = true;
+        let localSensitivity = 1.15;
+        let localBrightness = 1.0;
+        let localVisualTheme = 'DOCTOR_STRANGE';
+        let smoothedLatencyMs = null;
 
-        // Initialize stream source with API_BASE
+        function calculateEndToEndLatencyMs({
+            frameTimestampMs,
+            nowMs = Date.now(),
+            serverTimeMs = null,
+            requestStartMs = null,
+            requestEndMs = null
+        } = {}) {
+            if (!Number.isFinite(frameTimestampMs) || frameTimestampMs <= 0 || !Number.isFinite(nowMs)) {
+                return null;
+            }
+            let effectiveNowMs = nowMs;
+            if (Number.isFinite(serverTimeMs) && serverTimeMs > 0) {
+                const clientRefMs = (Number.isFinite(requestStartMs) && Number.isFinite(requestEndMs))
+                    ? (requestStartMs + requestEndMs) / 2
+                    : nowMs;
+                const estimatedClockOffsetMs = clientRefMs - serverTimeMs;
+                if (Math.abs(estimatedClockOffsetMs) > 500) {
+                    effectiveNowMs = nowMs - estimatedClockOffsetMs;
+                }
+            }
+            const rawDeltaMs = effectiveNowMs - frameTimestampMs;
+            if (!Number.isFinite(rawDeltaMs)) return null;
+            return Math.max(0, Math.min(9999, Math.round(rawDeltaMs)));
+        }
+
+        function updateLatencyBadge(rawLatencyMs, isActive, frameMeta) {
+            const el = document.getElementById('telemetry-latency');
+            if (!el) return;
+            if (!isActive || !Number.isFinite(rawLatencyMs)) {
+                smoothedLatencyMs = null;
+                el.textContent = 'LATENCY: -- ms';
+                el.className = 'bg-white dark:bg-ink px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-gray-500 dark:text-gray-400';
+                el.title = 'End-to-end latency unavailable while tracking is stopped';
+                return;
+            }
+            smoothedLatencyMs = Number.isFinite(smoothedLatencyMs)
+                ? Math.round(smoothedLatencyMs * 0.65 + rawLatencyMs * 0.35)
+                : rawLatencyMs;
+            el.textContent = `LATENCY: ${smoothedLatencyMs} ms`;
+            const seqInfo = frameMeta && frameMeta.seq ? ` · Frame #${frameMeta.seq}` : '';
+            el.title = `End-to-end latency: ${rawLatencyMs} ms instant / ${smoothedLatencyMs} ms smoothed${seqInfo}`;
+            if (smoothedLatencyMs > 100) {
+                el.className = 'bg-white dark:bg-ink px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-rose-600 dark:text-rose-400';
+            } else if (smoothedLatencyMs > 50) {
+                el.className = 'bg-white dark:bg-ink px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-amber-600 dark:text-amber-400';
+            } else {
+                el.className = 'bg-white dark:bg-ink px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-emerald-600 dark:text-neon';
+            }
+        }
+
+        // Initialize stream source and listeners safely after script parse
         window.addEventListener('DOMContentLoaded', () => {
             const streamImg = document.getElementById('mjpeg-stream');
-            if (streamImg && API_BASE) {
-                streamImg.src = API_BASE + '/video_feed';
+            if (streamImg) {
+                streamImg.addEventListener('load', () => handleStreamLoaded(streamImg));
+                streamImg.addEventListener('error', () => handleStreamError(streamImg));
+                if (API_BASE) {
+                    streamImg.src = API_BASE + '/video_feed';
+                } else if (streamImg.complete) {
+                    if (streamImg.naturalWidth > 0) {
+                        handleStreamLoaded(streamImg);
+                    } else {
+                        handleStreamError(streamImg);
+                    }
+                }
             }
             loadGestureSchema();
             loadAvailableCameras(true);
@@ -808,155 +934,625 @@
             }
         });
 
-        // Telemetry & Status Polling (every 80ms)
-        async function pollStatus() {
-            try {
-                const res = await fetch(API_BASE + '/api/status');
-                if (res.ok) {
-                    const s = await res.json();
-                    
-                    isTrackingActive = s.tracking_active !== false;
-                    isPaused = s.is_paused === true;
+        function applyBrowserTelemetry(s) {
+            const nowMs = Date.now();
+            document.getElementById('telemetry-fps').textContent = `FPS: ${s.fps}`;
+            const frameMeta = s.frame_metadata || null;
+            const frameTimestampMs = frameMeta && frameMeta.timestamp_ms !== undefined
+                ? frameMeta.timestamp_ms
+                : s.frame_timestamp_ms;
+            const e2eLatencyMs = calculateEndToEndLatencyMs({
+                frameTimestampMs,
+                nowMs,
+            });
+            updateLatencyBadge(e2eLatencyMs, isTrackingActive, frameMeta);
+            document.getElementById('telemetry-hands').textContent = `HANDS: ${s.hand_count || 0} DETECTED`;
+            document.getElementById('telemetry-pos').textContent = `CURSOR: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
+            document.getElementById('cam-cursor-coords').textContent = `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
+            document.getElementById('camera-active-gesture').textContent = `Active: ${s.active_gesture || 'IDLE'}`;
 
-                    // Telemetry values
-                    document.getElementById('telemetry-fps').textContent = `FPS: ${s.fps}`;
-                    document.getElementById('telemetry-hands').textContent = `HANDS: ${s.hand_count || 0} DETECTED`;
-                    document.getElementById('telemetry-pos').textContent = `CURSOR: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
-                    document.getElementById('cam-cursor-coords').textContent = `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
-                    document.getElementById('camera-active-gesture').textContent = `Active: ${s.active_gesture || 'IDLE'}`;
+            const prim = s.primary_hand || {};
+            const primGesture = prim.gesture || 'IDLE';
+            document.getElementById('right-gesture-pill').textContent = primGesture;
+            document.getElementById('cam-right-badge').textContent = `RIGHT: ${primGesture}`;
+            document.getElementById('right-action-desc').textContent = s.action_desc || 'Browser Live Tracking';
 
-                    // Tracking State Badge
-                    const badge = document.getElementById('telemetry-tracking-state');
-                    if (!isTrackingActive) {
-                        badge.textContent = "STOPPED";
-                        badge.className = "bg-rose-600 text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal animate-pulse";
-                        document.getElementById('tracking-stopped-overlay').classList.remove('hidden');
-                    } else if (isPaused) {
-                        badge.textContent = "PAUSED (CLUTCH)";
-                        badge.className = "bg-amber-500 text-ink px-3 py-1.5 rounded border-2 border-ink shadow-brutal font-black";
-                        document.getElementById('tracking-stopped-overlay').classList.add('hidden');
-                    } else {
-                        badge.textContent = "ACTIVE";
-                        badge.className = "bg-emerald-500 text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal";
-                        document.getElementById('tracking-stopped-overlay').classList.add('hidden');
-                    }
-
-                    // Master Tracking Button State
-                    const masterBtn = document.getElementById('btn-master-tracking');
-                    const masterIcon = document.getElementById('master-tracking-icon');
-                    const masterText = document.getElementById('master-tracking-text');
-                    const quickStopText = document.getElementById('quick-stop-text');
-                    const quickStopIcon = document.getElementById('quick-stop-icon');
-                    
-                    if (isTrackingActive) {
-                        masterBtn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-neon text-ink hover:scale-105 transition-all";
-                        masterIcon.className = "w-2.5 h-2.5 rounded-full bg-emerald-700 animate-pulse";
-                        masterText.textContent = "Tracking: ACTIVE";
-                        quickStopText.textContent = "Stop Tracking";
-                        quickStopIcon.textContent = "🛑";
-                    } else {
-                        masterBtn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-rose-500 text-white hover:scale-105 transition-all animate-pulse";
-                        masterIcon.className = "w-2.5 h-2.5 rounded-full bg-white";
-                        masterText.textContent = "Tracking: STOPPED";
-                        quickStopText.textContent = "Start Tracking";
-                        quickStopIcon.textContent = "▶️";
-                    }
-
-                    // Air Clutch / Pause Button State
-                    const clutchBtn = document.getElementById('btn-air-clutch');
-                    const clutchIcon = document.getElementById('pause-gestures-icon');
-                    const clutchText = document.getElementById('pause-gestures-text');
-                    const quickPauseText = document.getElementById('quick-pause-text');
-                    const quickPauseIcon = document.getElementById('quick-pause-icon');
-
-                    if (isPaused) {
-                        clutchBtn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-amber-400 text-ink hover:scale-105 transition-all";
-                        clutchIcon.textContent = "▶️";
-                        clutchText.textContent = "Resume Gestures";
-                        quickPauseText.textContent = "Resume Gestures";
-                        quickPauseIcon.textContent = "▶️";
-                    } else {
-                        clutchBtn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-white dark:bg-ink text-ink dark:text-white hover:scale-105 transition-all";
-                        clutchIcon.textContent = "⏸️";
-                        clutchText.textContent = "Air Clutch";
-                        quickPauseText.textContent = "Air Clutch";
-                        quickPauseIcon.textContent = "⏸️";
-                    }
-
-                    // Hand 1 (Right Hand) Status
-                    const prim = s.primary_hand || {};
-                    const primGesture = prim.gesture || (s.hand_count > 0 ? "POINT" : "IDLE");
-                    document.getElementById('right-gesture-pill').textContent = primGesture;
-                    document.getElementById('cam-right-badge').textContent = `RIGHT: ${primGesture}`;
-                    if (s.action_desc && (s.action_desc.startsWith("RIGHT:") || !s.action_desc.startsWith("LEFT:"))) {
-                        document.getElementById('right-action-desc').textContent = s.action_desc;
-                    } else if (primGesture === "POINT") {
-                        document.getElementById('right-action-desc').textContent = "☝️ Steering Cursor";
-                    } else if (primGesture !== "IDLE") {
-                        document.getElementById('right-action-desc').textContent = prim.action || primGesture;
-                    } else {
-                        document.getElementById('right-action-desc').textContent = "Waiting for hand...";
-                    }
-
-                    // Hand 2 (Left Hand) Status
-                    const sec = s.secondary_hand || {};
-                    const secGesture = sec.gesture || "IDLE";
-                    document.getElementById('left-gesture-pill').textContent = secGesture;
-                    document.getElementById('cam-left-badge').textContent = `LEFT: ${secGesture}`;
-                    const leftDescEl = document.getElementById('left-action-desc');
-                    if (leftDescEl) {
-                        if (s.action_desc && s.action_desc.startsWith("LEFT:")) {
-                            leftDescEl.textContent = s.action_desc;
-                        } else if (secGesture === "POINT") {
-                            leftDescEl.textContent = "☝️ Steering Cursor";
-                        } else if (secGesture !== "IDLE") {
-                            leftDescEl.textContent = sec.action || secGesture;
-                        } else {
-                            leftDescEl.textContent = "Waiting for hand...";
-                        }
-                    }
-
-                    // Camera Dropdown sync
-                    if (s.camera_idx !== undefined) {
-                        const sel = document.getElementById('camera-select');
-                        if (sel) {
-                            const hasOpt = Array.from(sel.options).some(o => o.value == String(s.camera_idx));
-                            if (!hasOpt) {
-                                loadAvailableCameras(false);
-                            } else if (sel.value != String(s.camera_idx)) {
-                                sel.value = String(s.camera_idx);
-                            }
-                        }
-                    }
-
-                    // Sliders & Toggles
-                    updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
-
-                    // Update left hand card preview
-                    if (s.gesture_mappings && s.gesture_mappings.LEFT) {
-                        renderLeftHandList(s.gesture_mappings.LEFT);
-                    }
-
-                    // Doctor Strange VFX Theme Sync
-                    if (s.visual_theme) {
-                        updateVfxThemeUI(s.visual_theme);
-                    }
-                }
-            } catch (e) {}
-        }
-
-        let isPolling = false;
-        async function pollStatusLoop() {
-            if (isPolling) return;
-            isPolling = true;
-            try {
-                await pollStatus();
-            } finally {
-                isPolling = false;
-                setTimeout(pollStatusLoop, 150);
+            const sec = s.secondary_hand || {};
+            const secGesture = sec.gesture || 'IDLE';
+            document.getElementById('left-gesture-pill').textContent = secGesture;
+            document.getElementById('cam-left-badge').textContent = `LEFT: ${secGesture}`;
+            const leftDescEl = document.getElementById('left-action-desc');
+            if (leftDescEl) {
+                leftDescEl.textContent = secGesture !== 'IDLE' ? (sec.action || secGesture) : 'Waiting for hand...';
+            }
+            const delegateEl = document.getElementById('settings-delegate-label');
+            if (delegateEl && s.delegate) {
+                delegateEl.textContent = `BROWSER ${s.delegate}`;
             }
         }
-        pollStatusLoop();
+
+        function setBrowserCamOverlay(state, title, detail) {
+            const overlay = document.getElementById('browser-cam-status-overlay');
+            const iconEl = document.getElementById('browser-cam-status-icon');
+            const titleEl = document.getElementById('browser-cam-status-title');
+            const detailEl = document.getElementById('browser-cam-status-detail');
+            const actionsEl = document.getElementById('browser-cam-status-actions');
+            const badge = document.getElementById('stream-status-badge');
+            if (!overlay) return;
+
+            if (state === 'active') {
+                overlay.classList.add('hidden');
+                if (badge) {
+                    badge.textContent = title || 'LIVE BROWSER';
+                    badge.className = 'bg-emerald-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+                }
+                return;
+            }
+            overlay.classList.remove('hidden');
+            if (iconEl) iconEl.textContent = state === 'error' ? '⚠️' : '🎥';
+            if (titleEl) titleEl.textContent = title || '';
+            if (detailEl) detailEl.textContent = detail || '';
+            if (actionsEl) {
+                if (state === 'error') actionsEl.classList.remove('hidden');
+                else actionsEl.classList.add('hidden');
+            }
+            if (badge) {
+                badge.textContent = state === 'error' ? 'CAM NEEDED' : 'LOADING AI...';
+                badge.className = state === 'error'
+                    ? 'bg-rose-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink'
+                    : 'bg-amber-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+            }
+        }
+
+        function updateBrowserCamButtonUI() {
+            const btn = document.getElementById('btn-browser-cam-mode');
+            const txt = document.getElementById('browser-cam-text');
+            const icon = document.getElementById('browser-cam-icon');
+            if (!btn || !txt || !icon) return;
+            if (isBrowserWebcamMode) {
+                btn.className = 'bg-emerald-500 hover:bg-emerald-600 text-white font-black px-2.5 py-1.5 rounded border border-ink shadow-brutal-sm cursor-pointer flex items-center gap-1 transition-transform active:scale-95 text-xs';
+                icon.textContent = '⏹️';
+                txt.textContent = 'Stop Browser Cam';
+            } else {
+                btn.className = 'bg-lilac hover:bg-purple-300 dark:bg-purple-900 dark:text-white text-ink font-black px-2.5 py-1.5 rounded border border-ink shadow-brutal-sm cursor-pointer flex items-center gap-1 transition-transform active:scale-95 text-xs';
+                icon.textContent = '🎥';
+                txt.textContent = 'Live Browser Cam';
+            }
+        }
+
+        async function startBrowserWebcamMode() {
+            isBrowserWebcamMode = true;
+            updateBrowserCamButtonUI();
+            const mjpegImg = document.getElementById('mjpeg-stream');
+            const canvasEl = document.getElementById('browser-hud-canvas');
+            const videoEl = document.getElementById('browser-webcam-video');
+            const cursorEl = document.getElementById('browser-virtual-cursor');
+            if (mjpegImg) mjpegImg.classList.add('hidden');
+            if (canvasEl) canvasEl.classList.remove('hidden');
+
+            setBrowserCamOverlay('loading', 'Loading Browser Tracker…', 'Preparing WebGL GPU HandLandmarker & requestVideoFrameCallback');
+
+            try {
+                if (!browserTrackerInstance) {
+                    const mod = await import('/lib/browser_tracker.mjs');
+                    browserTrackerInstance = new mod.BrowserWebcamTracker({
+                        videoEl,
+                        canvasEl,
+                        cursorEl,
+                        onTelemetry: (s) => {
+                            if (isBrowserWebcamMode) applyBrowserTelemetry(s);
+                        },
+                        onCursorFrame: (sample) => {
+                            if (isBrowserWebcamMode && sample && sample.valid) {
+                                setTelemetryText('telemetry-pos', `CURSOR: (${sample.x}, ${sample.y})`);
+                                setTelemetryText('cam-cursor-coords', `Cursor: (${sample.x}, ${sample.y})`);
+                            }
+                        },
+                        onStatusChange: ({ state, title, detail }) => {
+                            if (isBrowserWebcamMode) setBrowserCamOverlay(state, title, detail);
+                        },
+                        getSettings: () => ({
+                            sensitivity: localSensitivity,
+                            brightness: localBrightness,
+                            mirror: localMirrorFeed,
+                            paused: isPaused,
+                            trackingActive: isTrackingActive,
+                            mouseEnabled: localMouseEnabled,
+                            theme: localVisualTheme,
+                        }),
+                    });
+                }
+                await browserTrackerInstance.start();
+            } catch (err) {
+                setBrowserCamOverlay('error', 'Browser Tracker Error', err?.message || 'Could not start live browser webcam module.');
+            }
+        }
+
+        function stopBrowserWebcamMode() {
+            isBrowserWebcamMode = false;
+            if (browserTrackerInstance) {
+                browserTrackerInstance.stop();
+            }
+            const mjpegImg = document.getElementById('mjpeg-stream');
+            const canvasEl = document.getElementById('browser-hud-canvas');
+            const overlay = document.getElementById('browser-cam-status-overlay');
+            const badge = document.getElementById('stream-status-badge');
+            if (overlay) overlay.classList.add('hidden');
+            if (canvasEl) canvasEl.classList.add('hidden');
+            if (mjpegImg) mjpegImg.classList.remove('hidden');
+            if (badge) {
+                badge.textContent = 'LIVE WEBCAM';
+                badge.className = 'bg-emerald-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+            }
+            updateBrowserCamButtonUI();
+            lastPollDispatchMs = -Infinity;
+            pendingStatusPayload = null;
+            startStatusPolling();
+        }
+
+        async function toggleBrowserWebcamMode() {
+            if (isBrowserWebcamMode) {
+                stopBrowserWebcamMode();
+            } else {
+                await startBrowserWebcamMode();
+            }
+        }
+
+        // Vsync-Synchronized Telemetry & Status Polling (requestAnimationFrame)
+        const STATUS_POLL_INTERVAL_MS = 120;
+        const telemetryDomCache = Object.create(null);
+        let lastLeftMappingsSignature = '';
+        let lastMouseToggleState = null;
+        let lastVisualThemeSynced = null;
+        let lastTrackingOverlayHidden = null;
+        let isPolling = false;
+        let statusRafId = null;
+        let lastPollDispatchMs = -Infinity;
+        let pendingStatusPayload = null;
+
+        function getTelemetryEl(id) {
+            if (!telemetryDomCache[id]) {
+                telemetryDomCache[id] = document.getElementById(id);
+            }
+            return telemetryDomCache[id];
+        }
+
+        function setTelemetryText(id, text) {
+            const el = getTelemetryEl(id);
+            if (el && el.textContent !== text) {
+                el.textContent = text;
+            }
+        }
+
+        function setTelemetryClass(id, className) {
+            const el = getTelemetryEl(id);
+            if (el && el.className !== className) {
+                el.className = className;
+            }
+        }
+
+        let lastServerHandCount = 0;
+        let initialServerCursorKey = null;
+        let serverCursorHasMoved = false;
+        let vfxModuleApi = null;
+        let vfxParticleSys = null;
+        let lastVfxFrameSec = 0;
+        const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const livePointerState = {
+            active: false,
+            dirty: false,
+            x: 0,
+            y: 0,
+            prevX: 0,
+            prevY: 0,
+            prevTimeMs: 0,
+            speed: 0,
+            inStage: false,
+            stageX: 480,
+            stageY: 270,
+            stageWidth: 960,
+            stageHeight: 540,
+            pressed: false
+        };
+
+        import('/lib/vfx_themes.mjs')
+            .then((mod) => {
+                vfxModuleApi = mod;
+                vfxParticleSys = new mod.VfxParticleSystem(96, 12);
+                updateVfxThemeUI(localVisualTheme);
+            })
+            .catch(() => {});
+
+        function updatePointerFromEvent(evt) {
+            const nowMs = performance.now();
+            const nx = Math.round(evt.clientX);
+            const ny = Math.round(evt.clientY);
+            if (livePointerState.prevTimeMs > 0) {
+                const dt = Math.max(0.004, (nowMs - livePointerState.prevTimeMs) / 1000);
+                const instSpeed = Math.hypot(nx - livePointerState.prevX, ny - livePointerState.prevY) / dt;
+                livePointerState.speed = livePointerState.speed * 0.7 + Math.min(2400, instSpeed) * 0.3;
+            }
+            livePointerState.prevX = nx;
+            livePointerState.prevY = ny;
+            livePointerState.prevTimeMs = nowMs;
+            livePointerState.active = true;
+            livePointerState.dirty = true;
+            livePointerState.x = nx;
+            livePointerState.y = ny;
+
+            const stage = getTelemetryEl('camera-display-box');
+            if (stage) {
+                const rect = stage.getBoundingClientRect();
+                livePointerState.stageWidth = Math.max(320, rect.width);
+                livePointerState.stageHeight = Math.max(180, rect.height);
+                const inside =
+                    evt.clientX >= rect.left &&
+                    evt.clientX <= rect.right &&
+                    evt.clientY >= rect.top &&
+                    evt.clientY <= rect.bottom;
+                livePointerState.inStage = inside;
+                if (inside) {
+                    livePointerState.stageX = evt.clientX - rect.left;
+                    livePointerState.stageY = evt.clientY - rect.top;
+                    if (vfxParticleSys && isTrackingActive && !isPaused && !isBrowserWebcamMode) {
+                        const sx = (livePointerState.stageX / livePointerState.stageWidth) * 960;
+                        const sy = (livePointerState.stageY / livePointerState.stageHeight) * 540;
+                        vfxParticleSys.emit(sx, sy, localVisualTheme, { count: 2, speed: 65 });
+                    }
+                }
+            }
+        }
+
+        window.addEventListener('pointermove', updatePointerFromEvent, { passive: true });
+        window.addEventListener('pointerdown', (evt) => {
+            livePointerState.pressed = true;
+            updatePointerFromEvent(evt);
+            if (vfxParticleSys && livePointerState.inStage && isTrackingActive && !isPaused && !isBrowserWebcamMode) {
+                const sx = (livePointerState.stageX / livePointerState.stageWidth) * 960;
+                const sy = (livePointerState.stageY / livePointerState.stageHeight) * 540;
+                vfxParticleSys.triggerBurst(sx, sy, localVisualTheme, performance.now() / 1000);
+            }
+        }, { passive: true });
+        window.addEventListener('pointerup', () => {
+            livePointerState.pressed = false;
+            livePointerState.dirty = true;
+        }, { passive: true });
+
+        function renderStageVfxFrame(rafNow) {
+            const canvas = getTelemetryEl('vfx-stage-canvas');
+            if (!canvas) return;
+            const shouldRenderStageVfx =
+                !isBrowserWebcamMode &&
+                !isCameraHidden &&
+                lastServerHandCount === 0 &&
+                !serverCursorHasMoved;
+
+            if (!shouldRenderStageVfx || !vfxModuleApi) {
+                if (!canvas.classList.contains('hidden')) {
+                    canvas.classList.add('hidden');
+                }
+                return;
+            }
+
+            if (canvas.classList.contains('hidden')) {
+                canvas.classList.remove('hidden');
+            }
+
+            const w = 960;
+            const h = 540;
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+            }
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const nowSec = (Number.isFinite(rafNow) ? rafNow : performance.now()) / 1000;
+            const dtSec = lastVfxFrameSec > 0 ? nowSec - lastVfxFrameSec : 0.016;
+            lastVfxFrameSec = nowSec;
+            livePointerState.speed *= Math.pow(0.9, dtSec * 60);
+
+            vfxModuleApi.renderStageBackdrop(ctx, w, h, localVisualTheme, nowSec, {
+                drawBackground: true,
+                reducedMotion: prefersReducedMotion
+            });
+
+            if (isTrackingActive && !isPaused) {
+                let fx = w * 0.5;
+                let fy = h * 0.5;
+                if (livePointerState.active && livePointerState.inStage) {
+                    fx = (livePointerState.stageX / livePointerState.stageWidth) * w;
+                    fy = (livePointerState.stageY / livePointerState.stageHeight) * h;
+                } else if (!prefersReducedMotion) {
+                    fx = w * 0.5 + Math.cos(nowSec * 0.85) * 42;
+                    fy = h * 0.5 + Math.sin(nowSec * 1.15) * 24;
+                }
+
+                if (vfxParticleSys) {
+                    if (!prefersReducedMotion && Math.random() < 0.45) {
+                        const a = Math.random() * Math.PI * 2;
+                        vfxParticleSys.emit(fx + Math.cos(a) * 56, fy + Math.sin(a) * 56, localVisualTheme, {
+                            count: 1,
+                            speed: 55
+                        });
+                    }
+                    vfxParticleSys.step(dtSec, nowSec);
+                }
+
+                vfxModuleApi.renderThemeFocalVfx(ctx, {
+                    themeId: localVisualTheme,
+                    cx: fx,
+                    cy: fy,
+                    radius: 64,
+                    t: nowSec,
+                    width: w,
+                    height: h,
+                    gesture: livePointerState.pressed ? 'PINCH_INDEX' : (livePointerState.inStage ? 'POINT' : 'IDLE'),
+                    pressed: livePointerState.pressed,
+                    cursorCoords: livePointerState.active ? [livePointerState.x, livePointerState.y] : [960, 540],
+                    speed: livePointerState.speed,
+                    particleSystem: vfxParticleSys,
+                    reducedMotion: prefersReducedMotion
+                });
+            }
+        }
+
+        function commitLivePointerFrame() {
+            const reticle = getTelemetryEl('stage-cursor-reticle');
+            const ring = getTelemetryEl('stage-cursor-ring');
+            const canShowPointer =
+                isTrackingActive &&
+                !isPaused &&
+                !isBrowserWebcamMode &&
+                lastServerHandCount === 0 &&
+                !serverCursorHasMoved &&
+                livePointerState.active;
+
+            if (canShowPointer) {
+                setTelemetryText('telemetry-pos', `CURSOR: (${livePointerState.x}, ${livePointerState.y})`);
+                setTelemetryText('cam-cursor-coords', `Cursor: (${livePointerState.x}, ${livePointerState.y})`);
+                if (reticle) {
+                    if (livePointerState.inStage && !vfxModuleApi) {
+                        reticle.classList.remove('hidden');
+                        reticle.style.transform = `translate3d(${livePointerState.stageX}px, ${livePointerState.stageY}px, 0)`;
+                        if (ring) {
+                            ring.style.transform = livePointerState.pressed
+                                ? 'translate(-50%, -50%) scale(0.75)'
+                                : 'translate(-50%, -50%) scale(1)';
+                        }
+                    } else {
+                        reticle.classList.add('hidden');
+                    }
+                }
+            } else if (reticle && !reticle.classList.contains('hidden')) {
+                reticle.classList.add('hidden');
+            }
+            livePointerState.dirty = false;
+        }
+
+        function renderStatusTelemetry(payload) {
+            if (!payload || isBrowserWebcamMode) return;
+            const { data: s, reqStartMs, reqEndMs } = payload;
+
+            isTrackingActive = s.tracking_active !== false;
+            isPaused = s.is_paused === true;
+            lastServerHandCount = s.hand_count || 0;
+            if (s.delegate) {
+                setTelemetryText('settings-delegate-label', `PYTHON ${s.delegate}`);
+            }
+
+            // Telemetry values (diffed before DOM write)
+            setTelemetryText('telemetry-fps', `FPS: ${s.fps}`);
+            const frameMeta = s.frame_metadata || null;
+            const frameTimestampMs = frameMeta && frameMeta.timestamp_ms !== undefined
+                ? frameMeta.timestamp_ms
+                : s.frame_timestamp_ms;
+            const e2eLatencyMs = calculateEndToEndLatencyMs({
+                frameTimestampMs,
+                nowMs: reqEndMs,
+                serverTimeMs: s.server_time_ms,
+                requestStartMs: reqStartMs,
+                requestEndMs: reqEndMs
+            });
+            updateLatencyBadge(e2eLatencyMs, isTrackingActive, frameMeta);
+            setTelemetryText('telemetry-hands', `HANDS: ${lastServerHandCount} DETECTED`);
+            const cursorX = s.cursor_pos ? s.cursor_pos[0] : 0;
+            const cursorY = s.cursor_pos ? s.cursor_pos[1] : 0;
+            const serverCursorKey = `${cursorX},${cursorY}`;
+            if (initialServerCursorKey === null) {
+                initialServerCursorKey = serverCursorKey;
+            } else if (serverCursorKey !== initialServerCursorKey) {
+                serverCursorHasMoved = true;
+            }
+            const useLivePointer =
+                isTrackingActive &&
+                !isPaused &&
+                lastServerHandCount === 0 &&
+                !serverCursorHasMoved &&
+                livePointerState.active;
+            const activeCursorX = useLivePointer ? livePointerState.x : cursorX;
+            const activeCursorY = useLivePointer ? livePointerState.y : cursorY;
+            setTelemetryText('telemetry-pos', `CURSOR: (${activeCursorX}, ${activeCursorY})`);
+            setTelemetryText('cam-cursor-coords', `Cursor: (${activeCursorX}, ${activeCursorY})`);
+            setTelemetryText('camera-active-gesture', `Active: ${s.active_gesture || 'IDLE'}`);
+
+            // Tracking State Badge & Stopped Overlay
+            const stoppedOverlayHidden = isTrackingActive;
+            if (!isTrackingActive) {
+                setTelemetryText('telemetry-tracking-state', 'STOPPED');
+                setTelemetryClass('telemetry-tracking-state', 'bg-rose-600 text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal animate-pulse');
+            } else if (isPaused) {
+                setTelemetryText('telemetry-tracking-state', 'PAUSED (CLUTCH)');
+                setTelemetryClass('telemetry-tracking-state', 'bg-amber-500 text-ink px-3 py-1.5 rounded border-2 border-ink shadow-brutal font-black');
+            } else {
+                setTelemetryText('telemetry-tracking-state', 'ACTIVE');
+                setTelemetryClass('telemetry-tracking-state', 'bg-emerald-500 text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal');
+            }
+            if (lastTrackingOverlayHidden !== stoppedOverlayHidden) {
+                const stoppedOverlay = getTelemetryEl('tracking-stopped-overlay');
+                if (stoppedOverlay) {
+                    stoppedOverlay.classList.toggle('hidden', stoppedOverlayHidden);
+                }
+                lastTrackingOverlayHidden = stoppedOverlayHidden;
+            }
+
+            // Master Tracking Button State
+            if (isTrackingActive) {
+                setTelemetryClass('btn-master-tracking', 'px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-neon text-ink hover:scale-105 transition-all');
+                setTelemetryClass('master-tracking-icon', 'w-2.5 h-2.5 rounded-full bg-emerald-700 animate-pulse');
+                setTelemetryText('master-tracking-text', 'Tracking: ACTIVE');
+                setTelemetryText('quick-stop-text', 'Stop Tracking');
+                setTelemetryText('quick-stop-icon', '🛑');
+            } else {
+                setTelemetryClass('btn-master-tracking', 'px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-rose-500 text-white hover:scale-105 transition-all animate-pulse');
+                setTelemetryClass('master-tracking-icon', 'w-2.5 h-2.5 rounded-full bg-white');
+                setTelemetryText('master-tracking-text', 'Tracking: STOPPED');
+                setTelemetryText('quick-stop-text', 'Start Tracking');
+                setTelemetryText('quick-stop-icon', '▶️');
+            }
+
+            // Air Clutch / Pause Button State
+            if (isPaused) {
+                setTelemetryClass('btn-air-clutch', 'px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-amber-400 text-ink hover:scale-105 transition-all');
+                setTelemetryText('pause-gestures-icon', '▶️');
+                setTelemetryText('pause-gestures-text', 'Resume Gestures');
+                setTelemetryText('quick-pause-text', 'Resume Gestures');
+                setTelemetryText('quick-pause-icon', '▶️');
+            } else {
+                setTelemetryClass('btn-air-clutch', 'px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-white dark:bg-ink text-ink dark:text-white hover:scale-105 transition-all');
+                setTelemetryText('pause-gestures-icon', '⏸️');
+                setTelemetryText('pause-gestures-text', 'Air Clutch');
+                setTelemetryText('quick-pause-text', 'Air Clutch');
+                setTelemetryText('quick-pause-icon', '⏸️');
+            }
+
+            // Hand 1 (Right Hand) Status
+            const prim = s.primary_hand || {};
+            const primGesture = prim.gesture || (s.hand_count > 0 ? 'POINT' : 'IDLE');
+            setTelemetryText('right-gesture-pill', primGesture);
+            setTelemetryText('cam-right-badge', `RIGHT: ${primGesture}`);
+            let rightDesc = 'Waiting for hand...';
+            if (s.action_desc && (s.action_desc.startsWith('RIGHT:') || !s.action_desc.startsWith('LEFT:'))) {
+                rightDesc = s.action_desc;
+            } else if (primGesture === 'POINT') {
+                rightDesc = '☝️ Steering Cursor';
+            } else if (primGesture !== 'IDLE') {
+                rightDesc = prim.action || primGesture;
+            }
+            setTelemetryText('right-action-desc', rightDesc);
+
+            // Hand 2 (Left Hand) Status
+            const sec = s.secondary_hand || {};
+            const secGesture = sec.gesture || 'IDLE';
+            setTelemetryText('left-gesture-pill', secGesture);
+            setTelemetryText('cam-left-badge', `LEFT: ${secGesture}`);
+            let leftDesc = 'Waiting for hand...';
+            if (s.action_desc && s.action_desc.startsWith('LEFT:')) {
+                leftDesc = s.action_desc;
+            } else if (secGesture === 'POINT') {
+                leftDesc = '☝️ Steering Cursor';
+            } else if (secGesture !== 'IDLE') {
+                leftDesc = sec.action || secGesture;
+            }
+            setTelemetryText('left-action-desc', leftDesc);
+
+            // Camera Dropdown sync
+            if (s.camera_idx !== undefined) {
+                const sel = getTelemetryEl('camera-select');
+                if (sel) {
+                    const camIdxStr = String(s.camera_idx);
+                    const hasOpt = Array.from(sel.options).some(o => o.value == camIdxStr);
+                    if (!hasOpt) {
+                        loadAvailableCameras(false);
+                    } else if (sel.value != camIdxStr) {
+                        sel.value = camIdxStr;
+                    }
+                }
+            }
+
+            // Sliders & Toggles (only update DOM when value changes)
+            if (lastMouseToggleState !== s.mouse_control_enabled) {
+                updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
+                lastMouseToggleState = s.mouse_control_enabled;
+            }
+
+            // Update left hand card preview only when mappings actually change
+            if (s.gesture_mappings && s.gesture_mappings.LEFT) {
+                const leftSig = JSON.stringify(s.gesture_mappings.LEFT);
+                if (leftSig !== lastLeftMappingsSignature) {
+                    renderLeftHandList(s.gesture_mappings.LEFT);
+                    lastLeftMappingsSignature = leftSig;
+                }
+            }
+
+            // Doctor Strange VFX Theme Sync
+            if (s.visual_theme && lastVisualThemeSynced !== s.visual_theme) {
+                updateVfxThemeUI(s.visual_theme);
+                lastVisualThemeSynced = s.visual_theme;
+            }
+
+            commitLivePointerFrame();
+        }
+
+        async function pollStatus() {
+            if (isBrowserWebcamMode || isPolling) return;
+            isPolling = true;
+            try {
+                const reqStartMs = Date.now();
+                const res = await fetch(API_BASE + '/api/status');
+                if (res.ok) {
+                    const data = await res.json();
+                    const reqEndMs = Date.now();
+                    // Queue payload for vsync-aligned commit in the next animation frame
+                    pendingStatusPayload = { data, reqStartMs, reqEndMs };
+                }
+            } catch (e) {
+            } finally {
+                isPolling = false;
+            }
+        }
+
+        function pollStatusLoop(rafNow) {
+            statusRafId = null;
+            if (document.hidden) return;
+
+            if (pendingStatusPayload) {
+                const payloadToCommit = pendingStatusPayload;
+                pendingStatusPayload = null;
+                renderStatusTelemetry(payloadToCommit);
+            } else if (livePointerState.dirty) {
+                commitLivePointerFrame();
+            }
+
+            renderStageVfxFrame(rafNow);
+
+            if (!isBrowserWebcamMode && !isPolling && (rafNow - lastPollDispatchMs >= STATUS_POLL_INTERVAL_MS)) {
+                lastPollDispatchMs = rafNow;
+                pollStatus();
+            }
+
+            statusRafId = requestAnimationFrame(pollStatusLoop);
+        }
+
+        function startStatusPolling() {
+            if (statusRafId === null && !document.hidden) {
+                statusRafId = requestAnimationFrame(pollStatusLoop);
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (statusRafId !== null) {
+                    cancelAnimationFrame(statusRafId);
+                    statusRafId = null;
+                }
+            } else {
+                lastPollDispatchMs = -Infinity;
+                startStatusPolling();
+            }
+        });
+
+        startStatusPolling();
 
         function updateToggleBtn(btnId, knobId, isOn) {
             const btn = document.getElementById(btnId);
@@ -971,32 +1567,91 @@
             }
         }
 
-        // Doctor Strange Visual Theme Handlers
-        async function toggleVfxTheme() {
+        // Multi-Theme Visual VFX Handlers (Doctor Strange, Spider-Man, Iron Man, Cyberpunk)
+        const VFX_THEME_ORDER = ['DOCTOR_STRANGE', 'SPIDER_MAN', 'IRON_MAN', 'CYBERPUNK'];
+        const VFX_THEME_META = {
+            DOCTOR_STRANGE: {
+                icon: '🔥',
+                label: 'Doctor Strange',
+                subtitle: 'Eldritch Tao Mandala · Mirror Dimension',
+                headerClass: 'px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-amber-400 hover:bg-amber-300 text-ink hover:scale-105 transition-all whitespace-nowrap shrink-0',
+                activeChipClass: 'px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-amber-400 text-ink shadow-brutal-sm'
+            },
+            SPIDER_MAN: {
+                icon: '🕸️',
+                label: 'Spider-Man',
+                subtitle: 'Web-Slinger Lattice · Spider-Sense',
+                headerClass: 'px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white hover:scale-105 transition-all whitespace-nowrap shrink-0',
+                activeChipClass: 'px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-rose-600 text-white shadow-brutal-sm'
+            },
+            IRON_MAN: {
+                icon: '⚡',
+                label: 'Iron Man',
+                subtitle: 'Mark-85 J.A.R.V.I.S. · Arc Reactor HUD',
+                headerClass: 'px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-sky-500 hover:bg-sky-400 text-ink hover:scale-105 transition-all whitespace-nowrap shrink-0',
+                activeChipClass: 'px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-sky-500 text-ink shadow-brutal-sm'
+            },
+            CYBERPUNK: {
+                icon: '💠',
+                label: 'Cyberpunk',
+                subtitle: 'Precision Neon · Minimal Telemetry',
+                headerClass: 'px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-cyan-400 hover:bg-cyan-300 text-ink hover:scale-105 transition-all whitespace-nowrap shrink-0',
+                activeChipClass: 'px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cyan-400 text-ink shadow-brutal-sm'
+            }
+        };
+
+        async function setVfxTheme(themeId) {
+            const target = VFX_THEME_META[themeId] ? themeId : 'DOCTOR_STRANGE';
+            localVisualTheme = target;
+            lastVisualThemeSynced = target;
+            if (vfxParticleSys) {
+                vfxParticleSys.clear();
+                vfxParticleSys.triggerBurst(480, 270, target, performance.now() / 1000);
+            }
+            updateVfxThemeUI(target);
             try {
-                const res = await fetch(API_BASE + '/api/toggle_visual_theme');
+                const res = await fetch(`${API_BASE}/api/set_visual_theme?theme=${encodeURIComponent(target)}`);
                 const data = await res.json();
                 if (data.visual_theme) {
+                    localVisualTheme = data.visual_theme;
+                    lastVisualThemeSynced = data.visual_theme;
                     updateVfxThemeUI(data.visual_theme);
                 }
-            } catch(e) {}
+            } catch (e) {}
+        }
+
+        async function toggleVfxTheme() {
+            const curIdx = VFX_THEME_ORDER.indexOf(localVisualTheme);
+            const nextTheme = VFX_THEME_ORDER[(curIdx + 1) % VFX_THEME_ORDER.length];
+            await setVfxTheme(nextTheme);
         }
 
         function updateVfxThemeUI(theme) {
+            const key = VFX_THEME_META[theme] ? theme : 'DOCTOR_STRANGE';
+            const meta = VFX_THEME_META[key];
+            localVisualTheme = key;
+
             const btn = document.getElementById('btn-vfx-theme');
+            const icon = document.getElementById('vfx-theme-icon');
             const txt = document.getElementById('vfx-theme-text');
-            if (!btn || !txt) return;
-            if (theme === "DOCTOR_STRANGE") {
-                btn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-amber-400 hover:bg-amber-300 text-ink hover:scale-105 transition-all";
-                txt.textContent = "Doctor Strange Magic 🔥";
-            } else {
-                btn.className = "px-3.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-xs flex items-center gap-1.5 cursor-pointer bg-cyan-400 hover:bg-cyan-300 text-ink hover:scale-105 transition-all";
-                txt.textContent = "Cyberpunk Neon ⚡";
-            }
+            const sub = document.getElementById('vfx-theme-subtitle');
+
+            if (btn) btn.className = meta.headerClass;
+            if (icon) icon.textContent = meta.icon;
+            if (txt) txt.textContent = meta.label;
+            if (sub) sub.textContent = meta.subtitle;
+
+            const inactiveClass = 'px-3 py-1.5 rounded-lg border-2 border-ink font-bold text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-gray-200 dark:hover:bg-gray-800';
+            document.querySelectorAll('[data-vfx-theme]').forEach((chip) => {
+                const isSelected = chip.getAttribute('data-vfx-theme') === key;
+                chip.className = isSelected ? meta.activeChipClass : inactiveClass;
+                chip.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+            });
         }
 
         // Hardware & State API Calls
         async function toggleMasterTracking() {
+            isTrackingActive = !isTrackingActive;
             try {
                 const res = await fetch(API_BASE + '/api/toggle_tracking');
                 const data = await res.json();
@@ -1005,6 +1660,7 @@
         }
 
         async function togglePauseTracking() {
+            isPaused = !isPaused;
             try {
                 const res = await fetch(API_BASE + '/api/toggle_pause');
                 const data = await res.json();
@@ -1141,12 +1797,15 @@
 
         async function connectMobileCamera() {
             const url = document.getElementById('mobile-stream-url').value.trim();
-            if (!url) {
-                alert("Please enter a valid stream URL (e.g. http://192.168.1.50:8080/video)");
-                return;
-            }
             const btn = document.getElementById('btn-connect-mobile-text');
             const statusLabel = document.getElementById('mobile-connection-status');
+            if (!url) {
+                if (statusLabel) {
+                    statusLabel.textContent = "Please enter a valid stream URL (e.g. http://192.168.1.50:8080/video)";
+                    statusLabel.className = "font-bold text-red-500";
+                }
+                return;
+            }
             btn.textContent = "Connecting to Phone...";
             statusLabel.textContent = "Switching stream...";
             try {
@@ -1196,18 +1855,27 @@
             } catch(e) {}
         }
 
-        async function toggleMouseControl() { fetch(API_BASE + '/api/toggle_mouse'); }
-        async function toggleSoundFeedback() { fetch(API_BASE + '/api/toggle_sound'); }
-        async function toggleMirrorFeed() { fetch(API_BASE + '/api/toggle_mirror'); }
+        async function toggleMouseControl() {
+            localMouseEnabled = !localMouseEnabled;
+            updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', localMouseEnabled);
+            fetch(API_BASE + '/api/toggle_mouse').catch(() => {});
+        }
+        async function toggleSoundFeedback() { fetch(API_BASE + '/api/toggle_sound').catch(() => {}); }
+        async function toggleMirrorFeed() {
+            localMirrorFeed = !localMirrorFeed;
+            fetch(API_BASE + '/api/toggle_mirror').catch(() => {});
+        }
 
         async function updateSensitivity(v) {
+            localSensitivity = Number.parseFloat(v) || 1.15;
             document.getElementById('sensitivity-val-label').textContent = v + 'x';
-            fetch(API_BASE + `/api/set_sensitivity?val=${v}`);
+            fetch(API_BASE + `/api/set_sensitivity?val=${v}`).catch(() => {});
         }
 
         async function updateBrightness(v) {
+            localBrightness = Number.parseFloat(v) || 1.0;
             document.getElementById('brightness-val-label').textContent = v + 'x';
-            fetch(API_BASE + `/api/set_brightness?val=${v}`);
+            fetch(API_BASE + `/api/set_brightness?val=${v}`).catch(() => {});
         }
 
         async function triggerHotkey(action) {
@@ -1215,8 +1883,11 @@
         }
 
         function handleStreamError(img) {
-            document.getElementById('stream-status-badge').textContent = 'CONNECTING...';
-            document.getElementById('stream-status-badge').className = 'bg-amber-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+            const badge = document.getElementById('stream-status-badge');
+            if (badge) {
+                badge.textContent = 'CONNECTING...';
+                badge.className = 'bg-amber-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+            }
             setTimeout(() => {
                 const target = img || document.getElementById('mjpeg-stream');
                 if (target) {
@@ -1226,8 +1897,11 @@
         }
 
         function handleStreamLoaded() {
-            document.getElementById('stream-status-badge').textContent = 'LIVE WEBCAM';
-            document.getElementById('stream-status-badge').className = 'bg-emerald-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+            const badge = document.getElementById('stream-status-badge');
+            if (badge) {
+                badge.textContent = 'LIVE WEBCAM';
+                badge.className = 'bg-emerald-500 text-white font-mono text-[10px] uppercase font-black px-2.5 py-1 rounded border border-ink';
+            }
         }
 
         // ==================== GESTURE CUSTOMIZATION ENGINE ====================
@@ -1437,5 +2111,10 @@
             m.classList.add('opacity-0', 'pointer-events-none'); 
         }
     </script>
+
+    <!-- Live Browser Virtual Cursor Reticle (60-144 Hz Kalman Interpolated) -->
+    <div id="browser-virtual-cursor" class="hidden fixed top-0 left-0 z-[70] pointer-events-none w-7 h-7 rounded-full border-[3px] border-ink bg-neon/80 shadow-[0_0_16px_rgba(200,255,0,0.85)] flex items-center justify-center transition-colors">
+        <span class="w-1.5 h-1.5 rounded-full bg-ink"></span>
+    </div>
 </body>
 </html>

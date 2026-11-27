@@ -8,7 +8,7 @@
     "SHAKA_VOLUME": "VOLUME",
     "SPIDERMAN": "SHOW_DESKTOP",
     "THREE_FINGERS": "ALT_TAB",
-    "OPEN_PALM": "MOVE_CURSOR",
+    "OPEN_PALM": "NONE",
     "THUMBS_UP": "PLAY_PAUSE"
   },
   "LEFT": {
@@ -20,7 +20,7 @@
     "SHAKA_VOLUME": "VOLUME",
     "SPIDERMAN": "SHOW_DESKTOP",
     "THREE_FINGERS": "ALT_TAB",
-    "OPEN_PALM": "MOVE_CURSOR",
+    "OPEN_PALM": "NONE",
     "THUMBS_UP": "PLAY_PAUSE"
   }
 }

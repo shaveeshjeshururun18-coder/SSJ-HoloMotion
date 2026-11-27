@@ -45,7 +45,7 @@ AVAILABLE_GESTURES = [
     {"id": "SHAKA_VOLUME", "name": "Shaka Sign 🤙", "desc": "Thumb + Pinky extended, middle curled", "icon": "🤙"},
     {"id": "SPIDERMAN", "name": "Spider-Man 🤟", "desc": "Thumb, Index & Pinky extended", "icon": "🤟"},
     {"id": "THREE_FINGERS", "name": "Three Fingers 🖖", "desc": "Index, Middle, Ring extended", "icon": "🖖"},
-    {"id": "OPEN_PALM", "name": "Open Palm 🖐️", "desc": "All 5 fingers extended spread (Steers mouse cursor)", "icon": "🖐️"},
+    {"id": "OPEN_PALM", "name": "Open Palm 🖐️", "desc": "All 5 fingers extended spread (Resting Air Clutch - freezes cursor)", "icon": "🖐️"},
     {"id": "THUMBS_UP", "name": "Thumbs Up 👍", "desc": "Thumb pointing straight up", "icon": "👍"}
 ]
 
@@ -59,7 +59,7 @@ DEFAULT_CONFIG = {
         "SHAKA_VOLUME": "VOLUME",
         "SPIDERMAN": "SHOW_DESKTOP",
         "THREE_FINGERS": "ALT_TAB",
-        "OPEN_PALM": "MOVE_CURSOR",
+        "OPEN_PALM": "NONE",
         "THUMBS_UP": "PLAY_PAUSE"
     },
     "LEFT": {
@@ -71,7 +71,7 @@ DEFAULT_CONFIG = {
         "SHAKA_VOLUME": "VOLUME",
         "SPIDERMAN": "SHOW_DESKTOP",
         "THREE_FINGERS": "ALT_TAB",
-        "OPEN_PALM": "MOVE_CURSOR",
+        "OPEN_PALM": "NONE",
         "THUMBS_UP": "PLAY_PAUSE"
     }
 }
