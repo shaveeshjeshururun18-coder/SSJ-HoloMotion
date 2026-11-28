@@ -1,0 +1,11 @@
+{
+  "name": "SSJ HoloMotion Studio",
+  "description": "In-air dual-hand gesture controller studio with live 10-finger mesh, customizable gesture mappings, interactive walkthrough, and a real-time Gemini AI Voice Help Guide.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SSJ HoloMotion | 10-Finger Constellation Mesh Scene</title>
+    <link rel="icon" type="image/png" href="/assets/logo-256x256-transparent.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #081024;
+            color: #E2EEFF;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        #mesh-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            cursor: crosshair;
+            touch-action: none;
+        }
+        #webcam-video {
+            display: none;
+        }
+        .hud-top {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto;
+            flex-wrap: wrap;
+        }
+        .glass {
+            background: rgba(9, 18, 42, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(147, 197, 253, 0.24);
+            box-shadow: 0 10px 30px rgba(2, 6, 23, 0.45);
+        }
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            color: #F8FAFC;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
+        }
+        .back-btn:hover {
+            background: rgba(30, 58, 138, 0.75);
+            border-color: rgba(147, 197, 253, 0.55);
+            transform: translateY(-1px);
+        }
+        .title-chip {
+            padding: 8px 14px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #E2EEFF;
+        }
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background: #38BDF8;
+            box-shadow: 0 0 10px #38BDF8;
+        }
+        .metrics-bar {
+            padding: 7px 14px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .metric-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .metric-label {
+            color: rgba(186, 214, 255, 0.65);
+            font-size: 10px;
+            letter-spacing: 0.08em;
+        }
+        .metric-val {
+            color: #FFFFFF;
+        }
+        .metric-val.cyan { color: #38BDF8; }
+        .metric-val.pink { color: #F472B6; }
+
+        .hud-dock {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 16px;
+            max-width: calc(100vw - 24px);
+            overflow-x: auto;
+            z-index: 20;
+        }
+        .dock-btn {
+            appearance: none;
+            border: 1px solid rgba(147, 197, 253, 0.24);
+            background: rgba(15, 29, 63, 0.78);
+            color: #DBEAFE;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 7px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+        }
+        .dock-btn:hover {
+            background: rgba(30, 58, 138, 0.72);
+            border-color: rgba(147, 197, 253, 0.55);
+            color: #FFFFFF;
+        }
+        .dock-btn:active {
+            transform: scale(0.97);
+        }
+        .dock-btn.active {
+            background: linear-gradient(135deg, #2563EB, #38BDF8);
+            border-color: #BAE6FD;
+            color: #031126;
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.42);
+        }
+        .dock-sep {
+            width: 1px;
+            height: 22px;
+            background: rgba(147, 197, 253, 0.2);
+            flex-shrink: 0;
+        }
+        .status-toast {
+            position: fixed;
+            top: 68px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 7px 14px;
+            border-radius: 999px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #BAE6FD;
+            z-index: 19;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="mesh-canvas" data-testid="finger-mesh-canvas"></canvas>
+    <video id="webcam-video" autoplay playsinline muted></video>
+
+    <div class="hud-top">
+        <div class="hud-group">
+            <a id="btn-back-studio" href="/" class="back-btn glass">← Back to Studio</a>
+            <div class="title-chip glass">
+                <span class="live-dot" id="mode-dot"></span>
+                <span>10-Finger Constellation Mesh</span>
+            </div>
+        </div>
+        <div class="hud-group">
+            <div class="metrics-bar glass" data-testid="finger-mesh-metrics">
+                <span class="metric-item"><span class="metric-label">FINGERS</span><span id="stat-fingers" class="metric-val cyan">10</span></span>
+                <span class="metric-item"><span class="metric-label">LINKS</span><span id="stat-links" class="metric-val pink">45</span></span>
+                <span class="metric-item"><span class="metric-label">FPS</span><span id="stat-fps" class="metric-val">60</span></span>
+            </div>
+        </div>
+    </div>
+
+    <div id="status-toast" class="status-toast glass">
+        10-Finger Live Showcase · Move mouse or switch to Live Webcam / Touch Pins below
+    </div>
+
+    <div class="hud-dock glass" role="toolbar" aria-label="10-Finger Mesh Controls">
+        <button type="button" id="btn-mode-demo" class="dock-btn active">10-Finger Demo</button>
+        <button type="button" id="btn-mode-webcam" class="dock-btn">Live 10-Finger Webcam</button>
+        <button type="button" id="btn-mode-touch" class="dock-btn">Touch / Click Pins</button>
+        <div class="dock-sep"></div>
+        <button type="button" id="btn-mesh-style" class="dock-btn">Mesh: Complete (Kₙ)</button>
+        <button type="button" id="btn-toggle-dist" class="dock-btn">Distances</button>
+        <button type="button" id="btn-toggle-labels" class="dock-btn active">Labels</button>
+        <button type="button" id="btn-toggle-ghost" class="dock-btn">Cam Ghost</button>
+        <button type="button" id="btn-reset-pins" class="dock-btn" style="display:none;">Clear Pins</button>
+    </div>
+
+    <script type="module">
+        import {
+            FINGER_COLORS,
+            computeConstellationEdges,
+            extractFingertipNodes,
+            generateDemoTenFingers,
+            renderFingerMeshScene,
+            smoothFingerNodes,
+        } from '/lib/finger_mesh.mjs';
+
+        const canvas = document.getElementById('mesh-canvas');
+        const ctx = canvas.getContext('2d');
+        const videoEl = document.getElementById('webcam-video');
+
+        const statFingers = document.getElementById('stat-fingers');
+        const statLinks = document.getElementById('stat-links');
+        const statFps = document.getElementById('stat-fps');
+        const statusToast = document.getElementById('status-toast');
+        const modeDot = document.getElementById('mode-dot');
+
+        const btnModeDemo = document.getElementById('btn-mode-demo');
+        const btnModeWebcam = document.getElementById('btn-mode-webcam');
+        const btnModeTouch = document.getElementById('btn-mode-touch');
+        const btnMeshStyle = document.getElementById('btn-mesh-style');
+        const btnToggleDist = document.getElementById('btn-toggle-dist');
+        const btnToggleLabels = document.getElementById('btn-toggle-labels');
+        const btnToggleGhost = document.getElementById('btn-toggle-ghost');
+        const btnResetPins = document.getElementById('btn-reset-pins');
+
+        const MESH_MODES = [
+            { id: 'complete', label: 'Mesh: Complete (Kₙ)' },
+            { id: 'cross', label: 'Mesh: Cross-Hand' },
+            { id: 'nearest', label: 'Mesh: Nearest-3' },
+        ];
+        let meshModeIdx = 0;
+
+        let inputMode = 'demo'; // 'demo' | 'webcam' | 'touch'
+        let showDistances = false;
+        let showLabels = true;
+        let showGhost = false;
+        let mirrored = true;
+
+        let viewW = window.innerWidth;
+        let viewH = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function resizeCanvas() {
+            viewW = window.innerWidth;
+            viewH = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(viewW * dpr);
+            canvas.height = Math.round(viewH * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Live pointer tracking + interactive multi-touch / desktop pin placement
+        let pointerPos = null;
+        const activeTouches = new Map(); // pointerId -> node
+        const pinnedNodes = [];          // desktop click-placed nodes (up to 10)
+        let draggingPinIdx = -1;
+
+        function setToast(msg) {
+            statusToast.textContent = msg;
+        }
+
+        function seedTouchPinsIfEmpty() {
+            if (pinnedNodes.length > 0) return;
+            // Start with 5 luminous left-hand pins so users can immediately click to add up to 10
+            const init5 = generateDemoTenFingers(0.5, viewW, viewH).slice(0, 5);
+            for (const n of init5) {
+                pinnedNodes.push({ ...n, id: `PIN-${pinnedNodes.length}` });
+            }
+        }
+
+        function setInputMode(nextMode) {
+            if (inputMode === 'webcam' && nextMode !== 'webcam') {
+                stopWebcam();
+            }
+            inputMode = nextMode;
+            btnModeDemo.classList.toggle('active', inputMode === 'demo');
+            btnModeWebcam.classList.toggle('active', inputMode === 'webcam');
+            btnModeTouch.classList.toggle('active', inputMode === 'touch');
+            btnResetPins.style.display = inputMode === 'touch' ? 'inline-flex' : 'none';
+
+            if (inputMode === 'demo') {
+                modeDot.style.background = '#38BDF8';
+                setToast('10-Finger Live Showcase · Move mouse across the mesh or enable Live Webcam');
+            } else if (inputMode === 'touch') {
+                modeDot.style.background = '#F472B6';
+                seedTouchPinsIfEmpty();
+                setToast('Multi-Touch & Click Mode · Touch screen with up to 10 fingers or click/drag to add & move orbs');
+            } else if (inputMode === 'webcam') {
+                modeDot.style.background = '#34D399';
+                startWebcamTracking();
+            }
+        }
+
+        // Pointer / Multi-Touch Events
+        canvas.addEventListener('pointerdown', (e) => {
+            const x = e.clientX;
+            const y = e.clientY;
+            pointerPos = { x, y };
+
+            if (e.pointerType === 'touch') {
+                if (inputMode !== 'touch') setInputMode('touch');
+                const idx = activeTouches.size % FINGER_COLORS.length;
+                activeTouches.set(e.pointerId, {
+                    id: `TOUCH-${e.pointerId}`,
+                    hand: idx < 5 ? 'LEFT' : 'RIGHT',
+                    fingerIdx: idx % 5,
+                    label: `F${activeTouches.size + 1}`,
+                    color: FINGER_COLORS[idx],
+                    x,
+                    y,
+                    z: 0,
+                });
+                return;
+            }
+
+            if (inputMode === 'touch') {
+                // Check if grabbing an existing pinned orb
+                const hitIdx = pinnedNodes.findIndex((n) => Math.hypot(n.x - x, n.y - y) < 28);
+                if (hitIdx >= 0) {
+                    draggingPinIdx = hitIdx;
+                    return;
+                }
+                if (pinnedNodes.length < 10) {
+                    const idx = pinnedNodes.length;
+                    pinnedNodes.push({
+                        id: `PIN-${idx}`,
+                        hand: idx < 5 ? 'LEFT' : 'RIGHT',
+                        fingerIdx: idx % 5,
+                        label: `F${idx + 1}`,
+                        color: FINGER_COLORS[idx % FINGER_COLORS.length],
+                        x,
+                        y,
+                        z: 0,
+                    });
+                    draggingPinIdx = pinnedNodes.length - 1;
+                }
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            const x = e.clientX;
+            const y = e.clientY;
+            pointerPos = { x, y };
+
+            if (activeTouches.has(e.pointerId)) {
+                const tNode = activeTouches.get(e.pointerId);
+                tNode.x = x;
+                tNode.y = y;
+            } else if (inputMode === 'touch' && draggingPinIdx >= 0 && pinnedNodes[draggingPinIdx]) {
+                pinnedNodes[draggingPinIdx].x = x;
+                pinnedNodes[draggingPinIdx].y = y;
+            }
+        });
+
+        function releasePointer(e) {
+            activeTouches.delete(e.pointerId);
+            draggingPinIdx = -1;
+        }
+        canvas.addEventListener('pointerup', releasePointer);
+        canvas.addEventListener('pointercancel', releasePointer);
+        canvas.addEventListener('pointerleave', () => { draggingPinIdx = -1; });
+
+        // Live 10-Finger MediaPipe HandLandmarker (Dual-Hand VIDEO mode)
+        let handLandmarker = null;
+        let webcamStream = null;
+        let webcamRunning = false;
+        let latestWebcamHands = [];
+        let smoothStateMap = new Map();
+        let lastVideoTime = -1;
+        let vfcHandle = null;
+
+        async function loadHandLandmarker() {
+            if (handLandmarker) return handLandmarker;
+            setToast('Loading MediaPipe 10-Finger Dual-Hand AI model...');
+            const visionPkg = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+            const fileset = await visionPkg.FilesetResolver.forVisionTasks(
+                'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+            );
+            const modelUrls = [
+                '/models/hand_landmarker.task',
+                'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+            ];
+            let modelAssetPath = modelUrls[1];
+            try {
+                const probe = await fetch(modelUrls[0], { method: 'HEAD' });
+                if (probe.ok) modelAssetPath = modelUrls[0];
+            } catch {}
+
+            for (const delegate of ['GPU', 'CPU']) {
+                try {
+                    handLandmarker = await visionPkg.HandLandmarker.createFromOptions(fileset, {
+                        baseOptions: { modelAssetPath, delegate },
+                        runningMode: 'VIDEO',
+                        numHands: 2,
+                        minHandDetectionConfidence: 0.45,
+                        minHandPresenceConfidence: 0.45,
+                        minTrackingConfidence: 0.45,
+                    });
+                    return handLandmarker;
+                } catch {}
+            }
+            throw new Error('Could not initialize MediaPipe HandLandmarker');
+        }
+
+        async function startWebcamTracking() {
+            try {
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    throw new Error('Camera API unavailable in this browser context');
+                }
+                setToast('Requesting webcam access for 10-finger tracking...');
+                webcamStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60, min: 24 }, facingMode: 'user' },
+                    audio: false,
+                });
+                videoEl.srcObject = webcamStream;
+                await videoEl.play();
+                await loadHandLandmarker();
+                webcamRunning = true;
+                lastVideoTime = -1;
+                setToast('Live 10-Finger Webcam Active · Hold up both hands (up to 10 fingers simultaneously)');
+                scheduleVideoInference();
+            } catch (err) {
+                setToast(`Webcam unavailable (${err?.message || 'permission denied'}) · Using Touch/Click Pins`);
+                setInputMode('touch');
+            }
+        }
+
+        function stopWebcam() {
+            webcamRunning = false;
+            if (vfcHandle && videoEl.cancelVideoFrameCallback) {
+                try { videoEl.cancelVideoFrameCallback(vfcHandle); } catch {}
+            }
+            vfcHandle = null;
+            if (webcamStream) {
+                webcamStream.getTracks().forEach((tr) => tr.stop());
+                webcamStream = null;
+            }
+            videoEl.srcObject = null;
+            latestWebcamHands = [];
+        }
+
+        function runVideoStep() {
+            if (!webcamRunning || !handLandmarker || videoEl.readyState < 2) return;
+            if (videoEl.currentTime !== lastVideoTime) {
+                lastVideoTime = videoEl.currentTime;
+                const result = handLandmarker.detectForVideo(videoEl, performance.now());
+                const hands = [];
+                const lmList = result?.landmarks || [];
+                const handedness = result?.handednesses || [];
+                for (let i = 0; i < lmList.length; i++) {
+                    const rawLabel = handedness[i]?.[0]?.categoryName || (i === 0 ? 'Left' : 'Right');
+                    // Mirror webcam handedness so user's physical right hand maps to RIGHT
+                    const handType = rawLabel === 'Left' ? 'RIGHT' : 'LEFT';
+                    hands.push({ landmarks: lmList[i], handType });
+                }
+                latestWebcamHands = hands;
+            }
+            scheduleVideoInference();
+        }
+
+        function scheduleVideoInference() {
+            if (!webcamRunning) return;
+            if (typeof videoEl.requestVideoFrameCallback === 'function') {
+                vfcHandle = videoEl.requestVideoFrameCallback(() => runVideoStep());
+            } else {
+                setTimeout(runVideoStep, 16);
+            }
+        }
+
+        // Toolbar bindings
+        btnModeDemo.addEventListener('click', () => setInputMode('demo'));
+        btnModeWebcam.addEventListener('click', () => setInputMode('webcam'));
+        btnModeTouch.addEventListener('click', () => setInputMode('touch'));
+        btnMeshStyle.addEventListener('click', () => {
+            meshModeIdx = (meshModeIdx + 1) % MESH_MODES.length;
+            btnMeshStyle.textContent = MESH_MODES[meshModeIdx].label;
+        });
+        btnToggleDist.addEventListener('click', () => {
+            showDistances = !showDistances;
+            btnToggleDist.classList.toggle('active', showDistances);
+        });
+        btnToggleLabels.addEventListener('click', () => {
+            showLabels = !showLabels;
+            btnToggleLabels.classList.toggle('active', showLabels);
+        });
+        btnToggleGhost.addEventListener('click', () => {
+            showGhost = !showGhost;
+            btnToggleGhost.classList.toggle('active', showGhost);
+        });
+        btnResetPins.addEventListener('click', () => {
+            pinnedNodes.length = 0;
+            activeTouches.clear();
+        });
+
+        // 60-144 Hz requestAnimationFrame render loop
+        const reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+        let fpsFrames = 0;
+        let fpsWindowStart = performance.now();
+        let lastFingerText = '';
+        let lastLinkText = '';
+
+        function renderLoop(nowMs) {
+            const t = nowMs / 1000;
+            let rawNodes = [];
+
+            if (inputMode === 'webcam') {
+                rawNodes = extractFingertipNodes(latestWebcamHands, viewW, viewH, { mirrored });
+            } else if (inputMode === 'touch') {
+                if (activeTouches.size > 0) {
+                    rawNodes = Array.from(activeTouches.values());
+                } else {
+                    rawNodes = pinnedNodes;
+                }
+            } else {
+                rawNodes = generateDemoTenFingers(t, viewW, viewH, pointerPos);
+            }
+
+            const smoothed = inputMode === 'webcam'
+                ? smoothFingerNodes(smoothStateMap, rawNodes, 0.48)
+                : { nodes: rawNodes, stateMap: smoothStateMap };
+            smoothStateMap = smoothed.stateMap;
+
+            const nodes = smoothed.nodes;
+            const edges = computeConstellationEdges(nodes, MESH_MODES[meshModeIdx].id);
+
+            renderFingerMeshScene(ctx, viewW, viewH, nodes, edges, {
+                t,
+                showDistances,
+                showLabels,
+                ghostVideo: inputMode === 'webcam' && showGhost ? videoEl : null,
+                mirrored,
+                reducedMotion: Boolean(reducedMotionQuery?.matches),
+            });
+
+            const fStr = String(nodes.length);
+            const lStr = String(edges.length);
+            if (fStr !== lastFingerText) {
+                statFingers.textContent = fStr;
+                lastFingerText = fStr;
+            }
+            if (lStr !== lastLinkText) {
+                statLinks.textContent = lStr;
+                lastLinkText = lStr;
+            }
+
+            fpsFrames++;
+            if (nowMs - fpsWindowStart >= 500) {
+                const fps = Math.round((fpsFrames * 1000) / (nowMs - fpsWindowStart));
+                statFps.textContent = String(fps);
+                fpsFrames = 0;
+                fpsWindowStart = nowMs;
+            }
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        requestAnimationFrame(renderLoop);
+        window.addEventListener('beforeunload', stopWebcam);
+    </script>
+</body>
+</html>

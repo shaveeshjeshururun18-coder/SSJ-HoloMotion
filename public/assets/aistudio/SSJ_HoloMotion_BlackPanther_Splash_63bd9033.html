@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>SSJ HoloMotion — Black Panther Vibranium Splash</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070214;
+      color: #f3e8ff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Underlying preview backdrop so Slide-Down transition is visible standalone */
+    .standalone-stage {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 0%, rgba(168, 85, 247, 0.25), transparent 68%),
+        radial-gradient(circle at 20% 80%, rgba(124, 58, 237, 0.22), transparent 55%),
+        linear-gradient(180deg, #070314 0%, #12072B 55%, #1D0B42 100%);
+      text-align: center;
+      padding: 24px;
+    }
+    .standalone-card {
+      max-width: 440px;
+      padding: 28px 32px;
+      border-radius: 20px;
+      border: 1px solid rgba(216, 180, 254, 0.26);
+      background: rgba(20, 9, 46, 0.85);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .standalone-card h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      letter-spacing: 0.08em;
+      color: #f5f0ff;
+    }
+    .standalone-card p {
+      margin: 0 0 20px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #d8b4fe;
+    }
+
+    /* Opening Black Panther Vibranium Symbol Shine Splash */
+    #launch-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #4c1d95 0%, #24074d 38%, #070214 100%);
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+      transition:
+        transform 0.84s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.62s cubic-bezier(0.4, 0, 0.2, 1) 0.22s,
+        visibility 0s linear 0.86s;
+      will-change: transform, opacity;
+    }
+    #launch-splash::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent 0%, #a855f7 22%, #f0abfc 50%, #60a5fa 78%, transparent 100%);
+      box-shadow: 0 0 26px 5px rgba(217, 70, 239, 0.78);
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+      z-index: 3;
+    }
+    #launch-splash.is-hidden::before {
+      opacity: 1;
+    }
+    #launch-splash.is-hidden {
+      transform: translate3d(0, 102%, 0);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #launch-splash {
+        transition: opacity 0.28s ease, visibility 0s linear 0.28s;
+      }
+      #launch-splash.is-hidden {
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    #launch-panther-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .launch-overlay-ui {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      padding-bottom: clamp(2.25rem, 6vh, 4.5rem);
+      pointer-events: none;
+    }
+    .launch-status {
+      font: 900 14px/1 ui-monospace, 'Cascadia Mono', 'JetBrains Mono', monospace;
+      letter-spacing: .28em;
+      color: #f3e8ff;
+      text-align: center;
+      text-shadow: 0 0 18px rgba(168, 85, 247, .95), 0 0 36px rgba(96, 165, 250, .75);
+    }
+    .launch-subtitle {
+      margin-top: 10px;
+      font: 700 10px/1 ui-monospace, 'Cascadia Mono', 'JetBrains Mono', monospace;
+      letter-spacing: .16em;
+      color: #facc15;
+      text-align: center;
+      text-shadow: 0 0 12px rgba(250, 204, 21, .65);
+    }
+    .launch-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+      pointer-events: auto;
+    }
+    .launch-btn {
+      padding: 9px 18px;
+      border-radius: 9999px;
+      border: 1px solid rgba(216, 180, 254, 0.45);
+      background: rgba(15, 6, 36, 0.78);
+      color: #f3e8ff;
+      font: 700 12px/1 'Segoe UI', system-ui, sans-serif;
+      letter-spacing: .05em;
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+    }
+    .launch-btn:hover {
+      background: rgba(124, 58, 237, 0.72);
+      transform: scale(1.04);
+    }
+    .launch-btn:focus-visible {
+      outline: 3px solid #a855f7;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Revealed stage after splash slides down -->
+  <main class="standalone-stage">
+    <div class="standalone-card">
+      <h1>SSJ HOLOMOTION</h1>
+      <p>Black Panther Vibranium splash completed its slide-down reveal.</p>
+      <button type="button" class="launch-btn" onclick="window.SSJPantherVfx && window.SSJPantherVfx.replaySplash()">
+        Replay Black Panther Splash ↺
+      </button>
+    </div>
+  </main>
+
+  <!-- Vibrant Opening Splash with Shining Black Panther Vibranium Symbol -->
+  <div id="launch-splash" role="status" aria-label="Starting SSJ HoloMotion">
+    <canvas id="launch-panther-canvas" aria-hidden="true"></canvas>
+    <div class="launch-overlay-ui">
+      <div class="launch-status">SSJ HOLOMOTION</div>
+      <div class="launch-subtitle">BLACK PANTHER · VIBRANIUM CORE SHINE</div>
+      <div class="launch-actions">
+        <button type="button" class="launch-btn" onclick="window.SSJPantherVfx && window.SSJPantherVfx.triggerSurge()">
+          Pulse Vibranium ⚡
+        </button>
+        <button id="launch-skip-btn" type="button" class="launch-btn" onclick="window.SSJPantherVfx && window.SSJPantherVfx.dismissSplash()">
+          Slide Down →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var splashEl = document.getElementById('launch-splash');
+      var splashCanvas = document.getElementById('launch-panther-canvas');
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var splashDismissed = false;
+      var splashRafId = null;
+      var splashStartMs = 0;
+      var holdStarted = false;
+      var holdTimerId = null;
+      var hideCleanupTimerId = null;
+      var lastSplashW = window.innerWidth || 1280;
+      var lastSplashH = window.innerHeight || 720;
+      var sparks = [];
+      var bursts = [];
+
+      function computeClawSlashes(cx, cy, length, angleRad) {
+        var len = length || 80;
+        var ang = angleRad !== undefined ? angleRad : -Math.PI * 0.24;
+        var cosA = Math.cos(ang), sinA = Math.sin(ang);
+        var perpX = -sinA, perpY = cosA;
+        var offsets = [-16, 0, 16];
+        var scales = [0.84, 1.0, 0.86];
+        return offsets.map(function (off, idx) {
+          var half = len * 0.5 * scales[idx];
+          var ox = cx + perpX * off;
+          var oy = cy + perpY * off;
+          return {
+            x1: ox - cosA * half,
+            y1: oy - sinA * half,
+            ctrlX: ox + perpX * 8,
+            ctrlY: oy + perpY * 8,
+            x2: ox + cosA * half,
+            y2: oy + sinA * half
+          };
+        });
+      }
+
+      function spawnSparks(cx, cy, count) {
+        if (reducedMotion) return;
+        var total = count || 64;
+        var colors = ['#FFFFFF', '#F5D0FE', '#E879F9', '#A855F7', '#60A5FA', '#FACC15'];
+        for (var i = 0; i < total; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var speed = 1.5 + Math.random() * 7.2;
+          sparks.push({
+            x: cx + (Math.random() - 0.5) * 48,
+            y: cy + (Math.random() - 0.5) * 48,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 1.5 + Math.random() * 3.4,
+            alpha: 0.96,
+            decay: 0.009 + Math.random() * 0.013,
+            color: colors[i % colors.length]
+          });
+        }
+      }
+
+      function spawnBurst(x, y, scale) {
+        if (reducedMotion) return;
+        bursts.push({ x: x, y: y, scale: scale || 1, startMs: performance.now(), durationMs: 920 });
+        spawnSparks(x, y, 32);
+      }
+
+      function drawBackdrop(ctx, width, height, animT, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        var cx = width * 0.5, cy = height * 0.44;
+
+        var bandGrad = ctx.createLinearGradient(0, height * 0.82, width, height * 0.16);
+        bandGrad.addColorStop(0, 'rgba(168, 85, 247, 0.04)');
+        bandGrad.addColorStop(0.45, 'rgba(217, 70, 239, 0.30)');
+        bandGrad.addColorStop(0.75, 'rgba(59, 130, 246, 0.20)');
+        bandGrad.addColorStop(1, 'rgba(250, 204, 21, 0.06)');
+        ctx.fillStyle = bandGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, height * 0.85);
+        ctx.lineTo(width, height * 0.22);
+        ctx.lineTo(width, height * 0.58);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(216, 180, 254, 0.10)';
+        ctx.lineWidth = 1;
+        for (var x = -height; x < width + height; x += 52) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x + height * 0.52, height);
+          ctx.stroke();
+        }
+
+        var rayCount = 16;
+        var maxRay = Math.hypot(width, height) * 0.72;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(animT * 0.28);
+        for (var i = 0; i < rayCount; i++) {
+          var a = (i / rayCount) * Math.PI * 2;
+          var rayGrad = ctx.createLinearGradient(0, 0, Math.cos(a) * maxRay, Math.sin(a) * maxRay);
+          rayGrad.addColorStop(0, i % 2 === 0 ? 'rgba(245, 208, 254, 0.38)' : 'rgba(147, 197, 253, 0.26)');
+          rayGrad.addColorStop(0.38, i % 2 === 0 ? 'rgba(217, 70, 239, 0.16)' : 'rgba(124, 58, 237, 0.12)');
+          rayGrad.addColorStop(1, 'rgba(5, 2, 13, 0)');
+          ctx.fillStyle = rayGrad;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, maxRay, a - 0.055, a + 0.055);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        var slashAlpha = 0.36 + 0.16 * Math.sin(animT * 3.0);
+        ctx.shadowColor = '#E879F9';
+        ctx.shadowBlur = 20;
+        ctx.strokeStyle = 'rgba(192, 132, 252, ' + slashAlpha.toFixed(2) + ')';
+        ctx.lineWidth = 2.8;
+        computeClawSlashes(cx, cy, Math.min(width, height) * 0.96, Math.PI * 0.24).forEach(function (s) {
+          ctx.beginPath();
+          ctx.moveTo(s.x1, s.y1);
+          ctx.quadraticCurveTo(s.ctrlX, s.ctrlY, s.x2, s.y2);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      function traceMaskPath(ctx, m) {
+        ctx.beginPath();
+        ctx.moveTo(-m * 0.62, -m * 0.96);
+        ctx.lineTo(-m * 0.26, -m * 0.56);
+        ctx.lineTo(0, -m * 0.62);
+        ctx.lineTo(m * 0.26, -m * 0.56);
+        ctx.lineTo(m * 0.62, -m * 0.96);
+        ctx.lineTo(m * 0.78, -m * 0.14);
+        ctx.lineTo(m * 0.66, m * 0.28);
+        ctx.lineTo(m * 0.34, m * 0.66);
+        ctx.lineTo(0, m * 0.84);
+        ctx.lineTo(-m * 0.34, m * 0.66);
+        ctx.lineTo(-m * 0.66, m * 0.28);
+        ctx.lineTo(-m * 0.78, -m * 0.14);
+        ctx.closePath();
+      }
+
+      function drawPantherSymbol(ctx, cx, cy, radius, animT, alpha, surge) {
+        var r = Math.max(58, radius);
+        var isSurge = surge !== false;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(cx, cy);
+
+        // 1. Intense Vibranium Kinetic Bloom
+        var pulse = reducedMotion ? 1 : (1 + Math.sin(animT * 4.4) * 0.08);
+        var aura = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 2.65 * pulse);
+        aura.addColorStop(0, 'rgba(255, 255, 255, 0.90)');
+        aura.addColorStop(0.22, 'rgba(240, 171, 252, 0.72)');
+        aura.addColorStop(0.48, 'rgba(168, 85, 247, 0.44)');
+        aura.addColorStop(0.76, 'rgba(59, 130, 246, 0.22)');
+        aura.addColorStop(1, 'rgba(5, 2, 13, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 2.65 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Double Glowing Vibranium Rings & Rotating Cobalt Arcs
+        ctx.shadowColor = '#E879F9';
+        ctx.shadowBlur = 28;
+        ctx.strokeStyle = 'rgba(240, 171, 252, 0.96)';
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.78)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.89, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(animT * 0.95);
+        ctx.shadowColor = '#60A5FA';
+        ctx.strokeStyle = '#60A5FA';
+        ctx.lineWidth = 3.2;
+        for (var i = 0; i < 3; i++) {
+          var a0 = i * ((Math.PI * 2) / 3) + 0.18;
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 13, a0, a0 + 1.18);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(-animT * 0.68);
+        for (var j = 0; j < 24; j++) {
+          var aj = (j / 24) * Math.PI * 2;
+          var isRoyal = j % 4 === 0;
+          ctx.strokeStyle = isRoyal ? '#FACC15' : 'rgba(233, 213, 255, 0.92)';
+          ctx.lineWidth = isRoyal ? 2.5 : 1.3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(aj) * (r - 13), Math.sin(aj) * (r - 13));
+          ctx.lineTo(Math.cos(aj) * (r - 3), Math.sin(aj) * (r - 3));
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 3. Gleaming 9-Fang Wakandan Panther-Tooth Collar Necklace
+        for (var t = 0; t < 9; t++) {
+          var frac = t / 8;
+          var ta = Math.PI * 0.18 + frac * Math.PI * 0.64;
+          var distCenter = Math.abs(frac - 0.5) * 2;
+          var toothLen = r * (0.34 - distCenter * 0.11);
+          var halfW = 6.2 - distCenter * 1.5;
+          var bx = Math.cos(ta) * (r - 1), by = Math.sin(ta) * (r - 1);
+          var tx = Math.cos(ta) * (r - 1 + toothLen), ty = Math.sin(ta) * (r - 1 + toothLen);
+          var px = -Math.sin(ta) * halfW, py = Math.cos(ta) * halfW;
+
+          ctx.shadowColor = t === 4 ? '#FACC15' : '#E879F9';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = t === 4 ? '#FACC15' : (t % 2 === 0 ? '#FAF5FF' : '#93C5FD');
+          ctx.strokeStyle = '#3B0764';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(bx - px, by - py);
+          ctx.lineTo(tx, ty);
+          ctx.lineTo(bx + px, by + py);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // 4. Sculpted Metallic-Obsidian Black Panther Mask + Neon Vibranium Seams
+        var m = r * 0.72;
+        var maskGrad = ctx.createLinearGradient(-m, -m, m, m);
+        maskGrad.addColorStop(0, '#4C1D95');
+        maskGrad.addColorStop(0.45, '#190838');
+        maskGrad.addColorStop(0.75, '#2E1065');
+        maskGrad.addColorStop(1, '#581C87');
+
+        ctx.shadowColor = '#D946EF';
+        ctx.shadowBlur = 28;
+        ctx.fillStyle = maskGrad;
+        ctx.strokeStyle = '#E879F9';
+        ctx.lineWidth = 3.4;
+        traceMaskPath(ctx, m);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(245, 208, 254, 0.72)';
+        ctx.lineWidth = 1.2;
+        traceMaskPath(ctx, m * 0.94);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.28)';
+        ctx.strokeStyle = '#C084FC';
+        ctx.lineWidth = 1.5;
+        [-1, 1].forEach(function (side) {
+          ctx.beginPath();
+          ctx.moveTo(side * m * 0.56, -m * 0.80);
+          ctx.lineTo(side * m * 0.34, -m * 0.52);
+          ctx.lineTo(side * m * 0.58, -m * 0.34);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        ctx.shadowColor = '#A855F7';
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = '#D8B4FE';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(0, -m * 0.50);
+        ctx.lineTo(m * 0.14, -m * 0.30);
+        ctx.lineTo(0, -m * 0.12);
+        ctx.lineTo(-m * 0.14, -m * 0.30);
+        ctx.closePath();
+        ctx.moveTo(0, -m * 0.12);
+        ctx.lineTo(0, m * 0.76);
+        [-1, 1].forEach(function (side) {
+          ctx.moveTo(side * m * 0.14, -m * 0.30);
+          ctx.lineTo(side * m * 0.58, -m * 0.32);
+          ctx.moveTo(side * m * 0.68, -m * 0.04);
+          ctx.lineTo(side * m * 0.26, m * 0.22);
+          ctx.lineTo(side * m * 0.14, m * 0.48);
+          ctx.moveTo(side * m * 0.56, m * 0.24);
+          ctx.lineTo(side * m * 0.30, m * 0.56);
+        });
+        ctx.stroke();
+
+        ctx.strokeStyle = '#60A5FA';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        [-1, 1].forEach(function (side) {
+          ctx.moveTo(side * m * 0.58, m * 0.06);
+          ctx.lineTo(side * m * 0.36, m * 0.28);
+          ctx.lineTo(side * m * 0.22, m * 0.60);
+        });
+        ctx.stroke();
+
+        if (!reducedMotion) {
+          var sweep = ((animT * 0.72) % 1.45) - 0.25;
+          var sx = (sweep * 2 - 1) * m * 1.4;
+          ctx.save();
+          traceMaskPath(ctx, m);
+          ctx.clip();
+          var sheen = ctx.createLinearGradient(sx - m * 0.35, -m, sx + m * 0.35, m);
+          sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.44)');
+          sheen.addColorStop(1, 'rgba(232, 121, 249, 0)');
+          ctx.fillStyle = sheen;
+          ctx.fillRect(-m, -m, m * 2, m * 2);
+          ctx.restore();
+        }
+
+        // 5. Blazing Predator Panther Eyes
+        [-1, 1].forEach(function (side) {
+          ctx.shadowColor = isSurge ? '#F0ABFC' : '#A855F7';
+          ctx.shadowBlur = 26;
+          ctx.fillStyle = '#F0ABFC';
+          ctx.beginPath();
+          ctx.moveTo(side * m * 0.14, -m * 0.02);
+          ctx.lineTo(side * m * 0.56, -m * 0.22);
+          ctx.lineTo(side * m * 0.45, m * 0.06);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.shadowColor = '#FFFFFF';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.moveTo(side * m * 0.18, -m * 0.03);
+          ctx.lineTo(side * m * 0.50, -m * 0.18);
+          ctx.lineTo(side * m * 0.42, m * 0.02);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // 6. Expanding Vibranium Kinetic Pulse Wave
+        if (!reducedMotion && isSurge) {
+          var waveProg = (animT * 1.35) % 1;
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(232, 121, 249, ' + ((1 - waveProg) * 0.80).toFixed(2) + ')';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * (1.06 + waveProg * 1.35), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawBurstAndSparks(ctx, nowMs) {
+        for (var i = bursts.length - 1; i >= 0; i--) {
+          var b = bursts[i];
+          var prog = (nowMs - b.startMs) / b.durationMs;
+          if (prog >= 1) { bursts.splice(i, 1); continue; }
+          var inv = Math.max(0, 1 - prog);
+          var r = (24 + prog * 170) * b.scale;
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.strokeStyle = 'rgba(232, 121, 249, ' + inv.toFixed(2) + ')';
+          ctx.lineWidth = (5.0 * inv + 1) * b.scale;
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(96, 165, 250, ' + (inv * 0.88).toFixed(2) + ')';
+          ctx.lineWidth = (2.5 * inv + 0.6) * b.scale;
+          ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2); ctx.stroke();
+
+          ctx.shadowColor = '#E879F9';
+          ctx.shadowBlur = 16;
+          computeClawSlashes(0, 0, (70 + prog * 120) * b.scale, -Math.PI * 0.24).forEach(function (s) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, ' + inv.toFixed(2) + ')';
+            ctx.lineWidth = (3.4 * inv + 0.8) * b.scale;
+            ctx.beginPath();
+            ctx.moveTo(s.x1, s.y1);
+            ctx.quadraticCurveTo(s.ctrlX, s.ctrlY, s.x2, s.y2);
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
+
+        for (var k = sparks.length - 1; k >= 0; k--) {
+          var sp = sparks[k];
+          sp.x += sp.vx; sp.y += sp.vy;
+          sp.vx *= 0.975; sp.vy *= 0.975;
+          sp.alpha -= sp.decay;
+          if (sp.alpha <= 0) {
+            sparks.splice(k, 1);
+          } else {
+            ctx.save();
+            ctx.globalAlpha = sp.alpha;
+            ctx.shadowColor = sp.color;
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = sp.color;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      function sizeCanvas(canvas) {
+        var w = window.innerWidth || document.documentElement.clientWidth || 1280;
+        var h = window.innerHeight || document.documentElement.clientHeight || 720;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var targetW = Math.round(w * dpr), targetH = Math.round(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW; canvas.height = targetH;
+        }
+        var ctx = canvas.getContext('2d');
+        if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx: ctx, w: w, h: h };
+      }
+
+      function dismissSplash() {
+        if (splashDismissed) return;
+        splashDismissed = true;
+        if (holdTimerId !== null) { clearTimeout(holdTimerId); holdTimerId = null; }
+        if (splashEl) {
+          var finalized = false;
+          var finalizeHide = function () {
+            if (finalized) return;
+            finalized = true;
+            if (hideCleanupTimerId !== null) { clearTimeout(hideCleanupTimerId); hideCleanupTimerId = null; }
+            splashEl.removeEventListener('transitionend', onSlideEnd);
+            if (splashRafId !== null) { cancelAnimationFrame(splashRafId); splashRafId = null; }
+            if (splashEl) splashEl.hidden = true;
+          };
+          var onSlideEnd = function (ev) {
+            if (ev && ev.target === splashEl && (ev.propertyName === 'transform' || reducedMotion)) {
+              finalizeHide();
+            }
+          };
+          splashEl.addEventListener('transitionend', onSlideEnd);
+          requestAnimationFrame(function () {
+            if (splashEl) splashEl.classList.add('is-hidden');
+          });
+          hideCleanupTimerId = setTimeout(finalizeHide, reducedMotion ? 360 : 1080);
+        }
+      }
+
+      function beginHoldShowcase() {
+        if (holdStarted || splashDismissed || !splashEl || !splashCanvas) return;
+        holdStarted = true;
+        splashStartMs = performance.now();
+        if (!reducedMotion) {
+          spawnBurst(lastSplashW * 0.5, lastSplashH * 0.44, Math.min(lastSplashW, lastSplashH) / 410);
+          spawnSparks(lastSplashW * 0.5, lastSplashH * 0.44, 88);
+        }
+        if (splashRafId === null && !reducedMotion) {
+          splashRafId = requestAnimationFrame(renderSplashFrame);
+        } else {
+          renderSplashFrame(splashStartMs);
+        }
+        holdTimerId = setTimeout(function () {
+          if (splashDismissed) return;
+          if (!reducedMotion) {
+            spawnBurst(lastSplashW * 0.5, lastSplashH * 0.44, 1.45);
+            setTimeout(dismissSplash, 140);
+          } else {
+            dismissSplash();
+          }
+        }, reducedMotion ? 750 : 3400);
+      }
+
+      function triggerSurge() {
+        spawnBurst(lastSplashW * 0.5, lastSplashH * 0.44, Math.min(lastSplashW, lastSplashH) / 380);
+        spawnSparks(lastSplashW * 0.5, lastSplashH * 0.44, 72);
+      }
+
+      function replaySplash() {
+        if (!splashEl) return;
+        if (holdTimerId !== null) { clearTimeout(holdTimerId); holdTimerId = null; }
+        if (hideCleanupTimerId !== null) { clearTimeout(hideCleanupTimerId); hideCleanupTimerId = null; }
+        splashDismissed = false;
+        holdStarted = false;
+        splashEl.hidden = false;
+        splashEl.classList.remove('is-hidden');
+        requestAnimationFrame(function () {
+          beginHoldShowcase();
+        });
+      }
+
+      function renderSplashFrame(nowMs) {
+        if (!splashCanvas || (splashDismissed && splashEl && splashEl.hidden)) {
+          splashRafId = null;
+          return;
+        }
+        var sized = sizeCanvas(splashCanvas);
+        if (!sized.ctx) {
+          if (!reducedMotion && !splashDismissed) splashRafId = requestAnimationFrame(renderSplashFrame);
+          return;
+        }
+        var ctx = sized.ctx, w = sized.w, h = sized.h;
+        lastSplashW = w; lastSplashH = h;
+
+        ctx.clearRect(0, 0, w, h);
+        var elapsed = Math.max(0, nowMs - splashStartMs);
+        var animT = reducedMotion ? 0.5 : elapsed * 0.001;
+        var introProg = holdStarted ? Math.min(1, elapsed / 480) : 0.72;
+        var scale = reducedMotion ? 1 : (0.76 + 0.24 * (1 - Math.pow(1 - introProg, 3)));
+        var baseR = Math.min(w, h) * (w < 640 ? 0.25 : 0.205) * scale;
+
+        drawBackdrop(ctx, w, h, animT, 0.96);
+        drawPantherSymbol(ctx, w * 0.5, h * 0.44, baseR, animT, 1.0, true);
+        drawBurstAndSparks(ctx, nowMs);
+
+        if (!reducedMotion) {
+          splashRafId = requestAnimationFrame(renderSplashFrame);
+        }
+      }
+
+      if (splashEl && splashCanvas) {
+        splashStartMs = performance.now();
+        renderSplashFrame(splashStartMs);
+        window.addEventListener('load', function () {
+          requestAnimationFrame(function () {
+            requestAnimationFrame(beginHoldShowcase);
+          });
+        }, { once: true });
+      }
+
+      window.SSJPantherVfx = {
+        computeClawSlashes: computeClawSlashes,
+        spawnSparks: spawnSparks,
+        spawnBurst: spawnBurst,
+        triggerSurge: triggerSurge,
+        replaySplash: replaySplash,
+        dismissSplash: dismissSplash
+      };
+    })();
+  </script>
+</body>
+</html>

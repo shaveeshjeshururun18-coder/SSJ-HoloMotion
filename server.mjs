@@ -8,14 +8,28 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GoogleGenAI, Modality } from '@google/genai';
+import { WebSocketServer } from 'ws';
 import { buildFrameMetadata } from './lib/telemetry_latency.mjs';
 import { getNextVisualTheme, normalizeVisualTheme } from './lib/vfx_themes.mjs';
+import {
+  LIVE_HELP_MODEL,
+  LIVE_HELP_VOICE,
+  SSJ_HELP_SYSTEM_INSTRUCTION,
+  formatLiveErrorMessage,
+} from './lib/live_help_audio.mjs';
+import {
+  DEFAULT_CALIBRATION,
+  clampCalibrationParam,
+  normalizeCalibrationConfig,
+} from './lib/one_euro_calibration.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 
 const STUDIO_HTML_PATH = path.join(__dirname, 'SSJ_HoloMotion_Studio.html');
+const FINGER_MESH_HTML_PATH = path.join(__dirname, 'finger_mesh_scene.html');
 const GESTURE_CONFIG_PATH = path.join(__dirname, 'AirCommander', 'gesture_config.json');
 const CAMERA_CONFIG_PATH = path.join(__dirname, 'AirCommander', 'camera_config.json');
 
@@ -119,7 +133,13 @@ const state = {
   tracking_active: true,
   is_paused: false,
   mouse_control_enabled: true,
-  sensitivity: 1.15,
+  sensitivity: DEFAULT_CALIBRATION.sensitivity,
+  one_euro_filter: {
+    minCutoff: DEFAULT_CALIBRATION.minCutoff,
+    beta: DEFAULT_CALIBRATION.beta,
+    dCutoff: DEFAULT_CALIBRATION.dCutoff,
+    deadzone: DEFAULT_CALIBRATION.deadzone,
+  },
   brightness_boost: 1.0,
   camera_idx: cameraConfig.camera_idx ?? 0,
   is_dragging: false,
@@ -224,6 +244,23 @@ const server = http.createServer((req, res) => {
     return res.end('SSJ_HoloMotion_Studio.html not found');
   }
 
+  if (pathname === '/finger-mesh' || pathname === '/finger_mesh_scene.html') {
+    if (fs.existsSync(FINGER_MESH_HTML_PATH)) {
+      return sendFile(res, FINGER_MESH_HTML_PATH);
+    }
+    res.writeHead(404);
+    return res.end('finger_mesh_scene.html not found');
+  }
+
+  if (pathname === '/mobile' || pathname === '/mobile/' || pathname === '/mobile_build/assets/index.html') {
+    const mobileHtmlPath = path.join(__dirname, 'mobile_build', 'assets', 'index.html');
+    if (fs.existsSync(mobileHtmlPath)) {
+      return sendFile(res, mobileHtmlPath);
+    }
+    res.writeHead(404);
+    return res.end('mobile_build/assets/index.html not found');
+  }
+
   if (pathname === '/video_feed') {
     res.writeHead(200, {
       'Content-Type': 'image/svg+xml; charset=utf-8',
@@ -289,11 +326,33 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/api/set_sensitivity') {
-    const val = Number.parseFloat(q.get('val') ?? '1.15');
-    if (Number.isFinite(val)) {
-      state.sensitivity = Math.max(0.2, Math.min(3.5, val));
+    const raw = q.get('val');
+    if (raw !== null) {
+      state.sensitivity = clampCalibrationParam('sensitivity', raw);
     }
     return sendJson(res, { success: true, sensitivity: state.sensitivity });
+  }
+
+  if (pathname === '/api/set_filter_config') {
+    const next = normalizeCalibrationConfig({
+      sensitivity: q.has('sensitivity') ? q.get('sensitivity') : state.sensitivity,
+      minCutoff: q.has('minCutoff') ? q.get('minCutoff') : state.one_euro_filter.minCutoff,
+      beta: q.has('beta') ? q.get('beta') : state.one_euro_filter.beta,
+      dCutoff: q.has('dCutoff') ? q.get('dCutoff') : state.one_euro_filter.dCutoff,
+      deadzone: q.has('deadzone') ? q.get('deadzone') : state.one_euro_filter.deadzone,
+    });
+    state.sensitivity = next.sensitivity;
+    state.one_euro_filter = {
+      minCutoff: next.minCutoff,
+      beta: next.beta,
+      dCutoff: next.dCutoff,
+      deadzone: next.deadzone,
+    };
+    return sendJson(res, {
+      success: true,
+      sensitivity: state.sensitivity,
+      one_euro_filter: state.one_euro_filter,
+    });
   }
 
   if (pathname === '/api/set_brightness') {
@@ -378,6 +437,16 @@ const server = http.createServer((req, res) => {
     return sendJson(res, { success: true, action });
   }
 
+  if (pathname === '/api/help/health') {
+    const configured = Boolean((process.env.GEMINI_API_KEY || '').trim());
+    return sendJson(res, {
+      ok: true,
+      model: LIVE_HELP_MODEL,
+      voice: LIVE_HELP_VOICE,
+      configured,
+    });
+  }
+
   if (pathname.startsWith('/assets/') || pathname.startsWith('/lib/') || pathname.startsWith('/models/')) {
     const assetPath = resolveAssetPath(pathname);
     if (assetPath) return sendFile(res, assetPath, req.method === 'HEAD');
@@ -385,6 +454,220 @@ const server = http.createServer((req, res) => {
 
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('Not Found');
+});
+
+// ---------------------------------------------------------------------------
+// Real-time AI Voice Help Guide WebSocket Bridge (Gemini Live API: gemini-3.8-live)
+// ---------------------------------------------------------------------------
+const liveHelpWss = new WebSocketServer({ noServer: true });
+
+function sendWsJson(ws, payload) {
+  if (ws && ws.readyState === ws.OPEN) {
+    try {
+      ws.send(JSON.stringify(payload));
+    } catch {
+      // socket closed mid-write
+    }
+  }
+}
+
+liveHelpWss.on('connection', (ws) => {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    sendWsJson(ws, {
+      type: 'error',
+      message: formatLiveErrorMessage('Missing GEMINI_API_KEY'),
+    });
+    ws.close(1008, 'Missing GEMINI_API_KEY');
+    return;
+  }
+
+  let closed = false;
+  let liveSession = null;
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+
+  const sessionPromise = ai.live
+    .connect({
+      model: LIVE_HELP_MODEL,
+      config: {
+        responseModalities: [Modality.AUDIO],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: LIVE_HELP_VOICE },
+          },
+        },
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+        systemInstruction: SSJ_HELP_SYSTEM_INSTRUCTION,
+      },
+      callbacks: {
+        onopen: () => {
+          if (closed) return;
+          sendWsJson(ws, {
+            type: 'ready',
+            model: LIVE_HELP_MODEL,
+            voice: LIVE_HELP_VOICE,
+          });
+        },
+        onmessage: (message) => {
+          if (closed) return;
+          const serverContent = message?.serverContent;
+          if (!serverContent) return;
+
+          const parts = serverContent.modelTurn?.parts || [];
+          for (const part of parts) {
+            if (part?.inlineData?.data && typeof part.inlineData.mimeType === 'string' && part.inlineData.mimeType.startsWith('audio/')) {
+              sendWsJson(ws, {
+                type: 'audio',
+                data: part.inlineData.data,
+                mimeType: part.inlineData.mimeType,
+              });
+            }
+          }
+
+          if (serverContent.inputTranscription?.text) {
+            sendWsJson(ws, {
+              type: 'input_transcript',
+              text: serverContent.inputTranscription.text,
+            });
+          }
+
+          if (serverContent.outputTranscription?.text) {
+            sendWsJson(ws, {
+              type: 'output_transcript',
+              text: serverContent.outputTranscription.text,
+            });
+          }
+
+          if (serverContent.interrupted) {
+            sendWsJson(ws, { type: 'interrupted' });
+          }
+
+          if (serverContent.turnComplete) {
+            sendWsJson(ws, { type: 'turn_complete' });
+          }
+        },
+        onerror: (err) => {
+          if (closed) return;
+          sendWsJson(ws, {
+            type: 'error',
+            message: formatLiveErrorMessage(err),
+          });
+        },
+        onclose: (ev) => {
+          if (closed) return;
+          const reason = ev?.reason || 'Live session closed';
+          const code = ev?.code || 1000;
+          if (code !== 1000 && code !== 1001) {
+            sendWsJson(ws, {
+              type: 'error',
+              message: formatLiveErrorMessage(`${code}: ${reason}`),
+            });
+          } else {
+            sendWsJson(ws, { type: 'session_closed', code, reason });
+          }
+        },
+      },
+    })
+    .then((session) => {
+      if (closed) {
+        try {
+          session.close();
+        } catch {}
+        return null;
+      }
+      liveSession = session;
+      return session;
+    })
+    .catch((err) => {
+      if (!closed) {
+        sendWsJson(ws, {
+          type: 'error',
+          message: formatLiveErrorMessage(err),
+        });
+        try {
+          ws.close(1011, 'Gemini Live connection failed');
+        } catch {}
+      }
+      return null;
+    });
+
+  ws.on('message', (rawData) => {
+    if (closed) return;
+    let msg;
+    try {
+      msg = JSON.parse(typeof rawData === 'string' ? rawData : rawData.toString('utf8'));
+    } catch {
+      return;
+    }
+
+    if (msg.type === 'audio' && typeof msg.data === 'string' && msg.data.length > 0) {
+      sessionPromise
+        .then((session) => {
+          if (!session || closed) return;
+          session.sendRealtimeInput({
+            audio: {
+              data: msg.data,
+              mimeType: 'audio/pcm;rate=16000',
+            },
+          });
+        })
+        .catch((err) => {
+          sendWsJson(ws, { type: 'error', message: formatLiveErrorMessage(err) });
+        });
+      return;
+    }
+
+    if (msg.type === 'text' && typeof msg.text === 'string' && msg.text.trim()) {
+      const text = msg.text.trim().slice(0, 1200);
+      sessionPromise
+        .then((session) => {
+          if (!session || closed) return;
+          session.sendClientContent({
+            turns: [{ role: 'user', parts: [{ text }] }],
+            turnComplete: true,
+          });
+        })
+        .catch((err) => {
+          sendWsJson(ws, { type: 'error', message: formatLiveErrorMessage(err) });
+        });
+    }
+  });
+
+  ws.on('close', () => {
+    closed = true;
+    if (liveSession) {
+      try {
+        liveSession.close();
+      } catch {}
+      liveSession = null;
+    }
+  });
+
+  ws.on('error', () => {
+    closed = true;
+    if (liveSession) {
+      try {
+        liveSession.close();
+      } catch {}
+      liveSession = null;
+    }
+  });
+});
+
+server.on('upgrade', (req, socket, head) => {
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  if (url.pathname === '/api/help/live') {
+    liveHelpWss.handleUpgrade(req, socket, head, (ws) => {
+      liveHelpWss.emit('connection', ws, req);
+    });
+    return;
+  }
+  socket.destroy();
 });
 
 server.listen(PORT, HOST, () => {

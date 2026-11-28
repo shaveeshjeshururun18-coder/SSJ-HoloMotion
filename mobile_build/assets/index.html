@@ -108,7 +108,307 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #170B3B;
         }
+
+        /* ==============================================================
+           1. MAGNETIC PRIMARY CTA BUTTONS
+           ============================================================== */
+        .magnetic-cta {
+            position: relative;
+            overflow: hidden;
+            transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(var(--mag-scale, 1)) !important;
+            transition:
+                background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+                border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+                color 0.2s ease;
+            will-change: transform;
+        }
+        .magnetic-cta::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle 76px at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.34), transparent 72%);
+            opacity: 0;
+            transition: opacity 0.24s ease;
+            pointer-events: none;
+        }
+        .magnetic-cta:hover {
+            --mag-scale: 1.035;
+            box-shadow: 0 6px 14px -4px rgba(23, 11, 59, 0.24), 0 3px 0 0 #170B3B;
+        }
+        .magnetic-cta:hover::after {
+            opacity: 1;
+        }
+        .magnetic-cta:active {
+            --mag-scale: 0.965;
+        }
+
+        /* ==============================================================
+           2. STAGGERED ENTRANCE + 3D PERSPECTIVE TILT GESTURE CARDS
+           ============================================================== */
+        #gesture-reference-grid {
+            perspective: 1200px;
+        }
+        .gesture-ref-card {
+            position: relative;
+            overflow: hidden;
+            transform-style: preserve-3d;
+            will-change: transform, opacity;
+            transform:
+                perspective(1000px)
+                rotateX(var(--tilt-rx, 0deg))
+                rotateY(var(--tilt-ry, 0deg))
+                translate3d(0, var(--card-lift, 0px), 0)
+                scale3d(var(--tilt-scale, 1), var(--tilt-scale, 1), 1);
+            transition:
+                transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.24s ease,
+                background-color 0.24s ease;
+        }
+        /* Pre-entrance state only applied when JS is active before first animation frame */
+        .js-stagger-init .gesture-ref-card:not(.is-entered) {
+            opacity: 0;
+            transform: perspective(1000px) translate3d(0, 28px, 0) scale3d(0.96, 0.96, 1);
+        }
+        .js-stagger-init .gesture-ref-card.is-entered:not(.is-entrance-done) {
+            opacity: 1;
+            transition:
+                opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger-delay, 0ms),
+                transform 0.64s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger-delay, 0ms),
+                box-shadow 0.26s ease,
+                border-color 0.24s ease;
+        }
+        .gesture-ref-card.is-tilting {
+            transition:
+                transform 0.08s linear,
+                box-shadow 0.22s ease,
+                border-color 0.22s ease !important;
+        }
+        .gesture-ref-card::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            background: radial-gradient(
+                circle 180px at var(--glare-x, 50%) var(--glare-y, 50%),
+                rgba(200, 255, 0, 0.22) 0%,
+                rgba(168, 85, 247, 0.14) 40%,
+                transparent 72%
+            );
+            opacity: var(--glare-op, 0);
+            transition: opacity 0.26s ease;
+        }
+        .gesture-ref-card:hover {
+            --card-lift: -5px;
+            --tilt-scale: 1.022;
+            border-color: #7E22CE;
+            box-shadow:
+                var(--tilt-shadow-x, 0px) var(--tilt-shadow-y, 14px) 26px -8px rgba(23, 11, 59, 0.26),
+                0 4px 0 0 #170B3B;
+        }
+        [data-theme="dark"] .gesture-ref-card:hover {
+            border-color: #C8FF00;
+            box-shadow:
+                var(--tilt-shadow-x, 0px) var(--tilt-shadow-y, 14px) 28px -8px rgba(200, 255, 0, 0.22),
+                0 4px 0 0 #170B3B;
+        }
+        .gesture-card-inner {
+            transform: translateZ(14px);
+            transform-style: preserve-3d;
+        }
+        .gesture-card-icon {
+            display: inline-block;
+            transform: translate3d(var(--icon-px, 0px), var(--icon-py, 0px), 22px);
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+        .gesture-ref-card:hover .gesture-card-icon {
+            transform: translate3d(var(--icon-px, 0px), var(--icon-py, -2px), 26px) scale(1.1);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .magnetic-cta,
+            .gesture-ref-card,
+            .gesture-card-icon,
+            [data-telemetry-badge][data-telemetry-flash],
+            [data-telemetry-badge][data-telemetry-flash]::after {
+                transition: none !important;
+                animation: none !important;
+                transform: none !important;
+                opacity: 1 !important;
+            }
+            .gesture-ref-card::after,
+            .magnetic-cta::after {
+                display: none !important;
+            }
+            .hm-point-glide, .hm-pinch-index, .hm-pinch-thumb, .hm-pinch-ripple, .hm-fist-drag, .hm-fist-pulse {
+                animation: none !important;
+            }
+        }
+
+        /* 4. INTERACTIVE GESTURE WALKTHROUGH ANIMATED SVG KEYFRAMES */
+        @keyframes hmPointGlide {
+            0%, 100% { transform: translate(-54px, 24px); }
+            50%      { transform: translate(54px, -10px); }
+        }
+        @keyframes hmPinchIndex {
+            0%, 100% { transform: translate(10px, -10px) rotate(12deg); }
+            42%, 58% { transform: translate(0px, 4px) rotate(0deg); }
+        }
+        @keyframes hmPinchThumb {
+            0%, 100% { transform: translate(-10px, 10px) rotate(-12deg); }
+            42%, 58% { transform: translate(0px, -3px) rotate(0deg); }
+        }
+        @keyframes hmPinchRipple {
+            0%, 38%  { opacity: 0; transform: scale(0.4); }
+            48%      { opacity: 0.95; transform: scale(1.1); }
+            100%     { opacity: 0; transform: scale(3.6); }
+        }
+        @keyframes hmFistDrag {
+            0%, 18%   { transform: translateX(0px); }
+            55%, 76%  { transform: translateX(138px); }
+            100%      { transform: translateX(0px); }
+        }
+        @keyframes hmFistPulse {
+            0%, 100%  { transform: translate(78px, 92px) scale(1); }
+            22%, 72%  { transform: translate(78px, 92px) scale(0.92); }
+        }
+        .hm-point-glide {
+            animation: hmPointGlide 2.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+        .hm-pinch-index {
+            animation: hmPinchIndex 1.9s ease-in-out infinite;
+            transform-origin: 156px 112px;
+        }
+        .hm-pinch-thumb {
+            animation: hmPinchThumb 1.9s ease-in-out infinite;
+            transform-origin: 120px 120px;
+        }
+        .hm-pinch-ripple {
+            animation: hmPinchRipple 1.9s ease-out infinite;
+            transform-origin: 140px 74px;
+        }
+        .hm-pinch-ripple-2 {
+            animation-delay: 0.16s;
+        }
+        .hm-fist-drag {
+            animation: hmFistDrag 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        .hm-fist-pulse {
+            animation: hmFistPulse 2.8s ease-in-out infinite;
+        }
+
+        /* 3. SUBTLE TELEMETRY BADGE FLASH ON SIGNIFICANT VALUE CHANGES */
+        @keyframes mobileTelemetryFlashAccent {
+            0% {
+                box-shadow: 0 0 0 0 rgba(200, 255, 0, 0.75), 0 0 16px rgba(126, 34, 206, 0.48), inset 0 0 12px rgba(200, 255, 0, 0.28);
+                border-color: #C8FF00;
+                filter: brightness(1.16);
+                transform: scale(1.045);
+            }
+            45% {
+                box-shadow: 0 0 0 5px rgba(200, 255, 0, 0.16), 0 0 10px rgba(126, 34, 206, 0.22), inset 0 0 6px rgba(200, 255, 0, 0.12);
+                filter: brightness(1.06);
+                transform: scale(1.015);
+            }
+            100% {
+                box-shadow: 0 0 0 8px rgba(200, 255, 0, 0), 0 0 0 rgba(126, 34, 206, 0), inset 0 0 0 rgba(200, 255, 0, 0);
+                filter: brightness(1);
+                transform: scale(1);
+            }
+        }
+        @keyframes mobileTelemetryFlashWarn {
+            0% {
+                box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.78), 0 0 16px rgba(244, 63, 94, 0.45), inset 0 0 12px rgba(245, 158, 11, 0.28);
+                border-color: #f59e0b;
+                filter: brightness(1.14);
+                transform: scale(1.045);
+            }
+            100% {
+                box-shadow: 0 0 0 8px rgba(245, 158, 11, 0), 0 0 0 rgba(244, 63, 94, 0), inset 0 0 0 rgba(245, 158, 11, 0);
+                filter: brightness(1);
+                transform: scale(1);
+            }
+        }
+        @keyframes mobileTelemetryGlint {
+            0% { transform: translate3d(-135%, 0, 0) skewX(-22deg); opacity: 0; }
+            28% { opacity: 0.7; }
+            100% { transform: translate3d(165%, 0, 0) skewX(-22deg); opacity: 0; }
+        }
+        [data-telemetry-badge] {
+            position: relative;
+            overflow: hidden;
+            will-change: transform, box-shadow, filter;
+        }
+        [data-telemetry-badge]::after {
+            content: "";
+            position: absolute;
+            top: -15%;
+            bottom: -15%;
+            left: 0;
+            width: 48%;
+            pointer-events: none;
+            opacity: 0;
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.48) 50%, transparent 100%);
+            transform: translate3d(-135%, 0, 0) skewX(-22deg);
+        }
+        [data-telemetry-badge][data-telemetry-flash="accent"] {
+            animation: mobileTelemetryFlashAccent 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        [data-telemetry-badge][data-telemetry-flash="warn"] {
+            animation: mobileTelemetryFlashWarn 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        [data-telemetry-badge][data-telemetry-flash]::after {
+            animation: mobileTelemetryGlint 0.44s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        #ai-help-orb {
+            position: relative;
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+        }
+        #ai-help-orb[data-state="listening"] {
+            border-color: #C8FF00;
+            box-shadow: 0 0 24px rgba(200, 255, 0, 0.45), inset 0 0 16px rgba(200, 255, 0, 0.22);
+        }
+        #ai-help-orb[data-state="speaking"] {
+            border-color: #A855F7;
+            box-shadow: 0 0 28px rgba(168, 85, 247, 0.6), inset 0 0 18px rgba(200, 255, 0, 0.28);
+            transform: scale(1.04);
+        }
+        #ai-help-orb[data-state="error"] {
+            border-color: #EF4444;
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.45);
+        }
+        #ai-help-status[data-state="listening"] {
+            background: rgba(200, 255, 0, 0.2);
+            color: #C8FF00;
+            border-color: rgba(200, 255, 0, 0.65);
+        }
+        #ai-help-status[data-state="speaking"] {
+            background: rgba(168, 85, 247, 0.35);
+            color: #E9D5FF;
+            border-color: rgba(192, 132, 252, 0.75);
+        }
+        #ai-help-status[data-state="error"] {
+            background: rgba(239, 68, 68, 0.25);
+            color: #FCA5A5;
+            border-color: rgba(248, 113, 113, 0.7);
+        }
+        .ai-help-eq-bar {
+            width: 5px;
+            border-radius: 9999px;
+            background: linear-gradient(180deg, #C8FF00 0%, #A855F7 100%);
+            transition: height 75ms linear;
+        }
     </style>
+    <script>
+        if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            document.documentElement.classList.add('js-stagger-init');
+        }
+    </script>
 </head>
 
 <body class="min-h-screen flex flex-col antialiased selection:bg-neon selection:text-ink">
@@ -118,13 +418,13 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 py-3 flex items-center justify-between">
             
             <!-- Brand Logo: Transparent S Logo + SSJ HOLOMOTION -->
-            <a href="#" class="flex items-center gap-3 group focus:outline-none">
-                <div class="w-10 h-10 flex items-center justify-center transition-transform group-hover:scale-110">
-                    <img src="assets/icons/logo-256x256-transparent.png" alt="SSJ HoloMotion Logo" class="w-9 h-9 object-contain dark:brightness-0 dark:invert">
+            <a href="#" class="flex items-center gap-2 sm:gap-3 group focus:outline-none min-w-0 shrink">
+                <div class="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center transition-transform group-hover:scale-110 shrink-0">
+                    <img src="assets/icons/logo-256x256-transparent.png" alt="SSJ HoloMotion Logo" class="w-8 h-8 sm:w-9 sm:h-9 object-contain dark:brightness-0 dark:invert">
                 </div>
-                <div>
-                    <span class="font-black text-xl tracking-tight text-ink dark:text-white block leading-none">SSJ HOLOMOTION</span>
-                    <span class="text-[10px] font-mono text-purple-700 dark:text-neon uppercase tracking-wider font-bold">Dual-Hand Air Studio</span>
+                <div class="min-w-0">
+                    <span class="font-black text-sm sm:text-xl tracking-tight text-ink dark:text-white block leading-none truncate">SSJ HOLOMOTION</span>
+                    <span class="text-[9px] sm:text-[10px] font-mono text-purple-700 dark:text-neon uppercase tracking-wider font-bold block truncate">Dual-Hand Air Studio</span>
                 </div>
             </a>
 
@@ -144,17 +444,29 @@
                 </span>
             </div>
 
-            <!-- Right Controls: Dark Mode, Sound, Account -->
-            <div class="flex items-center gap-3">
+            <!-- Right Controls: Dark Mode, Sound, Tour, AI Help, Account -->
+            <div class="flex items-center gap-1 sm:gap-2.5 shrink-0">
                 <!-- Theme Toggle Button -->
-                <button id="theme-toggle" onclick="toggleTheme()" title="Toggle Theme" class="bg-white dark:bg-ink text-ink dark:text-white font-bold text-xs px-3.5 py-2 rounded-full border-2 border-ink shadow-brutal hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center gap-1.5 cursor-pointer">
+                <button id="theme-toggle" data-magnetic onclick="toggleTheme()" title="Toggle Theme" class="magnetic-cta bg-white dark:bg-ink text-ink dark:text-white font-bold text-xs px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-full border-2 border-ink shadow-brutal hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center gap-1.5 cursor-pointer">
                     <span id="theme-icon">🌙</span>
                     <span id="theme-text" class="hidden sm:inline">Dark</span>
                 </button>
 
                 <!-- Audio Toggle -->
-                <button onclick="toggleSoundFeedback()" title="Audio Feedback" class="bg-white dark:bg-ink text-ink dark:text-white font-bold text-xs p-2 rounded-full border-2 border-ink shadow-brutal hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                <button id="btn-audio-toggle" data-magnetic onclick="toggleSoundFeedback()" title="Audio Feedback" class="magnetic-cta bg-white dark:bg-ink text-ink dark:text-white font-bold text-xs p-1.5 sm:p-2 rounded-full border-2 border-ink shadow-brutal hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer">
                     <span id="audio-icon">🔊</span>
+                </button>
+
+                <!-- Interactive Gesture Walkthrough Trigger -->
+                <button id="btn-gesture-guide" data-magnetic type="button" onclick="openGestureWalkthrough(0)" title="Interactive Gesture Walkthrough (Point, Pinch, Fist)" aria-label="Gesture Tour" class="magnetic-cta bg-lilac hover:bg-purple-300 dark:bg-purple-900 dark:hover:bg-purple-800 text-ink dark:text-white font-black text-xs px-2 sm:px-3 py-1.5 sm:py-2 rounded-full border-2 border-ink shadow-brutal transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                    <span aria-hidden="true">👋</span>
+                    <span class="hidden sm:inline">Tour</span>
+                </button>
+
+                <!-- AI Voice Help Guide (Gemini Live API) -->
+                <button id="btn-ai-help" data-magnetic type="button" onclick="openAiHelpModal()" title="Live AI Voice Help Guide" aria-label="AI Voice Help" class="magnetic-cta bg-neon hover:bg-neonHover text-ink font-black text-[11px] sm:text-xs px-2 sm:px-3 py-1.5 sm:py-2 rounded-full border-2 border-ink shadow-brutal transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                    <span aria-hidden="true">🎙️</span>
+                    <span>Help</span>
                 </button>
 
                 <!-- Credits Pill -->
@@ -165,7 +477,7 @@
                 </div>
 
                 <!-- Orange User Avatar Circle S with Logo -->
-                <button onclick="openSettingsModal()" title="Settings & Hardware Calibration" class="w-10 h-10 rounded-full bg-[#EA580C] text-white font-black text-base flex items-center justify-center border-2 border-ink shadow-brutal hover:scale-105 transition-transform cursor-pointer p-1.5">
+                <button id="btn-header-settings" data-magnetic onclick="openSettingsModal()" title="Settings & Hardware Calibration" aria-label="Settings" class="magnetic-cta w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#EA580C] text-white font-black text-base flex items-center justify-center border-2 border-ink shadow-brutal transition-transform cursor-pointer p-1.5">
                     <img src="assets/icons/logo-256x256-transparent.png" alt="S Account" class="w-full h-full object-contain brightness-0 invert">
                 </button>
             </div>
@@ -192,13 +504,13 @@
 
             <!-- Live Engine Telemetry Strip -->
             <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-bold">
-                <span id="telemetry-fps" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-emerald-600 dark:text-neon">
+                <span id="telemetry-fps" data-telemetry-badge class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-emerald-600 dark:text-neon">
                     FPS: 60.0
                 </span>
-                <span id="telemetry-hands" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-purple-700 dark:text-purple-300">
+                <span id="telemetry-hands" data-telemetry-badge class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-purple-700 dark:text-purple-300">
                     HANDS: 2 DETECTED
                 </span>
-                <span id="telemetry-pos" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal">
+                <span id="telemetry-pos" data-telemetry-badge class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal">
                     CURSOR: (960, 540)
                 </span>
             </div>
@@ -240,7 +552,7 @@
 
                     <!-- Right: Mirror Flip & Live Stream Badge -->
                     <div class="flex items-center gap-2">
-                        <button onclick="toggleMirrorFeed()" class="bg-cream dark:bg-ink hover:bg-gray-200 dark:hover:bg-gray-800 text-ink dark:text-white font-bold px-3 py-1.5 rounded border border-ink transition-colors cursor-pointer flex items-center gap-1">
+                        <button data-magnetic onclick="toggleMirrorFeed()" class="magnetic-cta bg-cream dark:bg-ink hover:bg-gray-200 dark:hover:bg-gray-800 text-ink dark:text-white font-bold px-3 py-1.5 rounded border border-ink transition-colors cursor-pointer flex items-center gap-1">
                             <span>🪞</span>
                             <span>Flip Mirror</span>
                         </button>
@@ -269,12 +581,12 @@
                     <!-- In-Camera Real-Time Dual Hand Badges -->
                     <div class="absolute top-4 left-4 z-20 pointer-events-none flex flex-col gap-2">
                         <!-- Right Hand Indicator -->
-                        <div class="bg-ink/85 backdrop-blur-md text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2 shadow-lg">
+                        <div id="cam-right-pill" data-telemetry-badge class="bg-ink/85 backdrop-blur-md text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2 shadow-lg">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#00FFC8] animate-pulse"></span>
                             <span id="cam-right-badge">RIGHT: POINT (STEERING)</span>
                         </div>
                         <!-- Left Hand Indicator -->
-                        <div class="bg-ink/85 backdrop-blur-md text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2 shadow-lg">
+                        <div id="cam-left-pill" data-telemetry-badge class="bg-ink/85 backdrop-blur-md text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2 shadow-lg">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#F43F5E] animate-pulse"></span>
                             <span id="cam-left-badge">LEFT: NAVIGATOR READY</span>
                         </div>
@@ -282,11 +594,11 @@
 
                     <!-- In-Camera Bottom Pill -->
                     <div class="absolute bottom-4 left-4 right-4 z-20 pointer-events-none flex justify-between items-center text-xs font-mono">
-                        <div class="bg-ink/90 backdrop-blur-md text-white px-4 py-1.5 rounded-full border border-white/20 flex items-center gap-2">
+                        <div id="cam-gesture-pill" data-telemetry-badge class="bg-ink/90 backdrop-blur-md text-white px-4 py-1.5 rounded-full border border-white/20 flex items-center gap-2">
                             <span class="text-neon">⚡</span>
                             <span id="camera-active-gesture">Active: POINT</span>
                         </div>
-                        <div class="bg-ink/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/20">
+                        <div id="cam-cursor-pill" data-telemetry-badge class="bg-ink/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/20">
                             <span id="cam-cursor-coords">Cursor: (960, 540)</span>
                         </div>
                     </div>
@@ -322,13 +634,13 @@
                         <div class="space-y-1.5 pt-1">
                             <div class="flex justify-between items-center text-xs font-bold">
                                 <span class="text-ink dark:text-white">Cursor Sensitivity</span>
-                                <span id="sensitivity-val-label" class="font-mono text-purple-700 dark:text-neon bg-cream dark:bg-ink px-2 py-0.5 rounded border border-ink/40">1.25x</span>
+                                <span id="sensitivity-val-label" class="font-mono text-purple-700 dark:text-neon bg-cream dark:bg-ink px-2 py-0.5 rounded border border-ink/40 tabular-nums">1.15x</span>
                             </div>
-                            <input type="range" id="sensitivity-slider" min="0.4" max="3.0" step="0.05" value="1.25" oninput="updateSensitivity(this.value)" class="w-full accent-neon cursor-pointer">
+                            <input type="range" id="sensitivity-slider" min="0.4" max="3.0" step="0.01" value="1.15" oninput="updateSensitivity(this.value)" class="w-full accent-neon cursor-pointer">
                             <div class="flex justify-between text-[10px] font-mono text-gray-500">
-                                <span>Precision (0.4x)</span>
-                                <span>Default (1.25x)</span>
-                                <span>Fast (3.0x)</span>
+                                <span>Precision (0.40x)</span>
+                                <span>Default (1.15x)</span>
+                                <span>Fast (3.00x)</span>
                             </div>
                         </div>
 
@@ -379,19 +691,19 @@
                 <div class="bg-cream dark:bg-ink/50 rounded-xl border-2 border-ink shadow-brutal p-4 space-y-2">
                     <span class="text-xs font-mono font-black text-ink dark:text-white uppercase tracking-wider block mb-2">Instant Quick Actions</span>
                     <div class="grid grid-cols-2 gap-2">
-                        <button onclick="togglePauseTracking()" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                        <button id="btn-air-clutch" data-magnetic onclick="togglePauseTracking()" class="magnetic-cta bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                             <span id="pause-btn-icon">⏸️</span>
                             <span id="pause-btn-text">Air Clutch</span>
                         </button>
-                        <button onclick="triggerHotkey('desktop')" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                        <button id="btn-quick-desktop" data-magnetic onclick="triggerHotkey('desktop')" class="magnetic-cta bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                             <span>🖥️</span>
                             <span>Desktop</span>
                         </button>
-                        <button onclick="triggerHotkey('alttab')" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                        <button id="btn-quick-alttab" data-magnetic onclick="triggerHotkey('alttab')" class="magnetic-cta bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                             <span>🔄</span>
                             <span>Alt+Tab</span>
                         </button>
-                        <button onclick="openSettingsModal()" class="bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                        <button id="btn-quick-settings" data-magnetic onclick="openSettingsModal()" class="magnetic-cta bg-white dark:bg-darkCard hover:bg-neon hover:text-ink text-ink dark:text-white font-bold text-xs py-2.5 px-3 rounded border border-ink shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                             <span>⚙️</span>
                             <span>Settings</span>
                         </button>
@@ -408,16 +720,22 @@
                     <span>🖐️</span>
                     <span>Dual-Hand Gesture Master Reference</span>
                 </h3>
-                <span class="text-xs font-mono text-ink/70 dark:text-gray-400">Zero-Learning Curve Air Controls</span>
+                <div class="flex items-center gap-3">
+                    <span class="hidden sm:inline text-xs font-mono text-ink/70 dark:text-gray-400">Zero-Learning Curve Air Controls</span>
+                    <button id="btn-section-gesture-tour" data-magnetic type="button" onclick="openGestureWalkthrough(0)" class="magnetic-cta bg-neon hover:bg-neonHover text-ink font-black text-xs px-3.5 py-2 rounded-lg border-2 border-ink shadow-brutal flex items-center gap-1.5 cursor-pointer">
+                        <span aria-hidden="true">👋</span>
+                        <span>Gesture Tour</span>
+                    </button>
+                </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div id="gesture-reference-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 
                 <!-- Card 1: Index Point -->
-                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
-                    <div>
+                <div data-gesture-card data-stagger-index="0" style="--stagger-delay: 0ms;" class="gesture-ref-card bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div class="gesture-card-inner">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-2xl">☝️</span>
+                            <span class="gesture-card-icon text-2xl">☝️</span>
                             <span class="bg-[#00FFC8] text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">RIGHT</span>
                         </div>
                         <h4 class="font-bold text-sm text-ink dark:text-white">Index Point</h4>
@@ -428,10 +746,10 @@
                 </div>
 
                 <!-- Card 2: Thumb Pinch -->
-                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
-                    <div>
+                <div data-gesture-card data-stagger-index="1" style="--stagger-delay: 75ms;" class="gesture-ref-card bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div class="gesture-card-inner">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-2xl">🤏</span>
+                            <span class="gesture-card-icon text-2xl">🤏</span>
                             <span class="bg-[#00FFC8] text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">RIGHT</span>
                         </div>
                         <h4 class="font-bold text-sm text-ink dark:text-white">Index Pinch</h4>
@@ -442,10 +760,10 @@
                 </div>
 
                 <!-- Card 3: Middle Pinch -->
-                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
-                    <div>
+                <div data-gesture-card data-stagger-index="2" style="--stagger-delay: 150ms;" class="gesture-ref-card bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div class="gesture-card-inner">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-2xl">✌️</span>
+                            <span class="gesture-card-icon text-2xl">✌️</span>
                             <span class="bg-[#00FFC8] text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">RIGHT</span>
                         </div>
                         <h4 class="font-bold text-sm text-ink dark:text-white">Middle Pinch</h4>
@@ -456,10 +774,10 @@
                 </div>
 
                 <!-- Card 4: Fist Drag -->
-                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
-                    <div>
+                <div data-gesture-card data-stagger-index="3" style="--stagger-delay: 225ms;" class="gesture-ref-card bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div class="gesture-card-inner">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-2xl">✊</span>
+                            <span class="gesture-card-icon text-2xl">✊</span>
                             <span class="bg-[#00FFC8] text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">RIGHT</span>
                         </div>
                         <h4 class="font-bold text-sm text-ink dark:text-white">Closed Fist Drag</h4>
@@ -470,10 +788,10 @@
                 </div>
 
                 <!-- Card 5: Left Hand Peace Scroll -->
-                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
-                    <div>
+                <div data-gesture-card data-stagger-index="4" style="--stagger-delay: 300ms;" class="gesture-ref-card bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div class="gesture-card-inner">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-2xl">✌️</span>
+                            <span class="gesture-card-icon text-2xl">✌️</span>
                             <span class="bg-[#F43F5E] text-white text-[10px] font-mono font-black px-2 py-0.5 rounded">LEFT</span>
                         </div>
                         <h4 class="font-bold text-sm text-ink dark:text-white">Two-Finger Scroll</h4>
@@ -484,10 +802,10 @@
                 </div>
 
                 <!-- Card 6: Left Hand Shaka Volume -->
-                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
-                    <div>
+                <div data-gesture-card data-stagger-index="5" style="--stagger-delay: 375ms;" class="gesture-ref-card bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div class="gesture-card-inner">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-2xl">🤙</span>
+                            <span class="gesture-card-icon text-2xl">🤙</span>
                             <span class="bg-[#F43F5E] text-white text-[10px] font-mono font-black px-2 py-0.5 rounded">LEFT</span>
                         </div>
                         <h4 class="font-bold text-sm text-ink dark:text-white">Shaka Volume</h4>
@@ -498,10 +816,10 @@
                 </div>
 
                 <!-- Card 7: Open Palm Desktop -->
-                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
-                    <div>
+                <div data-gesture-card data-stagger-index="6" style="--stagger-delay: 450ms;" class="gesture-ref-card bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div class="gesture-card-inner">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-2xl">🖐️</span>
+                            <span class="gesture-card-icon text-2xl">🖐️</span>
                             <span class="bg-[#F43F5E] text-white text-[10px] font-mono font-black px-2 py-0.5 rounded">LEFT</span>
                         </div>
                         <h4 class="font-bold text-sm text-ink dark:text-white">Open Palm Desktop</h4>
@@ -512,10 +830,10 @@
                 </div>
 
                 <!-- Card 8: Dual Hand Pinch Zoom -->
-                <div class="bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
-                    <div>
+                <div data-gesture-card data-stagger-index="7" style="--stagger-delay: 525ms;" class="gesture-ref-card bg-white dark:bg-darkCard rounded-xl border-2 border-ink shadow-brutal p-4 flex flex-col justify-between">
+                    <div class="gesture-card-inner">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-2xl">🤏🤏</span>
+                            <span class="gesture-card-icon text-2xl">🤏🤏</span>
                             <span class="bg-neon text-ink text-[10px] font-mono font-black px-2 py-0.5 rounded">BOTH</span>
                         </div>
                         <h4 class="font-bold text-sm text-ink dark:text-white">Dual Pinch Zoom</h4>
@@ -548,47 +866,186 @@
         </div>
     </footer>
 
-    <!-- SETTINGS & HARDWARE MODAL -->
-    <div id="settings-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
-        <div class="bg-cream dark:bg-darkCard w-full max-w-lg rounded-2xl border-2 border-ink shadow-brutal-lg p-6 relative">
-            <div class="flex items-center justify-between pb-4 border-b-2 border-ink">
-                <div class="flex items-center gap-2.5">
-                    <img src="assets/icons/logo-256x256-transparent.png" alt="Settings" class="w-7 h-7 object-contain dark:brightness-0 dark:invert">
-                    <h3 class="font-display font-black text-lg text-ink dark:text-white uppercase tracking-tight">Studio Settings</h3>
+    <!-- INTERACTIVE GESTURE WALKTHROUGH MODAL (POINT · PINCH · FIST) -->
+    <div id="gesture-walkthrough-modal" data-testid="gesture-walkthrough-modal" role="dialog" aria-modal="true" aria-labelledby="wt-title" onclick="if (event.target === this) closeGestureWalkthrough(true)" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-ink/75 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-cream dark:bg-darkCard w-full max-w-xl rounded-2xl border-2 border-ink shadow-brutal-lg overflow-hidden">
+            <div class="bg-lilac dark:bg-[#1a0f38] px-5 py-4 border-b-2 border-ink flex items-center justify-between gap-3">
+                <div>
+                    <span id="wt-badge" class="font-mono text-[10px] font-black uppercase tracking-wider text-purple-900 dark:text-neon block">STEP 1 OF 3 · CURSOR STEERING</span>
+                    <h3 id="wt-title" class="font-display font-black text-lg text-ink dark:text-white uppercase tracking-tight">Point to Steer the Cursor</h3>
                 </div>
-                <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-white dark:bg-ink border-2 border-ink flex items-center justify-center text-sm font-bold shadow-sm hover:scale-105 cursor-pointer">✕</button>
+                <button id="wt-close-btn" type="button" onclick="closeGestureWalkthrough(true)" aria-label="Close Gesture Walkthrough" class="w-8 h-8 rounded-full bg-white dark:bg-ink text-ink dark:text-white border-2 border-ink flex items-center justify-center text-sm font-black shadow-sm hover:scale-105 cursor-pointer shrink-0">✕</button>
+            </div>
+            <div class="w-full h-2 bg-ink/15 dark:bg-white/10">
+                <div id="wt-progress-bar" class="h-full bg-neon transition-all duration-300" style="width: 33%;"></div>
+            </div>
+            <div class="px-5 pt-4 flex items-center justify-center gap-2">
+                <button type="button" data-wt-step="0" onclick="goToWalkthroughStep(0)" class="px-3 py-1 rounded-full border-2 border-ink font-black text-xs cursor-pointer transition-all bg-neon text-ink">1. Point</button>
+                <button type="button" data-wt-step="1" onclick="goToWalkthroughStep(1)" class="px-3 py-1 rounded-full border-2 border-ink font-bold text-xs cursor-pointer transition-all bg-white dark:bg-ink text-ink dark:text-white">2. Pinch</button>
+                <button type="button" data-wt-step="2" onclick="goToWalkthroughStep(2)" class="px-3 py-1 rounded-full border-2 border-ink font-bold text-xs cursor-pointer transition-all bg-white dark:bg-ink text-ink dark:text-white">3. Fist</button>
+            </div>
+            <div class="px-5 py-4 space-y-4">
+                <div class="relative rounded-xl border-2 border-ink bg-[#0e0824] h-44 sm:h-48 flex items-center justify-center overflow-hidden shadow-inner">
+                    <div id="wt-svg-stage" class="w-full h-full flex items-center justify-center"></div>
+                    <span id="wt-live-status" class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full font-mono text-[10px] font-black uppercase border border-white/25 bg-black/55 text-lilac">
+                        READY · TRY IT IN AIR
+                    </span>
+                    <button id="wt-try-btn" type="button" onclick="simulateCurrentWalkthroughGesture()" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg font-mono text-[10px] font-black uppercase border border-neon/60 bg-black/70 hover:bg-neon hover:text-ink text-neon transition-colors cursor-pointer">
+                        ⚡ Test POINT
+                    </button>
+                </div>
+                <div class="space-y-2">
+                    <p id="wt-subtitle" class="text-sm font-bold text-ink dark:text-white leading-snug"></p>
+                    <div class="bg-white dark:bg-ink p-3 rounded-xl border-2 border-ink/20 dark:border-white/15 text-xs text-ink/80 dark:text-gray-300 leading-relaxed flex items-start gap-2">
+                        <span class="font-mono font-black text-purple-700 dark:text-neon shrink-0">PRO TIP:</span>
+                        <span id="wt-tip"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="px-5 py-4 border-t-2 border-ink bg-white/60 dark:bg-ink/60 flex items-center justify-between gap-3">
+                <button id="wt-prev-btn" type="button" onclick="prevWalkthroughStep()" class="px-4 py-2 rounded-lg border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white font-bold text-xs shadow-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                    ← Back
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeGestureWalkthrough(true)" class="px-3 py-2 rounded-lg text-xs font-bold text-ink/65 dark:text-gray-400 hover:text-ink dark:hover:text-white cursor-pointer">
+                        Skip Tour
+                    </button>
+                    <button id="wt-next-btn" type="button" onclick="nextWalkthroughStep()" class="px-5 py-2 rounded-lg border-2 border-ink bg-neon hover:bg-neonHover text-ink font-black text-xs shadow-brutal cursor-pointer transition-transform active:scale-95">
+                        Next: Pinch →
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI VOICE HELP GUIDE MODAL (GEMINI LIVE API: gemini-3.8-live) -->
+    <div id="ai-help-modal" data-testid="ai-help-modal" role="dialog" aria-modal="true" aria-labelledby="ai-help-title" class="fixed inset-0 z-[65] flex items-center justify-center p-3 sm:p-4 bg-ink/80 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-cream dark:bg-darkCard w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl border-2 border-ink shadow-brutal-lg overflow-hidden">
+            <div class="bg-lilac dark:bg-[#1a0f38] px-4 py-3 border-b-2 border-ink flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <span class="font-mono text-[10px] font-black uppercase tracking-wider text-purple-900 dark:text-neon block">LIVE VOICE ASSISTANT · HANDS-FREE GUIDE</span>
+                    <h3 id="ai-help-title" class="font-display font-black text-base sm:text-lg text-ink dark:text-white uppercase tracking-tight truncate">SSJ AI Voice Help Guide</h3>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="closeAiHelpModal(); openGestureWalkthrough(0);" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-ink bg-white dark:bg-ink text-ink dark:text-white font-black text-[11px] hover:bg-neon hover:text-ink transition-colors cursor-pointer">
+                        <span aria-hidden="true">👋</span>
+                        <span>Tour</span>
+                    </button>
+                    <button id="ai-help-close-btn" type="button" onclick="closeAiHelpModal()" aria-label="Close AI Voice Help Guide" class="w-8 h-8 rounded-full bg-white dark:bg-ink text-ink dark:text-white border-2 border-ink flex items-center justify-center text-sm font-black shadow-sm hover:scale-105 cursor-pointer shrink-0">✕</button>
+                </div>
             </div>
 
-            <div class="py-4 space-y-4 text-xs font-medium">
+            <div class="px-4 pt-3.5 pb-3 bg-[#0e0824] border-b-2 border-ink shrink-0">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0 w-full sm:w-auto">
+                        <div id="ai-help-orb" data-state="idle" class="w-14 h-14 rounded-full border-2 border-purple-400/70 bg-gradient-to-br from-purple-900/90 via-[#1b0f3f] to-[#0b061d] flex items-center justify-center shrink-0">
+                            <div id="ai-help-eq-bars" class="flex items-center justify-center gap-1 h-7" aria-hidden="true">
+                                <span class="ai-help-eq-bar" style="height:22%"></span>
+                                <span class="ai-help-eq-bar" style="height:38%"></span>
+                                <span class="ai-help-eq-bar" style="height:56%"></span>
+                                <span class="ai-help-eq-bar" style="height:70%"></span>
+                                <span class="ai-help-eq-bar" style="height:56%"></span>
+                                <span class="ai-help-eq-bar" style="height:38%"></span>
+                                <span class="ai-help-eq-bar" style="height:22%"></span>
+                            </div>
+                        </div>
+                        <div class="min-w-0">
+                            <span id="ai-help-status" data-state="idle" class="inline-block px-2 py-0.5 rounded-full font-mono text-[10px] font-black uppercase border border-white/25 bg-black/45 text-lilac mb-1">
+                                READY · GEMINI VOICE
+                            </span>
+                            <p id="ai-help-voice-caption" class="text-xs text-purple-100/90 font-medium leading-snug">
+                                Press Start Voice Guide to speak live, or tap any topic below.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                        <button id="ai-help-toggle-btn" type="button" data-live="0" class="flex-1 sm:flex-none px-4 py-2 rounded-xl border-2 border-ink bg-neon hover:bg-neonHover text-ink font-black text-xs shadow-brutal transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                            <span aria-hidden="true">🎙️</span>
+                            <span>Start Voice Guide</span>
+                        </button>
+                        <button id="ai-help-mute-btn" type="button" disabled class="px-3 py-2 rounded-xl border-2 border-ink bg-white/95 dark:bg-ink text-ink dark:text-white font-black text-xs transition-all cursor-not-allowed opacity-45 flex items-center gap-1">
+                            <span aria-hidden="true">🎤</span>
+                            <span>Mute</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="ai-help-error" class="hidden mx-4 mt-2.5 p-2.5 rounded-xl border-2 border-red-600 bg-red-50 dark:bg-red-950/70 text-red-900 dark:text-red-100 text-xs font-bold flex items-start gap-2 shrink-0" role="alert">
+                <span aria-hidden="true" class="shrink-0">⚠️</span>
+                <span id="ai-help-error-text" class="leading-relaxed"></span>
+            </div>
+            <div id="ai-help-notice" class="hidden mx-4 mt-2.5 px-3 py-2 rounded-xl border border-amber-500/70 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-100 text-[11px] font-semibold shrink-0"></div>
+
+            <div class="px-4 pt-2.5 pb-2 shrink-0">
+                <div class="font-mono text-[10px] font-black uppercase tracking-wider text-ink/65 dark:text-gray-400 mb-1.5">
+                    Quick-Ask Guides
+                </div>
+                <div id="ai-help-topics" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div id="ai-help-transcript" class="flex-1 min-h-[140px] max-h-[220px] overflow-y-auto px-4 py-3 space-y-2.5 bg-white/50 dark:bg-black/25 border-y-2 border-ink/15 dark:border-white/10">
+                <div data-help-empty class="rounded-xl border-2 border-dashed border-ink/25 dark:border-white/15 bg-white/80 dark:bg-ink/60 p-3.5 text-xs text-ink/80 dark:text-gray-300 space-y-1">
+                    <div class="font-black text-ink dark:text-white">Ask the SSJ AI Voice Guide</div>
+                    <p class="leading-relaxed">Tap <span class="font-black text-purple-800 dark:text-neon">Start Voice Guide</span> to speak live, or tap a topic above to hear a spoken walkthrough.</p>
+                </div>
+            </div>
+
+            <form id="ai-help-form" class="px-4 py-2.5 bg-white/75 dark:bg-ink/75 flex items-center gap-2 shrink-0">
+                <input id="ai-help-input" type="text" autocomplete="off" placeholder="Ask how to use SSJ HoloMotion..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-neon" />
+                <button type="submit" class="px-3.5 py-2 rounded-xl border-2 border-ink bg-purple-700 hover:bg-purple-800 text-white font-black text-xs cursor-pointer transition-colors shrink-0">
+                    Ask →
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- SETTINGS & HARDWARE MODAL -->
+    <div id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="mobile-settings-modal-title" onclick="if (event.target === this) closeSettingsModal()" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-ink/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-cream dark:bg-darkCard w-full max-w-xl max-h-[90vh] rounded-2xl border-2 border-ink shadow-brutal-lg flex flex-col overflow-hidden relative">
+            <div class="flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b-2 border-ink shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <img src="assets/icons/logo-256x256-transparent.png" alt="Settings" class="w-6 h-6 sm:w-7 sm:h-7 object-contain dark:brightness-0 dark:invert shrink-0">
+                    <h3 id="mobile-settings-modal-title" class="font-display font-black text-sm sm:text-lg text-ink dark:text-white uppercase tracking-tight truncate">Studio &amp; 1€ Filter Settings</h3>
+                </div>
+                <button type="button" onclick="closeSettingsModal()" aria-label="Close Settings Modal" class="w-8 h-8 rounded-full bg-white dark:bg-ink text-ink dark:text-white border-2 border-ink flex items-center justify-center text-sm font-bold shadow-sm hover:scale-105 cursor-pointer shrink-0">✕</button>
+            </div>
+
+            <div class="px-4 sm:px-6 py-4 space-y-4 text-xs font-medium overflow-y-auto flex-1">
+                <!-- Precision Gesture Sensitivity & 1€ Jitter Filter Calibration -->
+                <div id="settings-one-euro-calibration" class="pb-4 border-b border-ink/15 dark:border-white/15"></div>
+
                 <div>
                     <label class="font-bold text-ink dark:text-white block mb-1">Active AI Model</label>
-                    <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono">
-                        <span>hand_landmarker.task (MediaPipe)</span>
-                        <span class="text-emerald-500 font-bold">LOADED</span>
+                    <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono gap-2">
+                        <span class="truncate">hand_landmarker.task (MediaPipe)</span>
+                        <span class="text-emerald-500 font-bold shrink-0">LOADED</span>
                     </div>
                 </div>
 
                 <div>
                     <label class="font-bold text-ink dark:text-white block mb-1">Inference Resolution</label>
-                    <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono">
-                        <span>480 x 270 (Fast 60 FPS Mode)</span>
-                        <span class="text-neon bg-ink px-2 py-0.5 rounded text-[10px]">ULTRA-LOW LATENCY</span>
+                    <div class="bg-white dark:bg-ink p-3 rounded-lg border border-ink flex justify-between items-center font-mono gap-2">
+                        <span class="truncate">480 x 270 (Fast 60 FPS Mode)</span>
+                        <span class="text-neon bg-ink dark:bg-darkCard px-2 py-0.5 rounded text-[10px] shrink-0">ULTRA-LOW LATENCY</span>
                     </div>
                 </div>
 
                 <div class="flex items-center justify-between pt-2 border-t border-ink/15 dark:border-white/15">
                     <div>
-                        <span class="font-bold text-ink dark:text-white block">Audio Clicks & Sounds</span>
+                        <span class="font-bold text-ink dark:text-white block">Audio Clicks &amp; Sounds</span>
                         <span class="text-gray-500 text-[11px]">Play subtle clicks on air pinch</span>
                     </div>
-                    <button onclick="toggleSoundFeedback()" class="bg-neon text-ink font-bold px-3 py-1.5 rounded border border-ink shadow-sm cursor-pointer">
+                    <button type="button" onclick="toggleSoundFeedback()" class="bg-neon text-ink font-bold px-3 py-1.5 rounded border border-ink shadow-sm cursor-pointer">
                         Toggle
                     </button>
                 </div>
             </div>
 
-            <div class="pt-4 border-t-2 border-ink flex justify-end">
-                <button onclick="closeSettingsModal()" class="bg-neon hover:bg-neonHover text-ink font-bold text-xs px-6 py-2.5 rounded border-2 border-ink shadow-brutal cursor-pointer">
+            <div class="px-4 sm:px-6 py-3.5 border-t-2 border-ink bg-white/50 dark:bg-ink/50 flex items-center justify-between gap-2 shrink-0">
+                <span class="font-mono text-[10px] text-ink/60 dark:text-gray-400">Live 1€ filter sync</span>
+                <button type="button" data-magnetic onclick="closeSettingsModal()" class="magnetic-cta bg-neon hover:bg-neonHover text-ink font-black text-xs px-6 py-2 rounded-lg border-2 border-ink shadow-brutal cursor-pointer">
                     Done
                 </button>
             </div>
@@ -672,20 +1129,79 @@
             }
         }
 
+        const telemetryFlashAnchors = new Map();
+        const telemetryFlashTimes = new Map();
+        const telemetryFlashClearTimers = new Map();
+        const mobilePrefersReduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+        function flashMobileTelemetryBadge(id, tone = 'accent') {
+            if (mobilePrefersReduced) return;
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.removeAttribute('data-telemetry-flash');
+            void el.offsetWidth;
+            el.setAttribute('data-telemetry-flash', tone === 'warn' ? 'warn' : 'accent');
+            const prev = telemetryFlashClearTimers.get(el);
+            if (prev) clearTimeout(prev);
+            telemetryFlashClearTimers.set(el, setTimeout(() => {
+                el.removeAttribute('data-telemetry-flash');
+                telemetryFlashClearTimers.delete(el);
+            }, 470));
+        }
+
+        function checkMobileTelemetryFlash(key, kind, nextVal, targetIds) {
+            if (nextVal === null || nextVal === undefined) return;
+            if (!telemetryFlashAnchors.has(key)) {
+                telemetryFlashAnchors.set(key, Array.isArray(nextVal) ? [...nextVal] : nextVal);
+                return;
+            }
+            const prev = telemetryFlashAnchors.get(key);
+            let shouldFlash = false;
+            let tone = 'accent';
+            if (kind === 'fps') {
+                const delta = Number(nextVal) - Number(prev);
+                shouldFlash = Number.isFinite(delta) && Math.abs(delta) >= 3;
+                tone = delta < 0 ? 'warn' : 'accent';
+            } else if (kind === 'cursor' && Array.isArray(prev) && Array.isArray(nextVal)) {
+                const dist = Math.hypot(nextVal[0] - prev[0], nextVal[1] - prev[1]);
+                shouldFlash = Number.isFinite(dist) && dist >= 48;
+            } else if (kind === 'hands') {
+                shouldFlash = Number(nextVal) !== Number(prev);
+                tone = Number(nextVal) === 0 ? 'warn' : 'accent';
+            } else {
+                shouldFlash = String(prev) !== String(nextVal);
+                tone = /STOPPED|PAUSED|ERROR/i.test(String(nextVal)) ? 'warn' : 'accent';
+            }
+            if (!shouldFlash) return;
+            const nowMs = performance.now();
+            const lastMs = telemetryFlashTimes.get(key);
+            if (Number.isFinite(lastMs) && nowMs - lastMs < 280) return;
+            telemetryFlashAnchors.set(key, Array.isArray(nextVal) ? [...nextVal] : nextVal);
+            telemetryFlashTimes.set(key, nowMs);
+            targetIds.forEach((id) => flashMobileTelemetryBadge(id, tone));
+        }
+
         function renderStatusTelemetry(s) {
             if (!s) return;
             // Main Telemetry
             setTextIfChanged('telemetry-fps', `FPS: ${s.fps}`);
-            setTextIfChanged('telemetry-hands', `HANDS: ${s.hand_count || 1} DETECTED`);
+            checkMobileTelemetryFlash('fps', 'fps', Number(s.fps), ['telemetry-fps']);
+            const handCount = s.hand_count || 1;
+            setTextIfChanged('telemetry-hands', `HANDS: ${handCount} DETECTED`);
+            checkMobileTelemetryFlash('hands', 'hands', handCount, ['telemetry-hands']);
             setTextIfChanged('telemetry-pos', `CURSOR: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`);
             setTextIfChanged('cam-cursor-coords', `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`);
-            setTextIfChanged('camera-active-gesture', `Active: ${s.active_gesture || 'POINT'}`);
+            checkMobileTelemetryFlash('cursor', 'cursor', [s.cursor_pos[0], s.cursor_pos[1]], ['telemetry-pos', 'cam-cursor-pill']);
+            const activeGesture = s.active_gesture || 'POINT';
+            setTextIfChanged('camera-active-gesture', `Active: ${activeGesture}`);
+            checkMobileTelemetryFlash('gesture', 'state', activeGesture, ['cam-gesture-pill']);
 
             // Hand 1 (Right Hand) Status
             const prim = s.primary_hand || {};
             const primGesture = prim.gesture || s.active_gesture || 'IDLE';
             setTextIfChanged('right-gesture-pill', primGesture);
             setTextIfChanged('cam-right-badge', `RIGHT: ${primGesture}`);
+            checkMobileTelemetryFlash('right', 'state', primGesture, ['cam-right-pill']);
             if (s.action_desc) {
                 setTextIfChanged('right-action-desc', s.action_desc);
             }
@@ -695,6 +1211,7 @@
             const secGesture = sec.gesture || (s.hand_count > 1 ? 'ACTIVE' : 'READY');
             setTextIfChanged('left-gesture-pill', secGesture);
             setTextIfChanged('cam-left-badge', `LEFT: ${secGesture}`);
+            checkMobileTelemetryFlash('left', 'state', secGesture, ['cam-left-pill']);
 
             // Sliders & Toggles
             updateToggleBtn('switch-mouse-btn', 'switch-mouse-knob', s.mouse_control_enabled);
@@ -707,6 +1224,8 @@
                 setTextIfChanged('pause-btn-text', 'Air Clutch');
                 setTextIfChanged('pause-btn-icon', '⏸️');
             }
+
+            window.notifyGestureWalkthrough?.(s.active_gesture);
         }
 
         async function pollStatus() {
@@ -776,10 +1295,37 @@
         async function toggleMouseControl() { fetch(API_BASE + '/api/toggle_mouse'); }
         async function toggleSoundFeedback() { fetch(API_BASE + '/api/toggle_sound'); }
         async function toggleMirrorFeed() { fetch(API_BASE + '/api/toggle_mirror'); }
-        async function updateSensitivity(v) {
-            document.getElementById('sensitivity-val-label').textContent = v + 'x';
-            fetch(API_BASE + `/api/set_sensitivity?val=${v}`);
+        async function updateSensitivity(v, { fromCalibrationUI = false } = {}) {
+            const parsed = Number.parseFloat(v);
+            const safeVal = Number.isFinite(parsed) ? Math.max(0.4, Math.min(3.0, Math.round(parsed * 100) / 100)) : 1.15;
+            const formatted = safeVal.toFixed(2);
+            const labelEl = document.getElementById('sensitivity-val-label');
+            if (labelEl) labelEl.textContent = formatted + 'x';
+            const sliderEl = document.getElementById('sensitivity-slider');
+            if (sliderEl && sliderEl.value !== formatted) sliderEl.value = formatted;
+            if (!fromCalibrationUI && window.SSJCalibrationUI) {
+                window.SSJCalibrationUI.setParam('sensitivity', safeVal, { emit: false, persist: true });
+            }
+            if (!fromCalibrationUI) {
+                fetch(API_BASE + `/api/set_sensitivity?val=${formatted}`).catch(() => {});
+            }
         }
+        let _mobileFilterSyncTimer = null;
+        window.applyCalibrationConfig = function(cfg) {
+            if (!cfg) return;
+            updateSensitivity(cfg.sensitivity, { fromCalibrationUI: true });
+            if (_mobileFilterSyncTimer) clearTimeout(_mobileFilterSyncTimer);
+            _mobileFilterSyncTimer = setTimeout(() => {
+                const qs = new URLSearchParams({
+                    sensitivity: cfg.sensitivity.toFixed(2),
+                    minCutoff: cfg.minCutoff.toFixed(2),
+                    beta: cfg.beta.toFixed(1),
+                    dCutoff: cfg.dCutoff.toFixed(2),
+                    deadzone: cfg.deadzone.toFixed(4),
+                });
+                fetch(API_BASE + `/api/set_filter_config?${qs.toString()}`).catch(() => {});
+            }, 60);
+        };
         async function triggerHotkey(action) {
             // Hotkey triggers via status or server
             if (action === 'desktop') {
@@ -813,6 +1359,366 @@
             const m = document.getElementById('settings-modal');
             m.classList.add('opacity-0', 'pointer-events-none'); 
         }
+
+        // ======================================================================
+        // MOTION INTERACTIONS: MAGNETIC CTAs, STAGGERED ENTRANCE & 3D TILT CARDS
+        // ======================================================================
+        (function initMobileMotionSuite() {
+            const prefersReduced = Boolean(
+                window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            );
+
+            function clamp(val, min, max) {
+                return Math.min(max, Math.max(min, val));
+            }
+
+            const magneticRecords = new Map();
+            const tiltRecords = new Map();
+            let motionRafId = null;
+
+            function wakeMotionLoop() {
+                if (motionRafId !== null || document.hidden || prefersReduced) return;
+                motionRafId = requestAnimationFrame(stepMotionFrame);
+            }
+
+            function stepMotionFrame() {
+                motionRafId = null;
+                if (document.hidden) return;
+                let keepGoing = false;
+
+                // Smooth spring-lerp magnetic CTA offsets
+                magneticRecords.forEach((rec, el) => {
+                    const diffX = rec.tx - rec.x;
+                    const diffY = rec.ty - rec.y;
+                    if (Math.abs(diffX) < 0.04 && Math.abs(diffY) < 0.04) {
+                        rec.x = rec.tx;
+                        rec.y = rec.ty;
+                    } else {
+                        rec.x += diffX * 0.24;
+                        rec.y += diffY * 0.24;
+                        keepGoing = true;
+                    }
+                    el.style.setProperty('--mag-x', rec.x.toFixed(2) + 'px');
+                    el.style.setProperty('--mag-y', rec.y.toFixed(2) + 'px');
+                });
+
+                // Smooth 3D perspective tilt interpolation for gesture reference cards
+                tiltRecords.forEach((rec, el) => {
+                    const dRx = rec.tRx - rec.rx;
+                    const dRy = rec.tRy - rec.ry;
+                    if (Math.abs(dRx) < 0.03 && Math.abs(dRy) < 0.03) {
+                        rec.rx = rec.tRx;
+                        rec.ry = rec.tRy;
+                    } else {
+                        rec.rx += dRx * 0.2;
+                        rec.ry += dRy * 0.2;
+                        keepGoing = true;
+                    }
+                    el.style.setProperty('--tilt-rx', rec.rx.toFixed(2) + 'deg');
+                    el.style.setProperty('--tilt-ry', rec.ry.toFixed(2) + 'deg');
+                });
+
+                if (keepGoing) {
+                    motionRafId = requestAnimationFrame(stepMotionFrame);
+                }
+            }
+
+            function bindMagneticButtons() {
+                const strength = 0.28;
+                const maxOffsetPx = 9;
+                document.querySelectorAll('[data-magnetic]').forEach((btn) => {
+                    if (btn.dataset.magneticInit === '1') return;
+                    btn.dataset.magneticInit = '1';
+                    const rec = { x: 0, y: 0, tx: 0, ty: 0 };
+                    magneticRecords.set(btn, rec);
+
+                    btn.addEventListener('pointermove', (e) => {
+                        if (prefersReduced || e.pointerType === 'touch') return;
+                        const rect = btn.getBoundingClientRect();
+                        if (!rect.width || !rect.height) return;
+                        const cx = rect.left + rect.width * 0.5;
+                        const cy = rect.top + rect.height * 0.5;
+                        rec.tx = clamp((e.clientX - cx) * strength, -maxOffsetPx, maxOffsetPx);
+                        rec.ty = clamp((e.clientY - cy) * strength, -maxOffsetPx, maxOffsetPx);
+                        const relX = clamp(((e.clientX - rect.left) / rect.width) * 100, 0, 100);
+                        const relY = clamp(((e.clientY - rect.top) / rect.height) * 100, 0, 100);
+                        btn.style.setProperty('--mx', relX.toFixed(1) + '%');
+                        btn.style.setProperty('--my', relY.toFixed(1) + '%');
+                        wakeMotionLoop();
+                    });
+
+                    btn.addEventListener('pointerleave', () => {
+                        rec.tx = 0;
+                        rec.ty = 0;
+                        wakeMotionLoop();
+                    });
+                });
+            }
+
+            function bindGestureReferenceCards() {
+                const cards = Array.from(document.querySelectorAll('[data-gesture-card]'));
+                const maxTiltDeg = 7.5;
+
+                // 1. Staggered sequential fade-in and lift-up on page load
+                cards.forEach((card, idx) => {
+                    const delayMs = idx * 75;
+                    card.style.setProperty('--stagger-delay', delayMs + 'ms');
+
+                    if (prefersReduced) {
+                        card.classList.add('is-entered', 'is-entrance-done');
+                        return;
+                    }
+
+                    // 2. Subtle 3D tilt-on-hover binding using CSS perspective & transform
+                    const rec = { rx: 0, ry: 0, tRx: 0, tRy: 0 };
+                    tiltRecords.set(card, rec);
+
+                    card.addEventListener('pointerenter', () => {
+                        if (prefersReduced) return;
+                        card.classList.add('is-entered', 'is-entrance-done', 'is-tilting');
+                    });
+
+                    card.addEventListener('pointermove', (e) => {
+                        if (prefersReduced || e.pointerType === 'touch') return;
+                        const rect = card.getBoundingClientRect();
+                        if (!rect.width || !rect.height) return;
+                        const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+                        const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+                        const cx = (nx - 0.5) * 2;
+                        const cy = (ny - 0.5) * 2;
+
+                        rec.tRy = Number((cx * maxTiltDeg).toFixed(2));
+                        rec.tRx = Number((-cy * maxTiltDeg).toFixed(2));
+
+                        card.style.setProperty('--glare-x', (nx * 100).toFixed(1) + '%');
+                        card.style.setProperty('--glare-y', (ny * 100).toFixed(1) + '%');
+                        card.style.setProperty('--glare-op', '0.85');
+                        card.style.setProperty('--icon-px', (cx * 5).toFixed(2) + 'px');
+                        card.style.setProperty('--icon-py', (cy * 4 - 2).toFixed(2) + 'px');
+                        card.style.setProperty('--tilt-shadow-x', (-cx * 10).toFixed(2) + 'px');
+                        card.style.setProperty('--tilt-shadow-y', (14 - cy * 6).toFixed(2) + 'px');
+                        wakeMotionLoop();
+                    });
+
+                    card.addEventListener('pointerleave', () => {
+                        card.classList.remove('is-tilting');
+                        rec.tRx = 0;
+                        rec.tRy = 0;
+                        card.style.setProperty('--glare-op', '0');
+                        card.style.setProperty('--icon-px', '0px');
+                        card.style.setProperty('--icon-py', '0px');
+                        card.style.setProperty('--tilt-shadow-x', '0px');
+                        card.style.setProperty('--tilt-shadow-y', '14px');
+                        wakeMotionLoop();
+                    });
+                });
+
+                if (!prefersReduced) {
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => {
+                            cards.forEach((card, idx) => {
+                                card.classList.add('is-entered');
+                                const doneAfterMs = idx * 75 + 680;
+                                setTimeout(() => {
+                                    card.classList.add('is-entrance-done');
+                                }, doneAfterMs);
+                            });
+                        });
+                    });
+                }
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => {
+                    bindMagneticButtons();
+                    bindGestureReferenceCards();
+                }, { once: true });
+            } else {
+                bindMagneticButtons();
+                bindGestureReferenceCards();
+            }
+        })();
+
+        // Interactive Gesture Walkthrough Controller (Point · Pinch · Fist) with offline fallback
+        (function initMobileWalkthrough() {
+            const STORAGE_KEY = 'ssj_holomotion_walkthrough_seen';
+            const FALLBACK_STEPS = [
+                {
+                    id: 'POINT',
+                    badge: 'STEP 1 OF 3 · CURSOR STEERING',
+                    title: 'Point to Steer the Cursor',
+                    subtitle: 'Raise your index finger inside the active ergonomic zone.',
+                    tip: 'Move slowly for pixel precision or flick smoothly to cross the screen with 1€ adaptive filtering.',
+                    matchGestures: ['POINT'],
+                    svgMarkup: `<svg viewBox="0 0 280 180" class="w-full h-full" role="img" aria-label="Animated Point Gesture Icon"><defs><radialGradient id="hm-point-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#C8FF00" stop-opacity="0.55"/><stop offset="100%" stop-color="#C8FF00" stop-opacity="0"/></radialGradient></defs><rect x="24" y="18" width="232" height="144" rx="14" fill="none" stroke="#C8FF00" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="6 6"/><path d="M 68 96 Q 140 36 212 88" fill="none" stroke="#C8FF00" stroke-opacity="0.45" stroke-width="2.5" stroke-dasharray="5 5"/><g class="hm-point-glide"><circle cx="140" cy="64" r="24" fill="url(#hm-point-glow)"/><circle cx="140" cy="64" r="11" fill="none" stroke="#C8FF00" stroke-width="2.2"/><line x1="124" y1="64" x2="156" y2="64" stroke="#C8FF00" stroke-width="1.5"/><line x1="140" y1="48" x2="140" y2="80" stroke="#C8FF00" stroke-width="1.5"/><g transform="translate(140, 68)"><rect x="-18" y="28" width="42" height="44" rx="14" fill="#F6F4EF" stroke="#170B3B" stroke-width="3"/><rect x="-8" y="-4" width="16" height="42" rx="8" fill="#C8FF00" stroke="#170B3B" stroke-width="3"/><circle cx="0" cy="4" r="4" fill="#170B3B"/><rect x="9" y="22" width="12" height="20" rx="6" fill="#DEC5F8" stroke="#170B3B" stroke-width="2.5"/><rect x="20" y="26" width="11" height="18" rx="5.5" fill="#DEC5F8" stroke="#170B3B" stroke-width="2.5"/><rect x="-24" y="34" width="14" height="22" rx="7" transform="rotate(-18 -17 45)" fill="#F6F4EF" stroke="#170B3B" stroke-width="2.5"/></g></g></svg>`
+                },
+                {
+                    id: 'PINCH',
+                    badge: 'STEP 2 OF 3 · PRECISION CLICK',
+                    title: 'Pinch Thumb & Index to Click',
+                    subtitle: 'Tap your thumb and index fingertips together for a clean left click.',
+                    tip: 'Pre-pinch anchor lock freezes cursor dip as your fingers approach, so you never miss small targets.',
+                    matchGestures: ['PINCH_INDEX', 'LEFT_CLICK'],
+                    svgMarkup: `<svg viewBox="0 0 280 180" class="w-full h-full" role="img" aria-label="Animated Pinch Gesture Icon"><circle cx="140" cy="74" r="10" fill="none" stroke="#C8FF00" stroke-width="3" class="hm-pinch-ripple"/><circle cx="140" cy="74" r="10" fill="none" stroke="#DEC5F8" stroke-width="2" class="hm-pinch-ripple hm-pinch-ripple-2"/><circle cx="140" cy="74" r="5" fill="#C8FF00"/><rect x="114" y="106" width="54" height="46" rx="16" fill="#F6F4EF" stroke="#170B3B" stroke-width="3"/><g class="hm-pinch-index"><path d="M 156 112 Q 168 62 142 66" fill="none" stroke="#170B3B" stroke-width="18" stroke-linecap="round"/><path d="M 156 112 Q 168 62 142 66" fill="none" stroke="#C8FF00" stroke-width="12" stroke-linecap="round"/><circle cx="142" cy="66" r="5.5" fill="#FFFFFF" stroke="#170B3B" stroke-width="2"/></g><g class="hm-pinch-thumb"><path d="M 120 120 Q 108 86 138 82" fill="none" stroke="#170B3B" stroke-width="18" stroke-linecap="round"/><path d="M 120 120 Q 108 86 138 82" fill="none" stroke="#DEC5F8" stroke-width="12" stroke-linecap="round"/><circle cx="138" cy="82" r="5.5" fill="#FFFFFF" stroke="#170B3B" stroke-width="2"/></g></svg>`
+                },
+                {
+                    id: 'FIST',
+                    badge: 'STEP 3 OF 3 · DRAG & DROP',
+                    title: 'Close Fist to Drag & Drop',
+                    subtitle: 'Curl all fingers into a closed fist to grab windows, sliders, or files.',
+                    tip: 'Zero-jump offset compensation locks your grab point smoothly. Open your hand to release.',
+                    matchGestures: ['FIST_DRAG', 'START_DRAG', 'DRAG'],
+                    svgMarkup: `<svg viewBox="0 0 280 180" class="w-full h-full" role="img" aria-label="Animated Fist Drag Gesture Icon"><line x1="60" y1="90" x2="220" y2="90" stroke="#DEC5F8" stroke-opacity="0.35" stroke-width="3" stroke-dasharray="6 6"/><rect x="190" y="64" width="52" height="52" rx="12" fill="none" stroke="#C8FF00" stroke-opacity="0.6" stroke-width="2.5" stroke-dasharray="5 4"/><text x="216" y="132" text-anchor="middle" fill="#C8FF00" font-family="monospace" font-size="10" font-weight="bold">DROP</text><g class="hm-fist-drag"><rect x="52" y="64" width="52" height="52" rx="12" fill="#DEC5F8" fill-opacity="0.28" stroke="#DEC5F8" stroke-width="2.5"/><g transform="translate(78, 92)" class="hm-fist-pulse"><rect x="-24" y="-12" width="48" height="40" rx="14" fill="#F6F4EF" stroke="#170B3B" stroke-width="3"/><rect x="-22" y="-22" width="11" height="19" rx="5.5" fill="#C8FF00" stroke="#170B3B" stroke-width="2.5"/><rect x="-11" y="-24" width="11" height="21" rx="5.5" fill="#C8FF00" stroke="#170B3B" stroke-width="2.5"/><rect x="0" y="-24" width="11" height="21" rx="5.5" fill="#C8FF00" stroke="#170B3B" stroke-width="2.5"/><rect x="11" y="-21" width="11" height="18" rx="5.5" fill="#C8FF00" stroke="#170B3B" stroke-width="2.5"/><rect x="-18" y="-6" width="28" height="12" rx="6" fill="#DEC5F8" stroke="#170B3B" stroke-width="2.5"/></g></g></svg>`
+                }
+            ];
+
+            let steps = FALLBACK_STEPS;
+            let idx = 0;
+            const completed = new Set();
+            let isOpen = false;
+            let lastStepId = null;
+
+            function render() {
+                const step = steps[idx];
+                if (!step) return;
+                const badgeEl = document.getElementById('wt-badge');
+                const titleEl = document.getElementById('wt-title');
+                const subEl = document.getElementById('wt-subtitle');
+                const tipEl = document.getElementById('wt-tip');
+                const stageEl = document.getElementById('wt-svg-stage');
+                const barEl = document.getElementById('wt-progress-bar');
+                const liveEl = document.getElementById('wt-live-status');
+                const tryBtn = document.getElementById('wt-try-btn');
+                const prevBtn = document.getElementById('wt-prev-btn');
+                const nextBtn = document.getElementById('wt-next-btn');
+
+                if (badgeEl) badgeEl.textContent = step.badge;
+                if (titleEl) titleEl.textContent = step.title;
+                if (subEl) subEl.textContent = step.subtitle;
+                if (tipEl) tipEl.textContent = step.tip;
+                if (stageEl && lastStepId !== step.id) {
+                    lastStepId = step.id;
+                    stageEl.innerHTML = step.svgMarkup;
+                }
+                if (barEl) barEl.style.width = `${Math.round(((idx + 1) / steps.length) * 100)}%`;
+
+                const done = completed.has(step.id);
+                if (liveEl) {
+                    liveEl.textContent = done ? `✓ ${step.id} VERIFIED` : 'READY · TRY IT IN AIR';
+                    liveEl.className = done
+                        ? 'absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full font-mono text-[10px] font-black uppercase border border-emerald-300 bg-emerald-500/90 text-ink'
+                        : 'absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full font-mono text-[10px] font-black uppercase border border-white/25 bg-black/55 text-lilac';
+                }
+                if (tryBtn) {
+                    tryBtn.textContent = done ? '✓ Verified' : `⚡ Test ${step.id}`;
+                    tryBtn.className = done
+                        ? 'absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg font-mono text-[10px] font-black uppercase border border-emerald-400/70 bg-emerald-500/20 text-emerald-300 cursor-default'
+                        : 'absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg font-mono text-[10px] font-black uppercase border border-neon/60 bg-black/70 hover:bg-neon hover:text-ink text-neon transition-colors cursor-pointer';
+                }
+                if (prevBtn) prevBtn.disabled = idx === 0;
+                if (nextBtn) {
+                    if (idx === steps.length - 1) {
+                        nextBtn.textContent = 'Start Tracking ✓';
+                    } else {
+                        const nextStep = steps[idx + 1];
+                        const lbl = nextStep.id.charAt(0) + nextStep.id.slice(1).toLowerCase();
+                        nextBtn.textContent = `Next: ${lbl} →`;
+                    }
+                }
+                document.querySelectorAll('[data-wt-step]').forEach((pill) => {
+                    const pIdx = Number(pill.getAttribute('data-wt-step'));
+                    const pStep = steps[pIdx];
+                    const isActive = pIdx === idx;
+                    const isDone = pStep && completed.has(pStep.id);
+                    pill.className = isActive
+                        ? 'px-3 py-1 rounded-full border-2 border-ink font-black text-xs cursor-pointer transition-all bg-neon text-ink'
+                        : isDone
+                            ? 'px-3 py-1 rounded-full border-2 border-ink font-black text-xs cursor-pointer transition-all bg-emerald-400 text-ink'
+                            : 'px-3 py-1 rounded-full border-2 border-ink font-bold text-xs cursor-pointer transition-all bg-white dark:bg-ink text-ink dark:text-white';
+                });
+            }
+
+            window.openGestureWalkthrough = function(stepIdx = 0) {
+                idx = Math.max(0, Math.min(steps.length - 1, stepIdx));
+                isOpen = true;
+                render();
+                const modal = document.getElementById('gesture-walkthrough-modal');
+                if (modal) modal.classList.remove('opacity-0', 'pointer-events-none');
+            };
+            window.closeGestureWalkthrough = function(markSeen = true) {
+                isOpen = false;
+                const modal = document.getElementById('gesture-walkthrough-modal');
+                if (modal) modal.classList.add('opacity-0', 'pointer-events-none');
+                if (markSeen) {
+                    try { localStorage.setItem(STORAGE_KEY, '1'); } catch {}
+                }
+            };
+            window.goToWalkthroughStep = function(targetIdx) {
+                idx = Math.max(0, Math.min(steps.length - 1, targetIdx));
+                render();
+            };
+            window.prevWalkthroughStep = function() {
+                if (idx > 0) { idx -= 1; render(); }
+            };
+            window.nextWalkthroughStep = function() {
+                if (idx < steps.length - 1) {
+                    idx += 1;
+                    render();
+                } else {
+                    window.closeGestureWalkthrough(true);
+                }
+            };
+            window.simulateCurrentWalkthroughGesture = function() {
+                const step = steps[idx];
+                if (!step) return;
+                completed.add(step.id);
+                render();
+                if (typeof playBeep === 'function') playBeep(760, 0.08);
+            };
+            window.notifyGestureWalkthrough = function(activeGesture) {
+                if (!isOpen || !activeGesture) return;
+                const step = steps[idx];
+                const norm = String(activeGesture).toUpperCase().trim();
+                if (step && step.matchGestures.includes(norm)) {
+                    completed.add(step.id);
+                    render();
+                    if (typeof playBeep === 'function') playBeep(760, 0.08);
+                }
+            };
+
+            document.addEventListener('keydown', (e) => {
+                if (!isOpen) return;
+                if (e.key === 'Escape') { e.preventDefault(); window.closeGestureWalkthrough(true); }
+                else if (e.key === 'ArrowRight') { e.preventDefault(); window.nextWalkthroughStep(); }
+                else if (e.key === 'ArrowLeft') { e.preventDefault(); window.prevWalkthroughStep(); }
+            });
+
+            // Auto-open on first visit (respects ?tour=1 and ?notour=1)
+            const params = new URLSearchParams(window.location.search || '');
+            let seen = null;
+            try { seen = localStorage.getItem(STORAGE_KEY); } catch {}
+            const shouldAuto = params.get('tour') === '1' || (params.get('notour') !== '1' && seen !== '1');
+            if (shouldAuto) {
+                setTimeout(() => {
+                    if (!isOpen) window.openGestureWalkthrough(0);
+                }, 480);
+            }
+        })();
+    </script>
+    <script type="module">
+        import { mountAiHelpModal } from '/lib/live_help_client.mjs';
+        import { mountPrecisionCalibrationUI } from '/lib/one_euro_calibration_ui.mjs';
+        const aiHelpCtrl = mountAiHelpModal({ modalId: 'ai-help-modal' });
+        window.openAiHelpModal = () => aiHelpCtrl && aiHelpCtrl.open();
+        window.closeAiHelpModal = () => aiHelpCtrl && aiHelpCtrl.close();
+        window.SSJCalibrationUI = mountPrecisionCalibrationUI({
+            containerId: 'settings-one-euro-calibration',
+            onChange: (cfg) => {
+                if (typeof window.applyCalibrationConfig === 'function') {
+                    window.applyCalibrationConfig(cfg);
+                }
+            },
+        });
     </script>
 </body>
 </html>

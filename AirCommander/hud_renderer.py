@@ -40,6 +40,12 @@ class ModernHUDRenderer:
         self.C_STARK_GOLD = (11, 158, 245)    # Titanium Gold
         self.C_STARK_RED = (38, 38, 220)      # Armor Crimson
 
+        # Black Panther Wakandan Vibranium Palette (BGR)
+        self.C_VIBRANIUM_VIOLET = (247, 85, 168)  # Electric Vibranium Violet
+        self.C_VIBRANIUM_BLUE = (246, 130, 59)    # Cobalt Suit Seam Glow
+        self.C_WAKANDA_GOLD = (21, 204, 250)      # Royal Claw Collar Gold
+        self.C_VIBRANIUM_CORE = (255, 232, 243)   # Kinetic Charge White-Violet
+
         # Cyberpunk Palette (BGR)
         self.COLOR_BG_CARD = (18, 18, 24)
         self.COLOR_CYAN = (250, 220, 0)
@@ -364,6 +370,89 @@ class ModernHUDRenderer:
         cv2.putText(img, label_text, (max(10, pts[0][0] - 80), min(h - 15, pts[0][1] + 30)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.42, self.C_ARC_CYAN, 1, cv2.LINE_AA)
 
+    def draw_black_panther_hand(self, img, landmarks, gesture="IDLE", hand_type="RIGHT", t=0.0):
+        """Renders Black Panther Wakandan Vibranium kinetic rings, claw necklace, and triple claw slashes."""
+        h, w, _ = img.shape
+        pts = [(int(lm.x * w), int(lm.y * h)) for lm in landmarks]
+        palm_cx = int((pts[0][0] + pts[5][0] + pts[9][0] + pts[13][0] + pts[17][0]) / 5.0)
+        palm_cy = int((pts[0][1] + pts[5][1] + pts[9][1] + pts[13][1] + pts[17][1]) / 5.0)
+        scale_px = math.hypot(pts[0][0] - pts[9][0], pts[0][1] - pts[9][1])
+        r = max(36, int(scale_px * 0.86))
+
+        # 1. Outer Vibranium kinetic ring + rotating cobalt suit seam arcs
+        self.draw_glowing_circle(img, (palm_cx, palm_cy), r, self.C_VIBRANIUM_CORE, self.C_VIBRANIUM_VIOLET, 2, 4)
+        rot_deg = int((t * 75) % 360)
+        for seg in range(3):
+            a0 = (rot_deg + seg * 120) % 360
+            cv2.ellipse(img, (palm_cx, palm_cy), (r + 7, r + 7), 0, a0, a0 + 70, self.C_VIBRANIUM_BLUE, 2, cv2.LINE_AA)
+
+        # 2. Panther-tooth / Vibranium claw collar along bottom arc
+        for i in range(7):
+            frac = i / 6.0
+            a = math.pi * 0.22 + frac * math.pi * 0.56
+            tooth_len = int(r * (0.28 - abs(frac - 0.5) * 0.14))
+            bx = int(palm_cx + (r - 1) * math.cos(a))
+            by = int(palm_cy + (r - 1) * math.sin(a))
+            tx = int(palm_cx + (r + tooth_len) * math.cos(a))
+            ty = int(palm_cy + (r + tooth_len) * math.sin(a))
+            px = int(-math.sin(a) * 4)
+            py = int(math.cos(a) * 4)
+            tooth = np.array([[bx - px, by - py], [tx, ty], [bx + px, by + py]], np.int32)
+            col = self.C_WAKANDA_GOLD if i == 3 else (self.C_VIBRANIUM_CORE if i % 2 == 0 else self.C_VIBRANIUM_BLUE)
+            cv2.fillConvexPoly(img, tooth, col, cv2.LINE_AA)
+
+        # 2b. Geometric Black Panther Cowl Crest with Glowing Golden-Yellow Detected Eyes
+        cowl_r = max(18, int(r * 0.56))
+        cowl_pts = np.array([
+            [palm_cx - int(cowl_r * 0.72), palm_cy - int(cowl_r * 0.88)],
+            [palm_cx - int(cowl_r * 0.28), palm_cy - int(cowl_r * 0.44)],
+            [palm_cx, palm_cy - int(cowl_r * 0.52)],
+            [palm_cx + int(cowl_r * 0.28), palm_cy - int(cowl_r * 0.44)],
+            [palm_cx + int(cowl_r * 0.72), palm_cy - int(cowl_r * 0.88)],
+            [palm_cx + int(cowl_r * 0.82), palm_cy - int(cowl_r * 0.06)],
+            [palm_cx + int(cowl_r * 0.46), palm_cy + int(cowl_r * 0.56)],
+            [palm_cx, palm_cy + int(cowl_r * 0.78)],
+            [palm_cx - int(cowl_r * 0.46), palm_cy + int(cowl_r * 0.56)],
+            [palm_cx - int(cowl_r * 0.82), palm_cy - int(cowl_r * 0.06)],
+        ], np.int32)
+        cv2.fillPoly(img, [cowl_pts], (20, 7, 9), cv2.LINE_AA)
+        cv2.polylines(img, [cowl_pts], True, self.C_VIBRANIUM_BLUE, 1, cv2.LINE_AA)
+        # Blazing golden-yellow predator slit eyes on hand detection (BGR: #FFD60A)
+        eye_yellow = (10, 214, 255)
+        eye_core = (235, 251, 255)
+        for side in (-1, 1):
+            eye_poly = np.array([
+                [palm_cx + side * int(cowl_r * 0.14), palm_cy],
+                [palm_cx + side * int(cowl_r * 0.58), palm_cy - int(cowl_r * 0.24)],
+                [palm_cx + side * int(cowl_r * 0.47), palm_cy + int(cowl_r * 0.06)],
+            ], np.int32)
+            cv2.fillConvexPoly(img, eye_poly, eye_yellow, cv2.LINE_AA)
+            cv2.polylines(img, [eye_poly], True, eye_core, 1, cv2.LINE_AA)
+
+        # 3. Vibranium suit conduits across hand skeleton
+        for p1, p2 in self.HAND_CONNECTIONS:
+            cv2.line(img, pts[p1], pts[p2], self.C_VIBRANIUM_VIOLET, 4, cv2.LINE_AA)
+            cv2.line(img, pts[p1], pts[p2], self.C_VIBRANIUM_BLUE, 2, cv2.LINE_AA)
+        for i, pt in enumerate(pts):
+            if i in (4, 8, 12, 16, 20):
+                cv2.circle(img, pt, 6, self.C_VIBRANIUM_VIOLET, -1, cv2.LINE_AA)
+                cv2.circle(img, pt, 3, self.C_WAKANDA_GOLD if i == 8 else self.C_VIBRANIUM_CORE, -1, cv2.LINE_AA)
+            else:
+                cv2.circle(img, pt, 3, self.C_VIBRANIUM_BLUE, -1, cv2.LINE_AA)
+
+        # 4. Triple Vibranium Claw Slash on pinch / fist drag
+        if gesture in ("PINCH_INDEX", "LEFT_CLICK", "FIST_DRAG"):
+            anchor = pts[8] if gesture != "FIST_DRAG" else pts[9]
+            for off in (-12, 0, 12):
+                p_start = (anchor[0] - 28 + off, anchor[1] - 24 - off // 2)
+                p_end = (anchor[0] + 28 + off, anchor[1] + 24 - off // 2)
+                cv2.line(img, p_start, p_end, self.C_VIBRANIUM_VIOLET, 4, cv2.LINE_AA)
+                cv2.line(img, p_start, p_end, self.C_VIBRANIUM_CORE, 2, cv2.LINE_AA)
+
+        label_text = "BLACK PANTHER · VIBRANIUM" if hand_type == "RIGHT" else "WAKANDA KINETIC · SHIELD"
+        cv2.putText(img, label_text, (max(10, pts[0][0] - 80), min(h - 15, pts[0][1] + 30)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, self.C_VIBRANIUM_VIOLET, 1, cv2.LINE_AA)
+
     def draw_skeleton(self, img, landmarks, active_gesture="IDLE", hand_type="RIGHT"):
         """Draws hand effects based on active visual theme."""
         now_t = time.time()
@@ -375,6 +464,9 @@ class ModernHUDRenderer:
             return
         if self.visual_theme == "IRON_MAN":
             self.draw_ironman_hand(img, landmarks, active_gesture, hand_type, t=now_t)
+            return
+        if self.visual_theme == "BLACK_PANTHER":
+            self.draw_black_panther_hand(img, landmarks, active_gesture, hand_type, t=now_t)
             return
 
         # Fallback Cyberpunk Neon Mode
@@ -416,6 +508,8 @@ class ModernHUDRenderer:
             return self.C_SPIDEY_RED, self.C_SPIDEY_BLUE, "SPIDER-MAN", "WEB-SLINGER HUD", "WEB-SLINGER ACTIVE ZONE"
         if self.visual_theme == "IRON_MAN":
             return self.C_ARC_CYAN, self.C_STARK_GOLD, "IRON MAN MK-85", "J.A.R.V.I.S. HUD", "STARK TARGETING ZONE"
+        if self.visual_theme == "BLACK_PANTHER":
+            return self.C_VIBRANIUM_VIOLET, self.C_VIBRANIUM_BLUE, "BLACK PANTHER", "WAKANDA VIBRANIUM", "WAKANDA VIBRANIUM ZONE"
         return self.COLOR_CYAN, (50, 60, 75), "SSJ HOLOMOTION", "PRO", "DESKTOP ACTIVE ZONE"
 
     def draw_zone(self, img, zone_box):
@@ -455,6 +549,7 @@ class ModernHUDRenderer:
             "DOCTOR_STRANGE": "MYSTIC SPELL ACTIVE",
             "SPIDER_MAN": "SPIDER-SENSE ACTIVE",
             "IRON_MAN": "MK-85 ONLINE",
+            "BLACK_PANTHER": "VIBRANIUM KINETIC",
         }.get(self.visual_theme, "ACTIVE")
         if is_paused:
             status_text = "PAUSED (CLUTCH)"

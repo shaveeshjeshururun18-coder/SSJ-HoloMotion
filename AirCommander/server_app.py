@@ -1167,6 +1167,21 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
         if path in ("/", "/index.html"):
             self._serve_file(STUDIO_HTML_PATH, "text/html; charset=utf-8")
+        elif path in ("/finger-mesh", "/finger_mesh_scene.html"):
+            scene_candidates = [
+                os.path.join(os.path.dirname(BASE_DIR), "finger_mesh_scene.html"),
+                os.path.join(BASE_DIR, "finger_mesh_scene.html"),
+            ]
+            scene_path = next((p for p in scene_candidates if os.path.exists(p)), scene_candidates[0])
+            self._serve_file(scene_path, "text/html; charset=utf-8")
+        elif path.startswith("/lib/") and ".." not in path:
+            lib_rel = path.lstrip("/")
+            lib_candidates = [
+                os.path.join(os.path.dirname(BASE_DIR), lib_rel),
+                os.path.join(BASE_DIR, lib_rel),
+            ]
+            lib_path = next((p for p in lib_candidates if os.path.exists(p)), lib_candidates[0])
+            self._serve_file(lib_path, "application/javascript; charset=utf-8")
         elif path == "/video_feed":
             self._serve_mjpeg()
         elif path == "/api/status":
@@ -1229,7 +1244,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 self._serve_json({"success": False, "mirror_feed": True})
 
         elif path == "/api/toggle_visual_theme":
-            themes = ("DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "CYBERPUNK")
+            themes = ("DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "BLACK_PANTHER", "CYBERPUNK")
             if camera_engine is not None:
                 cur = getattr(camera_engine.hud, "visual_theme", "DOCTOR_STRANGE")
                 idx = themes.index(cur) if cur in themes else 0
@@ -1239,7 +1254,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 self._serve_json({"success": False, "visual_theme": "DOCTOR_STRANGE"})
 
         elif path == "/api/set_visual_theme":
-            themes = ("DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "CYBERPUNK")
+            themes = ("DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "BLACK_PANTHER", "CYBERPUNK")
             req_theme = str(query.get("theme", ["DOCTOR_STRANGE"])[0]).upper().strip()
             resolved = req_theme if req_theme in themes else "DOCTOR_STRANGE"
             if camera_engine is not None:
