@@ -434,8 +434,29 @@ class VideoCameraEngine:
         self.active_gesture = "IDLE"
         self.action_desc = ""
         self.hand_count = 0
-        self.primary_hand_info = {"gesture": "IDLE", "action": ""}
-        self.secondary_hand_info = {"gesture": "IDLE", "action": ""}
+        self.primary_hand_info = {"gesture": "IDLE", "action": "", "fingers": {}}
+        self.secondary_hand_info = {"gesture": "IDLE", "action": "", "fingers": {}}
+        self.raw_hand_pos = None
+        self.hand_scale = 0.0
+        self.finger_count_total = 0
+        self.ten_finger_mode = True
+        self.air_pad_enabled = False
+        self.air_pad_synth = False
+        self.air_pad_last_hit = ""
+        self.air_pad_bindings = {
+            "1": "PLAY_PAUSE",
+            "2": "PREV_TRACK",
+            "3": "NEXT_TRACK",
+            "4": "VOL_DOWN",
+            "5": "VOL_UP",
+            "6": "CTRL+C",
+            "7": "CTRL+V",
+            "8": "CTRL+Z",
+            "9": "WIN+SHIFT+S",
+            "10": "WIN+D",
+        }
+        self._prev_finger_states = {}
+        self._air_pad_cooldowns = {}
         self.last_hotkey_times = {}
 
         # Decoupled Zero-Lag Camera Ingestion Buffer
@@ -895,7 +916,46 @@ class VideoCameraEngine:
                 self.input_ctrl.volume_mute()
                 return f"{hand_role}: MUTE"
 
+        elif isinstance(custom_action, str) and custom_action.upper().startswith("MACRO:"):
+            combo = custom_action.split(":", 1)[1].strip()
+            if combo and self._can_trigger_hotkey(f"{hand_role}_{gesture}_macro_{combo}", 0.9):
+                if self.input_ctrl.execute_key_combo(combo):
+                    return f"{hand_role}: MACRO ({combo})"
+
         return ""
+
+    def _process_air_pad_taps(self, now):
+        """Detects 10-finger air taps (extended -> curled) when Air Pad mode is active."""
+        if not self.air_pad_enabled or self.is_paused or not self.tracking_active:
+            return
+        finger_order = ("thumb", "index", "middle", "ring", "pinky")
+        synth_freqs = (261, 293, 329, 349, 392, 440, 493, 523, 587, 659)  # C4..E5
+        hands = [
+            (0, self.secondary_hand_info.get("fingers") or {}),
+            (5, self.primary_hand_info.get("fingers") or {}),
+        ]
+        for base, fdict in hands:
+            if not fdict:
+                continue
+            for idx, fname in enumerate(finger_order):
+                fnum = str(base + idx + 1)
+                cur_up = bool(fdict.get(fname, False))
+                prev_up = self._prev_finger_states.get(fnum, cur_up)
+                self._prev_finger_states[fnum] = cur_up
+                if prev_up and not cur_up:
+                    last_t = self._air_pad_cooldowns.get(fnum, 0.0)
+                    if now - last_t >= 0.55:
+                        self._air_pad_cooldowns[fnum] = now
+                        combo = self.air_pad_bindings.get(fnum, "")
+                        if self.air_pad_synth:
+                            freq = synth_freqs[int(fnum) - 1]
+                            self.air_pad_last_hit = f"F{fnum}: {freq}Hz"
+                            if os.name == "nt":
+                                import winsound
+                                threading.Thread(target=winsound.Beep, args=(freq, 95), daemon=True).start()
+                        elif combo:
+                            self.air_pad_last_hit = f"F{fnum}: {combo}"
+                            self.input_ctrl.execute_key_combo(combo)
 
     def _can_hand_steer(self, hand_info, role):
         """
@@ -963,7 +1023,12 @@ class VideoCameraEngine:
                 sec_gesture = secondary["gesture"]
                 raw_sec_action = secondary["action"]
                 sec_val = secondary["action_value"]
-                self.secondary_hand_info = {"gesture": sec_gesture, "action": raw_sec_action or ""}
+                self.secondary_hand_info = {
+                    "gesture": sec_gesture,
+                    "action": raw_sec_action or "",
+                    "fingers": dict(secondary.get("finger_states") or {}),
+                    "hand_scale": round(float(secondary.get("hand_scale", 0.0)), 4),
+                }
 
                 if (
                     self.input_ctrl.is_dragging
@@ -980,14 +1045,19 @@ class VideoCameraEngine:
                     if desc:
                         action_desc = desc
             else:
-                self.secondary_hand_info = {"gesture": "IDLE", "action": ""}
+                self.secondary_hand_info = {"gesture": "IDLE", "action": "", "fingers": {}}
 
             # 2. Process Primary Hand (Physical RIGHT Hand)
             if primary is not None:
                 prim_gesture = primary["gesture"]
                 raw_prim_action = primary["action"]
                 prim_val = primary["action_value"]
-                self.primary_hand_info = {"gesture": prim_gesture, "action": raw_prim_action or ""}
+                self.primary_hand_info = {
+                    "gesture": prim_gesture,
+                    "action": raw_prim_action or "",
+                    "fingers": dict(primary.get("finger_states") or {}),
+                    "hand_scale": round(float(primary.get("hand_scale", 0.0)), 4),
+                }
 
                 if (
                     self.input_ctrl.is_dragging
@@ -1004,7 +1074,22 @@ class VideoCameraEngine:
                     if desc:
                         action_desc = desc
             else:
-                self.primary_hand_info = {"gesture": "IDLE", "action": ""}
+                self.primary_hand_info = {"gesture": "IDLE", "action": "", "fingers": {}}
+
+            # Live calibration & 10-finger telemetry
+            active_sample = primary or secondary
+            if active_sample is not None and active_sample.get("tracker_norm"):
+                tn = active_sample["tracker_norm"]
+                self.raw_hand_pos = [round(float(tn[0]), 4), round(float(tn[1]), 4)]
+                self.hand_scale = round(float(active_sample.get("hand_scale", 0.0)), 4)
+            else:
+                self.raw_hand_pos = None
+                self.hand_scale = 0.0
+
+            left_up = sum(1 for v in (self.secondary_hand_info.get("fingers") or {}).values() if v)
+            right_up = sum(1 for v in (self.primary_hand_info.get("fingers") or {}).values() if v)
+            self.finger_count_total = left_up + right_up
+            self._process_air_pad_taps(now)
 
             # 3. Dual-Hand Pinch-to-Zoom (Clean Ctrl+Wheel, integer steps)
             if dual_zoom_active:
@@ -1416,6 +1501,11 @@ class VideoCameraEngine:
                 if primary is not None:
                     self.hud.draw_skeleton(frame, primary['landmarks'], primary.get('gesture', 'IDLE'), hand_type="RIGHT")
 
+                if self.ten_finger_mode and (secondary is not None or primary is not None):
+                    self.hud.draw_ten_finger_overlay(frame, secondary=secondary, primary=primary)
+
+                self.hud.update_and_draw_holo_annotation(frame, primary_hand=primary)
+
                 self.hud.update_and_draw_sparks(frame, dt=max(0.005, min(dt, 0.1)))
 
                 with self.vision_input_lock:
@@ -1503,6 +1593,17 @@ class VideoCameraEngine:
             "mirror_feed": self.mirror_feed,
             "sound_enabled": self.input_ctrl.sound_player.enabled,
             "hand_count": self.hand_count,
+            "raw_hand_pos": self.raw_hand_pos,
+            "hand_scale": self.hand_scale,
+            "finger_count_total": self.finger_count_total,
+            "ten_finger_mode": self.ten_finger_mode,
+            "holo_draw_enabled": self.hud.holo_draw_enabled,
+            "air_pad_enabled": self.air_pad_enabled,
+            "air_pad_synth": self.air_pad_synth,
+            "air_pad_last_hit": self.air_pad_last_hit,
+            "air_pad_bindings": self.air_pad_bindings,
+            "margin_x": round(self.margin_x, 3),
+            "margin_y": round(self.margin_y, 3),
             "primary_hand": self.primary_hand_info,
             "secondary_hand": self.secondary_hand_info,
             "gesture_mappings": gesture_config.config,
@@ -1784,6 +1885,93 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 self._serve_json({"success": True, "brightness_boost": camera_engine.brightness_boost})
             else:
                 self._serve_json({"success": True, "brightness_boost": val})
+
+        elif path == "/api/toggle_ten_finger":
+            if camera_engine is not None:
+                camera_engine.ten_finger_mode = not bool(camera_engine.ten_finger_mode)
+                self._serve_json({"success": True, "ten_finger_mode": camera_engine.ten_finger_mode})
+            else:
+                self._serve_json({"success": False, "ten_finger_mode": True})
+
+        elif path == "/api/toggle_holo_draw":
+            if camera_engine is not None:
+                camera_engine.hud.holo_draw_enabled = not bool(camera_engine.hud.holo_draw_enabled)
+                self._serve_json({"success": True, "holo_draw_enabled": camera_engine.hud.holo_draw_enabled})
+            else:
+                self._serve_json({"success": False, "holo_draw_enabled": False})
+
+        elif path == "/api/clear_holo_draw":
+            if camera_engine is not None:
+                camera_engine.hud.clear_holo_strokes()
+            self._serve_json({"success": True})
+
+        elif path == "/api/toggle_air_pad":
+            if camera_engine is not None:
+                if "synth" in query:
+                    camera_engine.air_pad_synth = query["synth"][0] in ("1", "true", "yes")
+                else:
+                    camera_engine.air_pad_enabled = not bool(camera_engine.air_pad_enabled)
+                self._serve_json({
+                    "success": True,
+                    "air_pad_enabled": camera_engine.air_pad_enabled,
+                    "air_pad_synth": camera_engine.air_pad_synth,
+                })
+            else:
+                self._serve_json({"success": False, "air_pad_enabled": False})
+
+        elif path == "/api/set_air_pad_binding":
+            finger = str(query.get("finger", ["1"])[0]).strip()
+            combo = str(query.get("combo", [""])[0]).strip().upper()
+            if camera_engine is not None and finger in camera_engine.air_pad_bindings and combo:
+                camera_engine.air_pad_bindings[finger] = combo
+                self._serve_json({"success": True, "finger": finger, "combo": combo})
+            else:
+                self._serve_json({"success": False})
+
+        elif path == "/api/save_macro":
+            hand = str(query.get("hand", ["RIGHT"])[0]).upper().strip()
+            gesture = str(query.get("gesture", ["THUMBS_UP"])[0]).upper().strip()
+            combo = str(query.get("combo", [""])[0]).upper().strip()
+            if hand in ("LEFT", "RIGHT") and gesture and combo:
+                gesture_config.set_mapping(hand, gesture, f"MACRO:{combo}")
+                self._serve_json({"success": True, "hand": hand, "gesture": gesture, "action": f"MACRO:{combo}"})
+            else:
+                self._serve_json({"success": False})
+
+        elif path == "/api/test_macro":
+            combo = str(query.get("combo", [""])[0]).upper().strip()
+            ok = False
+            if camera_engine is not None and combo:
+                ok = camera_engine.input_ctrl.execute_key_combo(combo)
+            self._serve_json({"success": ok, "combo": combo})
+
+        elif path == "/api/apply_calibration":
+            if camera_engine is not None:
+                try:
+                    if "sensitivity" in query:
+                        camera_engine.sensitivity = max(0.4, min(3.0, float(query["sensitivity"][0])))
+                    if "margin_x" in query:
+                        camera_engine.margin_x = max(0.05, min(0.32, float(query["margin_x"][0])))
+                    if "margin_y" in query:
+                        camera_engine.margin_y = max(0.05, min(0.32, float(query["margin_y"][0])))
+                    f2d = getattr(camera_engine.cursor_pipeline, "filter_2d", None)
+                    if f2d is not None:
+                        if "min_cutoff" in query and hasattr(f2d, "min_cutoff"):
+                            f2d.min_cutoff = max(0.2, min(4.0, float(query["min_cutoff"][0])))
+                        if "beta" in query and hasattr(f2d, "beta"):
+                            f2d.beta = max(0.0, min(1.5, float(query["beta"][0])))
+                    if "deadzone" in query and hasattr(camera_engine.cursor_pipeline, "deadzone"):
+                        camera_engine.cursor_pipeline.deadzone = max(0.0, min(0.02, float(query["deadzone"][0])))
+                    self._serve_json({
+                        "success": True,
+                        "sensitivity": round(camera_engine.sensitivity, 2),
+                        "margin_x": round(camera_engine.margin_x, 3),
+                        "margin_y": round(camera_engine.margin_y, 3),
+                    })
+                except Exception as exc:
+                    self._serve_json({"success": False, "error": str(exc)})
+            else:
+                self._serve_json({"success": False, "error": "Camera engine not ready"})
 
         elif path == "/api/get_gesture_mappings":
             self._serve_json(gesture_config.get_schema())

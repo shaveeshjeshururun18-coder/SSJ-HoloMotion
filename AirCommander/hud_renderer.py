@@ -20,6 +20,10 @@ class ModernHUDRenderer:
     def __init__(self):
         # Active Visual Theme: "DOCTOR_STRANGE" | "SPIDER_MAN" | "IRON_MAN" | "BLACK_PANTHER" | "CYBERPUNK"
         self.visual_theme = "DOCTOR_STRANGE"
+        self.holo_draw_enabled = False
+        self.holo_strokes = []       # List of completed strokes [(nx, ny), ...]
+        self._active_holo_stroke = []
+        self._holo_wipe_start = 0.0
 
         # Doctor Strange Eldritch Color Palette (BGR)
         self.C_WHITE_HOT = (210, 245, 255)    # Intense Core White-Gold
@@ -583,6 +587,120 @@ class ModernHUDRenderer:
         label_text = spec["hand_r"] if hand_type == "RIGHT" else spec["hand_l"]
         cv2.putText(img, label_text, (max(10, pts[0][0] - 80), min(h - 15, pts[0][1] + 30)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.42, pri, 1, cv2.LINE_AA)
+
+    def draw_ten_finger_overlay(self, img, secondary=None, primary=None):
+        """
+        Draws numbered 1..10 fingertip markers (L1-5, R6-10) and a live X/10 counter
+        so 10-finger multi-touch tracking works visually like MacBook multi-finger demos.
+        """
+        h, w = img.shape[:2]
+        tip_defs = (
+            ("thumb", 4),
+            ("index", 8),
+            ("middle", 12),
+            ("ring", 16),
+            ("pinky", 20),
+        )
+        total_up = 0
+        hands = [
+            (secondary, 1, (240, 120, 255)),  # Left hand: 1..5
+            (primary, 6, (80, 255, 160)),     # Right hand: 6..10
+        ]
+        for hand_data, base_num, active_col in hands:
+            if not hand_data or not hand_data.get("landmarks"):
+                continue
+            lms = hand_data["landmarks"]
+            f_states = hand_data.get("finger_states") or {}
+            for offset, (fname, tip_idx) in enumerate(tip_defs):
+                lm = lms[tip_idx]
+                px = max(12, min(w - 12, int(lm.x * w)))
+                py = max(12, min(h - 12, int(lm.y * h)))
+                is_up = bool(f_states.get(fname, False))
+                if is_up:
+                    total_up += 1
+                    cv2.circle(img, (px, py), 13, active_col, 2, cv2.LINE_AA)
+                    cv2.circle(img, (px, py), 9, (18, 22, 32), -1, cv2.LINE_AA)
+                    num_str = str(base_num + offset)
+                    tx = px - (7 if len(num_str) > 1 else 4)
+                    cv2.putText(img, num_str, (tx, py + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.36, active_col, 1, cv2.LINE_AA)
+                else:
+                    cv2.circle(img, (px, py), 5, (120, 125, 140), 1, cv2.LINE_AA)
+
+        # Compact bottom-right X/10 Fingers badge
+        badge_txt = f"FINGERS: {total_up}/10"
+        col = (80, 255, 160) if total_up == 10 else ((30, 205, 255) if total_up > 0 else (150, 155, 170))
+        bw, bh = 132, 28
+        bx1, by1 = w - bw - 14, h - bh - 14
+        self._draw_glass_rect(img, (bx1, by1), (bx1 + bw, by1 + bh), color=(14, 16, 22), alpha=0.84, border_color=col)
+        cv2.putText(img, badge_txt, (bx1 + 12, by1 + 19), cv2.FONT_HERSHEY_SIMPLEX, 0.44, col, 1, cv2.LINE_AA)
+
+    def clear_holo_strokes(self):
+        self.holo_strokes.clear()
+        self._active_holo_stroke.clear()
+
+    def update_and_draw_holo_annotation(self, img, primary_hand=None):
+        """
+        In-Air Laser & Screen Drawing (Holo-Annotation):
+        - PINCH_INDEX draws glowing hero-themed strokes.
+        - POINT shows a live laser pointer dot.
+        - OPEN_PALM held for 0.65s wipes the canvas clean.
+        """
+        if not self.holo_draw_enabled:
+            return
+        h, w = img.shape[:2]
+        accent_col, sec_col, _, _, _ = self._theme_accent_and_titles()
+        now_t = time.perf_counter()
+
+        if primary_hand and primary_hand.get("landmarks"):
+            lms = primary_hand["landmarks"]
+            gesture = primary_hand.get("gesture", "IDLE")
+            idx_lm = lms[8]
+            nx = max(0.0, min(1.0, float(idx_lm.x)))
+            ny = max(0.0, min(1.0, float(idx_lm.y)))
+            px, py = int(nx * w), int(ny * h)
+
+            if gesture == "PINCH_INDEX":
+                self._holo_wipe_start = 0.0
+                if not self._active_holo_stroke or math.hypot(nx - self._active_holo_stroke[-1][0], ny - self._active_holo_stroke[-1][1]) > 0.004:
+                    self._active_holo_stroke.append((nx, ny))
+                    if len(self._active_holo_stroke) > 600:
+                        self._active_holo_stroke = self._active_holo_stroke[-600:]
+            else:
+                if len(self._active_holo_stroke) >= 2:
+                    self.holo_strokes.append(list(self._active_holo_stroke))
+                    if len(self.holo_strokes) > 40:
+                        self.holo_strokes = self.holo_strokes[-40:]
+                self._active_holo_stroke.clear()
+
+                if gesture == "OPEN_PALM":
+                    if self._holo_wipe_start == 0.0:
+                        self._holo_wipe_start = now_t
+                    elif (now_t - self._holo_wipe_start) > 0.65:
+                        self.clear_holo_strokes()
+                        self._holo_wipe_start = 0.0
+                else:
+                    self._holo_wipe_start = 0.0
+
+            # Laser pointer reticle at index tip
+            cv2.circle(img, (px, py), 9, accent_col, 2, cv2.LINE_AA)
+            cv2.circle(img, (px, py), 4, (255, 255, 255), -1, cv2.LINE_AA)
+        else:
+            if len(self._active_holo_stroke) >= 2:
+                self.holo_strokes.append(list(self._active_holo_stroke))
+            self._active_holo_stroke.clear()
+
+        # Render all completed + active strokes with hero glow
+        all_strokes = self.holo_strokes + ([self._active_holo_stroke] if len(self._active_holo_stroke) >= 2 else [])
+        for stroke in all_strokes:
+            pts = np.array([[int(sx * w), int(sy * h)] for sx, sy in stroke], dtype=np.int32)
+            if len(pts) >= 2:
+                cv2.polylines(img, [pts], False, sec_col, 7, cv2.LINE_AA)
+                cv2.polylines(img, [pts], False, accent_col, 3, cv2.LINE_AA)
+                cv2.polylines(img, [pts], False, (255, 255, 255), 1, cv2.LINE_AA)
+
+        # Compact HOLO-DRAW badge at bottom-left
+        self._draw_glass_rect(img, (14, h - 42), (195, h - 14), color=(14, 16, 22), alpha=0.84, border_color=accent_col)
+        cv2.putText(img, "HOLO-DRAW: PINCH=INK", (24, h - 23), cv2.FONT_HERSHEY_SIMPLEX, 0.38, accent_col, 1, cv2.LINE_AA)
 
     def draw_skeleton(self, img, landmarks, active_gesture="IDLE", hand_type="RIGHT"):
         """Draws hand effects based on active visual theme."""

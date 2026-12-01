@@ -1733,9 +1733,21 @@
                         </button>
                     </div>
 
-                    <!-- Right: Mirror Flip & Live Stream Badge -->
-                    <div class="flex items-center gap-2">
-                        <button data-magnetic onclick="toggleMirrorFeed()" class="bg-cream dark:bg-ink hover:bg-gray-200 dark:hover:bg-gray-800 text-ink dark:text-white font-bold px-3 py-1.5 rounded border border-ink transition-colors cursor-pointer flex items-center gap-1">
+                    <!-- Right: Auto-Calibrate, 10-Finger Badge, Mirror Flip & Live Stream Badge -->
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" data-magnetic onclick="openQuickCalibrationWizard()" title="5-Second 4-Corner Auto-Calibration Wizard" class="bg-neon hover:bg-yellow-400 text-ink font-black px-2.5 py-1.5 rounded border border-ink transition-colors cursor-pointer flex items-center gap-1 shadow-brutal-sm">
+                            <span>🎯</span>
+                            <span>5s Calibrate</span>
+                        </button>
+                        <button type="button" data-magnetic onclick="openTenFingerGuide()" title="10-Finger Multi-Touch Live Map & Placement Guide" class="bg-lilac hover:bg-purple-300 dark:bg-purple-900 dark:text-white text-ink font-black px-2.5 py-1.5 rounded border border-ink transition-colors cursor-pointer flex items-center gap-1">
+                            <span>🖐️</span>
+                            <span id="ten-finger-count-pill">0/10</span>
+                        </button>
+                        <button type="button" data-magnetic onclick="openProLabModal()" title="Pro Lab: Holo-Draw, 10-Finger Air Pad, Macro Recorder & Voice Hybrid" class="bg-white dark:bg-darkCard hover:bg-amber-200 dark:hover:bg-purple-900 text-ink dark:text-white font-black px-2.5 py-1.5 rounded border border-ink transition-colors cursor-pointer flex items-center gap-1 shadow-brutal-sm">
+                            <span>⚡</span>
+                            <span>Pro Lab</span>
+                        </button>
+                        <button data-magnetic onclick="toggleMirrorFeed()" class="bg-cream dark:bg-ink hover:bg-gray-200 dark:hover:bg-gray-800 text-ink dark:text-white font-bold px-2.5 py-1.5 rounded border border-ink transition-colors cursor-pointer flex items-center gap-1">
                             <span>🪞</span>
                             <span>Flip Mirror</span>
                         </button>
@@ -3989,6 +4001,21 @@
                 lastVisualThemeSynced = s.visual_theme;
             }
 
+            // Live 10-Finger Counter Sync
+            if (s.finger_count_total !== undefined) {
+                const pill = document.getElementById('ten-finger-count-pill');
+                if (pill) {
+                    const cnt = Number(s.finger_count_total) || 0;
+                    pill.textContent = `${cnt}/10`;
+                }
+                if (typeof updateTenFingerModalUI === 'function') {
+                    updateTenFingerModalUI(s);
+                }
+            }
+            if (typeof syncProLabStatusUI === 'function') {
+                syncProLabStatusUI(s);
+            }
+
             commitLivePointerFrame();
         }
 
@@ -4280,6 +4307,337 @@
         function closeMobileModal() {
             const m = document.getElementById('mobile-modal');
             if (m) m.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        // --- 5-SECOND 4-CORNER AUTO-CALIBRATION WIZARD ---
+        let _calibTimer = null;
+        function openQuickCalibrationWizard() {
+            const m = document.getElementById('quick-calib-modal');
+            if (m) {
+                m.classList.remove('opacity-0', 'pointer-events-none');
+                m.classList.add('opacity-100', 'pointer-events-auto');
+            }
+        }
+        function closeQuickCalibrationWizard() {
+            if (_calibTimer) {
+                clearInterval(_calibTimer);
+                _calibTimer = null;
+            }
+            const m = document.getElementById('quick-calib-modal');
+            if (m) {
+                m.classList.add('opacity-0', 'pointer-events-none');
+                m.classList.remove('opacity-100', 'pointer-events-auto');
+            }
+        }
+        async function runQuickCalibration5s() {
+            if (_calibTimer) clearInterval(_calibTimer);
+            const startBtn = document.getElementById('calib-start-btn');
+            const timerEl = document.getElementById('calib-timer-label');
+            const stepEl = document.getElementById('calib-step-label');
+            const barEl = document.getElementById('calib-progress-bar');
+            const dotEl = document.getElementById('calib-hand-dot');
+            const resBox = document.getElementById('calib-result-box');
+            const resMetrics = document.getElementById('calib-result-metrics');
+            if (startBtn) startBtn.disabled = true;
+            if (resBox) resBox.classList.add('hidden');
+
+            const samples = [];
+            const startMs = Date.now();
+            const durationMs = 5000;
+            const cornerNames = ['1. Reach TOP-LEFT', '2. Reach TOP-RIGHT', '3. Reach BOTTOM-RIGHT', '4. Reach BOTTOM-LEFT'];
+
+            _calibTimer = setInterval(async () => {
+                const elapsed = Date.now() - startMs;
+                const pct = Math.min(100, (elapsed / durationMs) * 100);
+                const rem = Math.max(0, (durationMs - elapsed) / 1000).toFixed(1);
+                const cornerIdx = Math.min(3, Math.floor((elapsed / durationMs) * 4));
+
+                if (timerEl) timerEl.textContent = `${rem}s`;
+                if (stepEl) stepEl.textContent = cornerNames[cornerIdx];
+                if (barEl) barEl.style.width = `${pct}%`;
+
+                for (let i = 0; i < 4; i++) {
+                    const cEl = document.getElementById(`calib-c-${i}`);
+                    if (cEl) {
+                        cEl.className = i === cornerIdx
+                            ? 'absolute ' + ['top-2 left-2', 'top-2 right-2', 'bottom-2 right-2', 'bottom-2 left-2'][i] + ' px-2 py-1 rounded border-2 border-neon bg-neon text-ink text-[10px] font-mono font-black'
+                            : 'absolute ' + ['top-2 left-2', 'top-2 right-2', 'bottom-2 right-2', 'bottom-2 left-2'][i] + ' px-2 py-1 rounded border border-white/40 text-[10px] font-mono font-black text-white/70';
+                    }
+                }
+
+                try {
+                    const r = await fetch(API_BASE + '/api/status');
+                    if (r.ok) {
+                        const s = await r.json();
+                        if (Array.isArray(s.raw_hand_pos) && s.raw_hand_pos.length === 2) {
+                            const [hx, hy] = s.raw_hand_pos;
+                            samples.push({ x: hx, y: hy, scale: Number(s.hand_scale) || 0.14 });
+                            if (dotEl) {
+                                dotEl.classList.remove('hidden');
+                                dotEl.style.left = `${Math.max(2, Math.min(98, hx * 100))}%`;
+                                dotEl.style.top = `${Math.max(2, Math.min(98, hy * 100))}%`;
+                            }
+                        }
+                    }
+                } catch (e) {}
+
+                if (elapsed >= durationMs) {
+                    clearInterval(_calibTimer);
+                    _calibTimer = null;
+                    if (startBtn) startBtn.disabled = false;
+                    if (timerEl) timerEl.textContent = 'DONE!';
+                    if (stepEl) stepEl.textContent = `Captured ${samples.length} hand samples`;
+
+                    if (samples.length < 5) {
+                        if (resBox && resMetrics) {
+                            resBox.classList.remove('hidden');
+                            resMetrics.textContent = 'Hand not visible enough during 5s. Keep your hand inside the camera frame and try again.';
+                        }
+                        return;
+                    }
+
+                    const xs = samples.map(p => p.x);
+                    const ys = samples.map(p => p.y);
+                    const scales = samples.map(p => p.scale).sort((a, b) => a - b);
+                    const medScale = scales[Math.floor(scales.length / 2)] || 0.14;
+                    const spanX = Math.max(0.25, Math.min(0.95, Math.max(...xs) - Math.min(...xs)));
+                    const spanY = Math.max(0.22, Math.min(0.95, Math.max(...ys) - Math.min(...ys)));
+
+                    const marginX = Math.max(0.08, Math.min(0.28, (1.0 - spanX) * 0.45));
+                    const marginY = Math.max(0.08, Math.min(0.28, (1.0 - spanY) * 0.45));
+                    const sens = Math.max(0.75, Math.min(2.2, 0.85 / Math.max(0.35, (spanX + spanY) * 0.5)));
+                    const deadzone = medScale < 0.11 ? 0.0045 : (medScale > 0.18 ? 0.0025 : 0.0032);
+                    const minCutoff = medScale < 0.11 ? 0.9 : 1.2;
+                    const distLabel = medScale < 0.11 ? 'Far' : (medScale > 0.18 ? 'Close' : 'Optimal');
+
+                    await fetch(API_BASE + `/api/apply_calibration?sensitivity=${sens.toFixed(2)}&margin_x=${marginX.toFixed(3)}&margin_y=${marginY.toFixed(3)}&deadzone=${deadzone.toFixed(4)}&min_cutoff=${minCutoff.toFixed(2)}`);
+                    if (typeof updateSensitivity === 'function') {
+                        updateSensitivity(sens.toFixed(2), { fromCalibrationUI: false });
+                    }
+                    if (resBox && resMetrics) {
+                        resBox.classList.remove('hidden');
+                        resMetrics.textContent = `Desk Distance: ${distLabel} (scale ${medScale.toFixed(2)}) · Sensitivity: ${sens.toFixed(2)}x · Reach Margins: ${(marginX * 100).toFixed(0)}% / ${(marginY * 100).toFixed(0)}% · Deadzone: ${deadzone.toFixed(4)}`;
+                    }
+                }
+            }, 60);
+        }
+
+        // --- 10-FINGER LIVE MAP & PLACEMENT GUIDE ---
+        function openTenFingerGuide() {
+            const m = document.getElementById('ten-finger-modal');
+            if (m) {
+                m.classList.remove('opacity-0', 'pointer-events-none');
+                m.classList.add('opacity-100', 'pointer-events-auto');
+            }
+        }
+        function closeTenFingerGuide() {
+            const m = document.getElementById('ten-finger-modal');
+            if (m) {
+                m.classList.add('opacity-0', 'pointer-events-none');
+                m.classList.remove('opacity-100', 'pointer-events-auto');
+            }
+        }
+        function updateTenFingerModalUI(s) {
+            const totalEl = document.getElementById('ten-finger-modal-total');
+            if (totalEl) totalEl.textContent = `${Number(s.finger_count_total) || 0} / 10`;
+            const applyRow = (containerId, fingers) => {
+                const el = document.getElementById(containerId);
+                if (!el) return;
+                el.querySelectorAll('[data-f]').forEach(node => {
+                    const on = Boolean(fingers && fingers[node.getAttribute('data-f')]);
+                    node.className = on
+                        ? 'py-1 rounded border-2 border-ink bg-emerald-500 text-white'
+                        : 'py-1 rounded border border-ink bg-white dark:bg-darkCard text-ink/50 dark:text-gray-500';
+                });
+            };
+            applyRow('tf-left-list', s.secondary_hand && s.secondary_hand.fingers);
+            applyRow('tf-right-list', s.primary_hand && s.primary_hand.fingers);
+        }
+
+        // --- PRO LAB (Holo-Draw · 10-Finger Air Pad · Macro Recorder · Voice Hybrid) ---
+        let _airPadSynthState = false;
+        let _macroCapturing = false;
+        let _voiceRec = null;
+        let _voiceActive = false;
+
+        function openProLabModal() {
+            const m = document.getElementById('pro-lab-modal');
+            if (m) {
+                m.classList.remove('opacity-0', 'pointer-events-none');
+                m.classList.add('opacity-100', 'pointer-events-auto');
+            }
+        }
+        function closeProLabModal() {
+            const m = document.getElementById('pro-lab-modal');
+            if (m) {
+                m.classList.add('opacity-0', 'pointer-events-none');
+                m.classList.remove('opacity-100', 'pointer-events-auto');
+            }
+        }
+        function switchProLabTab(tab) {
+            ['draw', 'pad', 'macro', 'voice'].forEach(t => {
+                const p = document.getElementById(`plab-panel-${t}`);
+                const b = document.getElementById(`plab-tab-${t}`);
+                if (p) p.classList.toggle('hidden', t !== tab);
+                if (b) {
+                    b.className = t === tab
+                        ? 'px-3 py-1.5 rounded-lg border-2 border-ink bg-neon text-ink font-black text-xs cursor-pointer'
+                        : 'px-3 py-1.5 rounded-lg border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white font-bold text-xs cursor-pointer';
+                }
+            });
+        }
+
+        async function toggleHoloDraw() {
+            await fetch(API_BASE + '/api/toggle_holo_draw');
+        }
+        async function toggleAirPad() {
+            await fetch(API_BASE + '/api/toggle_air_pad');
+        }
+        async function toggleAirPadSynth() {
+            _airPadSynthState = !_airPadSynthState;
+            await fetch(API_BASE + `/api/toggle_air_pad?synth=${_airPadSynthState ? '1' : '0'}`);
+        }
+        async function updateAirPadBinding(finger, combo) {
+            await fetch(API_BASE + `/api/set_air_pad_binding?finger=${encodeURIComponent(finger)}&combo=${encodeURIComponent(combo)}`);
+        }
+
+        let _lastAirPadBindingsSig = '';
+        function syncProLabStatusUI(s) {
+            const holoBtn = document.getElementById('plab-holo-btn');
+            if (holoBtn && s.holo_draw_enabled !== undefined) {
+                holoBtn.textContent = s.holo_draw_enabled ? '✓ Holo-Draw: ON' : '✏️ Enable Holo-Draw';
+                holoBtn.className = s.holo_draw_enabled
+                    ? 'px-4 py-2 rounded-xl border-2 border-ink bg-emerald-500 text-white font-black cursor-pointer'
+                    : 'px-4 py-2 rounded-xl border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-black cursor-pointer';
+            }
+            const padBtn = document.getElementById('plab-pad-btn');
+            if (padBtn && s.air_pad_enabled !== undefined) {
+                padBtn.textContent = s.air_pad_enabled ? '✓ Air Pad: ON' : '🎹 Enable Air Pad';
+                padBtn.className = s.air_pad_enabled
+                    ? 'px-3 py-1.5 rounded-xl border-2 border-ink bg-emerald-500 text-white font-black cursor-pointer'
+                    : 'px-3 py-1.5 rounded-xl border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-black cursor-pointer';
+            }
+            const synthBtn = document.getElementById('plab-synth-btn');
+            if (synthBtn && s.air_pad_synth !== undefined) {
+                _airPadSynthState = Boolean(s.air_pad_synth);
+                synthBtn.textContent = _airPadSynthState ? '🎵 Synth: ON' : '🎵 Synth: OFF';
+            }
+            const hitEl = document.getElementById('plab-pad-hit');
+            if (hitEl && s.air_pad_last_hit) {
+                hitEl.textContent = `Last Tap: ${s.air_pad_last_hit}`;
+            }
+            const padGrid = document.getElementById('plab-pad-grid');
+            if (padGrid && s.air_pad_bindings) {
+                const sig = JSON.stringify(s.air_pad_bindings);
+                if (sig !== _lastAirPadBindingsSig) {
+                    _lastAirPadBindingsSig = sig;
+                    padGrid.innerHTML = Object.keys(s.air_pad_bindings).map(f => `
+                        <div class="p-2 rounded-lg border-2 border-ink bg-cream dark:bg-ink space-y-1">
+                            <div class="font-mono font-black text-[10px] text-purple-700 dark:text-purple-300">FINGER ${f}</div>
+                            <input type="text" value="${s.air_pad_bindings[f]}" onchange="updateAirPadBinding('${f}', this.value)" class="w-full px-1.5 py-1 rounded border border-ink bg-white dark:bg-darkCard font-mono text-[10px] font-bold uppercase" />
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        function startMacroKeyCapture() {
+            const btn = document.getElementById('macro-record-btn');
+            const inp = document.getElementById('macro-combo-input');
+            _macroCapturing = true;
+            if (btn) btn.textContent = 'Press Keys...';
+            const handler = (e) => {
+                if (!_macroCapturing) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+                const parts = [];
+                if (e.ctrlKey) parts.push('CTRL');
+                if (e.shiftKey) parts.push('SHIFT');
+                if (e.altKey) parts.push('ALT');
+                if (e.metaKey) parts.push('WIN');
+                const k = e.key === ' ' ? 'SPACE' : e.key.toUpperCase();
+                parts.push(k);
+                if (inp) inp.value = parts.join('+');
+                _macroCapturing = false;
+                if (btn) btn.textContent = '⏺ Record Keys';
+                window.removeEventListener('keydown', handler, true);
+            };
+            window.addEventListener('keydown', handler, true);
+        }
+
+        async function saveAndBindMacro() {
+            const hand = document.getElementById('macro-hand').value;
+            const gesture = document.getElementById('macro-gesture').value;
+            const combo = (document.getElementById('macro-combo-input').value || '').trim().toUpperCase();
+            const msg = document.getElementById('macro-status-msg');
+            if (!combo) {
+                if (msg) msg.textContent = 'Enter or record a key combo first.';
+                return;
+            }
+            const res = await fetch(API_BASE + `/api/save_macro?hand=${hand}&gesture=${gesture}&combo=${encodeURIComponent(combo)}`);
+            const d = await res.json();
+            if (msg) msg.textContent = d.success ? `✓ Bound ${hand} ${gesture} → ${combo}` : 'Failed to save';
+        }
+
+        async function testCurrentMacro() {
+            const combo = (document.getElementById('macro-combo-input').value || '').trim().toUpperCase();
+            if (combo) await fetch(API_BASE + `/api/test_macro?combo=${encodeURIComponent(combo)}`);
+        }
+
+        function toggleVoiceHybrid() {
+            const btn = document.getElementById('plab-voice-btn');
+            const out = document.getElementById('plab-voice-transcript');
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) {
+                if (out) out.textContent = 'SpeechRecognition is not supported in this browser.';
+                return;
+            }
+            if (_voiceActive && _voiceRec) {
+                _voiceActive = false;
+                _voiceRec.stop();
+                if (btn) btn.textContent = '🎙️ Start Voice Hybrid';
+                if (out) out.textContent = 'Voice Status: Stopped';
+                return;
+            }
+            _voiceRec = new SR();
+            _voiceRec.continuous = true;
+            _voiceRec.interimResults = false;
+            _voiceRec.lang = 'en-US';
+            _voiceActive = true;
+            if (btn) btn.textContent = '🔴 Listening (Stop)';
+            if (out) out.textContent = 'Voice Status: Listening for "Lumos", "Batman", "Draw", "Snap"...';
+
+            _voiceRec.onresult = (evt) => {
+                const last = evt.results[evt.results.length - 1];
+                const txt = (last[0] && last[0].transcript ? last[0].transcript : '').trim().toLowerCase();
+                if (out) out.textContent = `Heard: "${txt}"`;
+
+                if (txt.includes('lumos')) fetch(API_BASE + '/api/set_brightness?val=2.0');
+                else if (txt.includes('nox')) fetch(API_BASE + '/api/set_brightness?val=1.0');
+                else if (txt.includes('batman')) setVfxTheme('BATMAN');
+                else if (txt.includes('flash')) setVfxTheme('FLASH');
+                else if (txt.includes('thor')) setVfxTheme('THOR');
+                else if (txt.includes('superman')) setVfxTheme('SUPERMAN');
+                else if (txt.includes('harry') || txt.includes('potter')) setVfxTheme('HARRY_POTTER');
+                else if (txt.includes('iron man')) setVfxTheme('IRON_MAN');
+                else if (txt.includes('spider')) setVfxTheme('SPIDER_MAN');
+                else if (txt.includes('strange')) setVfxTheme('DOCTOR_STRANGE');
+                else if (txt.includes('panther')) setVfxTheme('BLACK_PANTHER');
+                else if (txt.includes('cyberpunk')) setVfxTheme('CYBERPUNK');
+                else if (txt.includes('draw') || txt.includes('laser')) fetch(API_BASE + '/api/toggle_holo_draw');
+                else if (txt.includes('clear')) fetch(API_BASE + '/api/clear_holo_draw');
+                else if (txt.includes('pause') || txt.includes('freeze')) togglePauseTracking();
+                else if (txt.includes('resume') || txt.includes('start')) togglePauseTracking();
+                else if (txt.includes('calibrate')) openQuickCalibrationWizard();
+                else if (txt.includes('snap') || txt.includes('screenshot')) fetch(API_BASE + '/api/test_macro?combo=WIN%2BSHIFT%2BS');
+            };
+            _voiceRec.onend = () => {
+                if (_voiceActive) {
+                    try { _voiceRec.start(); } catch (e) {}
+                }
+            };
+            _voiceRec.start();
         }
 
         function switchMobileMethod(method) {
@@ -5145,6 +5503,209 @@
 
     <!-- Demand-Driven 60 FPS Motion & Physics Runtime -->
     <script type="module" src="/lib/motion_runtime.mjs"></script>
+
+    <!-- 5-SECOND 4-CORNER AUTO-CALIBRATION WIZARD MODAL -->
+    <div id="quick-calib-modal" class="fixed inset-0 bg-ink/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-white dark:bg-darkCard rounded-2xl border-4 border-ink shadow-brutal-lg max-w-lg w-full overflow-hidden">
+            <div class="px-5 py-3.5 bg-neon border-b-2 border-ink flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🎯</span>
+                    <h3 class="font-display font-black text-base text-ink uppercase">5-Second Quick Auto-Calibration</h3>
+                </div>
+                <button type="button" onclick="closeQuickCalibrationWizard()" class="w-7 h-7 rounded-lg border-2 border-ink bg-white text-ink font-black text-xs cursor-pointer">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <p id="calib-instruction" class="text-xs font-bold text-ink/80 dark:text-gray-200">
+                    Click <strong>Start 5s Calibration</strong>, then move your pointing hand smoothly through all <strong>4 corners</strong> (Top-Left → Top-Right → Bottom-Right → Bottom-Left). It automatically measures your desk distance, camera angle, reach box, and jitter deadzone.
+                </p>
+
+                <!-- 4-Corner Visual Radar Box -->
+                <div id="calib-radar-box" class="relative w-full aspect-video rounded-xl border-2 border-ink bg-ink overflow-hidden">
+                    <div id="calib-c-0" class="absolute top-2 left-2 px-2 py-1 rounded border border-white/40 text-[10px] font-mono font-black text-white/70">1. TOP-LEFT</div>
+                    <div id="calib-c-1" class="absolute top-2 right-2 px-2 py-1 rounded border border-white/40 text-[10px] font-mono font-black text-white/70">2. TOP-RIGHT</div>
+                    <div id="calib-c-2" class="absolute bottom-2 right-2 px-2 py-1 rounded border border-white/40 text-[10px] font-mono font-black text-white/70">3. BOT-RIGHT</div>
+                    <div id="calib-c-3" class="absolute bottom-2 left-2 px-2 py-1 rounded border border-white/40 text-[10px] font-mono font-black text-white/70">4. BOT-LEFT</div>
+                    <div id="calib-hand-dot" class="hidden absolute w-4 h-4 -ml-2 -mt-2 rounded-full bg-neon border-2 border-white shadow-lg"></div>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <div id="calib-timer-label" class="font-display font-black text-3xl text-white">5.0s</div>
+                        <div id="calib-step-label" class="font-mono text-[11px] text-neon font-bold mt-1">READY</div>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="w-full h-3 rounded-full border-2 border-ink bg-cream dark:bg-ink overflow-hidden">
+                    <div id="calib-progress-bar" class="h-full bg-emerald-500 transition-all duration-100" style="width:0%"></div>
+                </div>
+
+                <!-- Results Summary -->
+                <div id="calib-result-box" class="hidden p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 text-xs space-y-1">
+                    <div class="font-black text-emerald-700 dark:text-emerald-300">✓ Calibration Applied Automatically!</div>
+                    <div id="calib-result-metrics" class="font-mono text-[11px] text-ink dark:text-gray-200"></div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeQuickCalibrationWizard()" class="px-4 py-2 rounded-xl border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-bold text-xs cursor-pointer">Close</button>
+                    <button type="button" id="calib-start-btn" onclick="runQuickCalibration5s()" class="px-5 py-2 rounded-xl border-2 border-ink bg-neon hover:bg-yellow-400 text-ink font-black text-xs cursor-pointer shadow-brutal-sm">⚡ Start 5s Calibration</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 10-FINGER LIVE MAP & EXACT PLACEMENT GUIDE MODAL -->
+    <div id="ten-finger-modal" class="fixed inset-0 bg-ink/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-white dark:bg-darkCard rounded-2xl border-4 border-ink shadow-brutal-lg max-w-lg w-full overflow-hidden">
+            <div class="px-5 py-3.5 bg-lilac border-b-2 border-ink flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🖐️</span>
+                    <h3 class="font-display font-black text-base text-ink uppercase">10-Finger Multi-Touch Live Tracker</h3>
+                </div>
+                <button type="button" onclick="closeTenFingerGuide()" class="w-7 h-7 rounded-lg border-2 border-ink bg-white text-ink font-black text-xs cursor-pointer">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="flex items-center justify-between p-3 rounded-xl border-2 border-ink bg-cream dark:bg-ink">
+                    <span class="font-black text-xs text-ink dark:text-white uppercase">Detected Extended Fingers</span>
+                    <span id="ten-finger-modal-total" class="px-3 py-1 rounded-lg border border-ink bg-emerald-500 text-white font-mono font-black text-sm">0 / 10</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div class="p-3 rounded-xl border-2 border-ink bg-cream dark:bg-ink space-y-1.5">
+                        <div class="font-black text-purple-700 dark:text-purple-300 uppercase">Left Hand (1–5)</div>
+                        <div id="tf-left-list" class="grid grid-cols-5 gap-1 font-mono text-[11px] font-black text-center">
+                            <span data-f="thumb" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">1</span>
+                            <span data-f="index" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">2</span>
+                            <span data-f="middle" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">3</span>
+                            <span data-f="ring" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">4</span>
+                            <span data-f="pinky" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">5</span>
+                        </div>
+                    </div>
+                    <div class="p-3 rounded-xl border-2 border-ink bg-cream dark:bg-ink space-y-1.5">
+                        <div class="font-black text-emerald-700 dark:text-emerald-300 uppercase">Right Hand (6–10)</div>
+                        <div id="tf-right-list" class="grid grid-cols-5 gap-1 font-mono text-[11px] font-black text-center">
+                            <span data-f="thumb" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">6</span>
+                            <span data-f="index" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">7</span>
+                            <span data-f="middle" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">8</span>
+                            <span data-f="ring" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">9</span>
+                            <span data-f="pinky" class="py-1 rounded border border-ink bg-white dark:bg-darkCard">10</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-xl border-2 border-ink bg-amber-50 dark:bg-amber-950/30 text-xs space-y-1 text-ink dark:text-gray-200">
+                    <div class="font-black uppercase text-amber-800 dark:text-amber-300">Exact Finger Placement for 10/10 Tracking:</div>
+                    <ul class="list-disc pl-4 space-y-0.5 text-[11px]">
+                        <li><strong>Distance:</strong> Hold both hands <strong>35–55 cm (1.2–1.8 ft)</strong> from the camera so both palms fit inside the frame.</li>
+                        <li><strong>Separation:</strong> Keep a <strong>5–10 cm gap</strong> between your left and right thumbs (do not overlap hands).</li>
+                        <li><strong>Palm Angle:</strong> Face both palms flat toward the camera and spread all 5 fingers slightly apart (15°–20°).</li>
+                        <li><strong>Lighting:</strong> Avoid bright backlight behind your hands; front screen/room light gives instant 10/10 lock.</li>
+                    </ul>
+                </div>
+
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="fetch(API_BASE + '/api/toggle_ten_finger')" class="px-3 py-2 rounded-xl border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-bold text-xs cursor-pointer">Toggle HUD Numbers (1–10)</button>
+                    <button type="button" onclick="closeTenFingerGuide()" class="px-4 py-2 rounded-xl border-2 border-ink bg-neon text-ink font-black text-xs cursor-pointer">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRO LAB MODAL (Holo-Draw · 10-Finger Air Pad · Macro Recorder · Voice Hybrid) -->
+    <div id="pro-lab-modal" class="fixed inset-0 bg-ink/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-white dark:bg-darkCard rounded-2xl border-4 border-ink shadow-brutal-lg max-w-2xl w-full overflow-hidden">
+            <div class="px-5 py-3.5 bg-neon border-b-2 border-ink flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">⚡</span>
+                    <h3 class="font-display font-black text-base text-ink uppercase">SSJ HoloMotion Pro Lab</h3>
+                </div>
+                <button type="button" onclick="closeProLabModal()" class="w-7 h-7 rounded-lg border-2 border-ink bg-white text-ink font-black text-xs cursor-pointer">✕</button>
+            </div>
+
+            <!-- Sub-Tabs -->
+            <div class="px-5 pt-3 flex flex-wrap gap-1.5 border-b border-ink/15 dark:border-white/15 pb-3 bg-cream/60 dark:bg-ink/40">
+                <button type="button" id="plab-tab-draw" onclick="switchProLabTab('draw')" class="px-3 py-1.5 rounded-lg border-2 border-ink bg-neon text-ink font-black text-xs cursor-pointer">✏️ Holo-Draw</button>
+                <button type="button" id="plab-tab-pad" onclick="switchProLabTab('pad')" class="px-3 py-1.5 rounded-lg border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white font-bold text-xs cursor-pointer">🎹 10-Finger Air Pad</button>
+                <button type="button" id="plab-tab-macro" onclick="switchProLabTab('macro')" class="px-3 py-1.5 rounded-lg border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white font-bold text-xs cursor-pointer">🎬 Macro Recorder</button>
+                <button type="button" id="plab-tab-voice" onclick="switchProLabTab('voice')" class="px-3 py-1.5 rounded-lg border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white font-bold text-xs cursor-pointer">🎙️ Voice Hybrid</button>
+            </div>
+
+            <div class="p-5 text-xs space-y-4 max-h-[70vh] overflow-y-auto">
+                <!-- 1. HOLO-DRAW -->
+                <div id="plab-panel-draw" class="space-y-3">
+                    <p class="text-ink/80 dark:text-gray-200 font-medium">
+                        Draw glowing hero-themed trails in mid-air over your camera HUD. <strong>Pinch Index</strong> to draw, <strong>Point</strong> for laser pointer, and hold <strong>Open Palm</strong> (0.65s) to wipe clean.
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="plab-holo-btn" onclick="toggleHoloDraw()" class="px-4 py-2 rounded-xl border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-black cursor-pointer">✏️ Enable Holo-Draw</button>
+                        <button type="button" onclick="fetch(API_BASE + '/api/clear_holo_draw')" class="px-4 py-2 rounded-xl border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white font-bold cursor-pointer">🧹 Clear Canvas</button>
+                    </div>
+                </div>
+
+                <!-- 2. 10-FINGER AIR PAD / SYNTH -->
+                <div id="plab-panel-pad" class="hidden space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-ink/80 dark:text-gray-200 font-medium">Tap any finger (1–10) downward in mid-air to trigger its hotkey or synth note.</p>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="plab-pad-btn" onclick="toggleAirPad()" class="px-3 py-1.5 rounded-xl border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-black cursor-pointer">🎹 Enable Air Pad</button>
+                            <button type="button" id="plab-synth-btn" onclick="toggleAirPadSynth()" class="px-3 py-1.5 rounded-xl border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white font-bold cursor-pointer">🎵 Synth: OFF</button>
+                        </div>
+                    </div>
+                    <div id="plab-pad-hit" class="font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400">Last Tap: —</div>
+                    <div id="plab-pad-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+                </div>
+
+                <!-- 3. MACRO RECORDER -->
+                <div id="plab-panel-macro" class="hidden space-y-3">
+                    <p class="text-ink/80 dark:text-gray-200 font-medium">Click <strong>Record Key Combo</strong>, press your shortcut (e.g. <code>Ctrl+Shift+T</code>, <code>Ctrl+C</code>, <code>F5</code>), then bind it to any gesture.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">Hand</label>
+                            <select id="macro-hand" class="w-full px-3 py-2 rounded-lg border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-bold">
+                                <option value="RIGHT">RIGHT Hand</option>
+                                <option value="LEFT">LEFT Hand</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Trigger Gesture</label>
+                            <select id="macro-gesture" class="w-full px-3 py-2 rounded-lg border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-bold">
+                                <option value="THUMBS_UP">👍 Thumbs Up</option>
+                                <option value="SPIDERMAN">🤟 Spider-Man</option>
+                                <option value="THREE_FINGERS">🖖 Three Fingers</option>
+                                <option value="PEACE_SCROLL">✌️ Peace Sign</option>
+                                <option value="SHAKA_VOLUME">🤙 Shaka Sign</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="macro-combo-input" type="text" placeholder="e.g. CTRL+SHIFT+T" class="flex-1 px-3 py-2 rounded-lg border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-mono font-bold uppercase" />
+                        <button type="button" id="macro-record-btn" onclick="startMacroKeyCapture()" class="px-3.5 py-2 rounded-lg border-2 border-ink bg-lilac text-ink font-black cursor-pointer">⏺ Record Keys</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="saveAndBindMacro()" class="px-4 py-2 rounded-xl border-2 border-ink bg-neon text-ink font-black cursor-pointer shadow-brutal-sm">💾 Save &amp; Bind</button>
+                        <button type="button" onclick="testCurrentMacro()" class="px-4 py-2 rounded-xl border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white font-bold cursor-pointer">▶ Test Combo</button>
+                        <span id="macro-status-msg" class="font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400"></span>
+                    </div>
+                </div>
+
+                <!-- 4. VOICE + GESTURE HYBRID -->
+                <div id="plab-panel-voice" class="hidden space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-ink/80 dark:text-gray-200 font-medium">Speak commands hands-free while gesturing:</p>
+                        <button type="button" id="plab-voice-btn" onclick="toggleVoiceHybrid()" class="px-4 py-2 rounded-xl border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white font-black cursor-pointer">🎙️ Start Voice Hybrid</button>
+                    </div>
+                    <div id="plab-voice-transcript" class="p-2.5 rounded-lg border-2 border-ink bg-cream dark:bg-ink font-mono text-[11px] text-ink dark:text-gray-200">Voice Status: Idle</div>
+                    <div class="grid grid-cols-2 gap-1.5 font-mono text-[11px] bg-amber-50 dark:bg-amber-950/30 p-3 rounded-xl border-2 border-ink">
+                        <div><strong>"Lumos"</strong> → Brighten cam (2.0x)</div>
+                        <div><strong>"Nox"</strong> → Reset brightness (1.0x)</div>
+                        <div><strong>"Batman / Flash / Thor"</strong> → Switch theme</div>
+                        <div><strong>"Harry Potter / Superman"</strong> → Switch theme</div>
+                        <div><strong>"Draw" / "Clear"</strong> → Holo-Draw on/clear</div>
+                        <div><strong>"Pause" / "Resume"</strong> → Clutch / Track</div>
+                        <div><strong>"Calibrate"</strong> → 5s Auto-Calibrate</div>
+                        <div><strong>"Snap" / "Screenshot"</strong> → Win+Shift+S</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Real-Time AI Voice Help Guide, Hero Theme Emblem & 1€ Calibration Controllers -->
     <script type="module">

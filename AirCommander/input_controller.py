@@ -583,6 +583,47 @@ class InputController:
             ])
         self.sound_player.play("click")
 
+    def execute_key_combo(self, combo_str):
+        """
+        Executes a custom keyboard shortcut combo like 'CTRL+SHIFT+T', 'WIN+D',
+        'ALT+TAB', 'WIN+SHIFT+S', 'CTRL+C', 'F5', or 'SPACE'.
+        """
+        if not combo_str or not isinstance(combo_str, str):
+            return False
+        key_map = {
+            "CTRL": VK_CONTROL, "CONTROL": VK_CONTROL,
+            "ALT": VK_MENU, "MENU": VK_MENU,
+            "SHIFT": 0x10,
+            "WIN": VK_LWIN, "LWIN": VK_LWIN, "META": VK_LWIN,
+            "TAB": VK_TAB, "ENTER": 0x0D, "RETURN": 0x0D,
+            "ESC": 0x1B, "ESCAPE": 0x1B, "SPACE": 0x20,
+            "BACKSPACE": 0x08, "DELETE": 0x2E, "DEL": 0x2E,
+            "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28,
+            "HOME": 0x24, "END": 0x23, "PGUP": 0x21, "PGDN": 0x22,
+            "PLAY_PAUSE": VK_MEDIA_PLAY_PAUSE, "NEXT_TRACK": VK_MEDIA_NEXT,
+            "PREV_TRACK": VK_MEDIA_PREV, "VOL_UP": VK_VOLUME_UP,
+            "VOL_DOWN": VK_VOLUME_DOWN, "MUTE": VK_VOLUME_MUTE,
+        }
+        for n in range(1, 13):
+            key_map[f"F{n}"] = 0x6F + n
+
+        tokens = [t.strip().upper() for t in combo_str.split("+") if t.strip()]
+        vks = []
+        for tok in tokens:
+            if tok in key_map:
+                vks.append((key_map[tok], tok in ("WIN", "LWIN", "META", "LEFT", "UP", "RIGHT", "DOWN", "HOME", "END", "DELETE", "DEL")))
+            elif len(tok) == 1 and ("A" <= tok <= "Z" or "0" <= tok <= "9"):
+                vks.append((ord(tok), False))
+        if not vks:
+            return False
+
+        downs = [_make_key_input(vk, key_up=False, extended=ext) for vk, ext in vks]
+        ups = [_make_key_input(vk, key_up=True, extended=ext) for vk, ext in reversed(vks)]
+        with self._io_lock:
+            self._send_inputs(downs + ups)
+        self.sound_player.play("toggle_on")
+        return True
+
     def toggle_sound(self):
         self.sound_player.enabled = not self.sound_player.enabled
         return self.sound_player.enabled
