@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SSJ HoloMotion Mobile</title>
+  <style>
+    :root {
+      --bg: #070314;
+      --card: #12082a;
+      --border: rgba(168, 85, 247, 0.28);
+      --accent: #9333ea;
+      --accent2: #c084fc;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --text: #f3e8ff;
+      --muted: #a78bfa;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      user-select: none;
+    }
+    .app { display: flex; flex-direction: column; height: 100%; }
+
+    /* Top connection bar */
+    .topbar {
+      display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+      background: var(--card); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 800; font-size: 14px; letter-spacing: 0.4px; color: var(--accent2); margin-right: 4px; }
+    .ip-input {
+      flex: 1; min-width: 135px; background: #0b051d; color: #fff;
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 9px; font-size: 13px; outline: none;
+    }
+    .btn {
+      border: 1px solid var(--border); background: #1e0d42; color: #fff;
+      border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent2); }
+    .btn.active { background: #22c55e; border-color: #86efac; color: #052e16; }
+    .btn.danger { background: #7f1d1d; border-color: #fca5a5; }
+    .status-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--err);
+      display: inline-block; margin-right: 4px;
+    }
+    .status-dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .status-text { font-size: 11px; color: var(--muted); }
+
+    /* Mode Tabs */
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      padding: 7px 10px; background: #0d0521; border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      text-align: center; padding: 8px 4px; border-radius: 8px;
+      font-size: 12px; font-weight: 700; color: var(--muted);
+      background: rgba(255,255,255,0.03); border: 1px solid transparent;
+    }
+    .tab.active {
+      color: #fff; background: rgba(147, 51, 234, 0.28);
+      border-color: var(--accent2);
+    }
+
+    /* Panels */
+    .panel { display: none; flex: 1; flex-direction: column; min-height: 0; padding: 8px; gap: 8px; }
+    .panel.active { display: flex; }
+
+    /* Desktop Screen Panel */
+    .screen-wrap {
+      position: relative; flex: 1; min-height: 0; background: #020108;
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: none;
+    }
+    .screen-wrap img {
+      width: 100%; height: 100%; object-fit: contain; pointer-events: none;
+    }
+    .screen-hint {
+      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+      background: rgba(7, 3, 20, 0.78); border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; color: var(--muted);
+      pointer-events: none; white-space: nowrap;
+    }
+
+    /* Touchpad Panel */
+    .touchpad {
+      flex: 1; min-height: 0; border-radius: 14px;
+      background: radial-gradient(circle at 50% 40%, #1d0c42 0%, #0b041d 100%);
+      border: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      touch-action: none; position: relative; overflow: hidden;
+    }
+    .touchpad-label { font-size: 15px; font-weight: 700; color: var(--accent2); opacity: 0.85; }
+    .touchpad-sub { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: center; padding: 0 18px; }
+
+    /* Action Row */
+    .actions {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    }
+    .actions .btn { padding: 11px 6px; font-size: 12px; text-align: center; }
+
+    /* Camera Panel */
+    .cam-wrap {
+      position: relative; flex: 1; min-height: 0; background: #020108;
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; }
+    .cam-badge {
+      position: absolute; top: 10px; left: 10px;
+      background: rgba(7, 3, 20, 0.82); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .slider-wrap { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 12px; color: var(--muted); }
+    input[type="range"] { flex: 1; accent-color: var(--accent2); }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- Connection Bar -->
+  <div class="topbar">
+    <span class="brand">SSJ</span>
+    <input id="hostInput" class="ip-input" placeholder="Laptop IP:8766 (e.g. 192.168.1.5:8766)" />
+    <button class="btn" onclick="useUsb()">USB</button>
+    <button class="btn primary" onclick="connectServer()">Connect</button>
+    <div style="display:flex;align-items:center;">
+      <span id="statusDot" class="status-dot"></span>
+      <span id="statusText" class="status-text">Offline</span>
+    </div>
+  </div>
+
+  <!-- Mode Tabs -->
+  <div class="tabs">
+    <div class="tab active" data-tab="desktop" onclick="switchTab('desktop')">Desktop Screen</div>
+    <div class="tab" data-tab="touchpad" onclick="switchTab('touchpad')">Touchpad</div>
+    <div class="tab" data-tab="camera" onclick="switchTab('camera')">Air Camera</div>
+  </div>
+
+  <!-- TAB 1: LIVE DESKTOP SCREEN + CURSOR -->
+  <div id="panel-desktop" class="panel active">
+    <div id="screenWrap" class="screen-wrap">
+      <img id="desktopImg" alt="Connect to laptop to view live desktop screen" />
+      <div class="screen-hint" id="screenHint">Touch/drag on screen to move cursor • Tap = Click</div>
+    </div>
+    <div class="actions">
+      <button class="btn" onclick="sendInput({type:'click', button:'left'})">Left Click</button>
+      <button class="btn" onclick="sendInput({type:'click', button:'right'})">Right Click</button>
+      <button id="dragBtn1" class="btn" onclick="toggleDrag()">Drag: OFF</button>
+      <button class="btn" onclick="refreshDesktopFeed()">Reload Feed</button>
+    </div>
+    <div class="row">
+      <button class="btn" style="flex:1" onclick="sendInput({type:'scroll', dy:3})">Scroll Up</button>
+      <button class="btn" style="flex:1" onclick="sendInput({type:'scroll', dy:-3})">Scroll Down</button>
+      <button class="btn" style="flex:1" onclick="sendInput({type:'click', button:'double'})">Double Click</button>
+    </div>
+  </div>
+
+  <!-- TAB 2: FULL-SCREEN TOUCHPAD -->
+  <div id="panel-touchpad" class="panel">
+    <div id="touchpad" class="touchpad">
+      <div class="touchpad-label">LAPTOP TOUCHPAD</div>
+      <div class="touchpad-sub">
+        1-finger slide = Move Cursor • Tap = Left Click<br/>
+        2-finger tap = Right Click • 2-finger slide = Scroll
+      </div>
+    </div>
+    <div class="row">
+      <div class="slider-wrap">
+        <span>Speed</span>
+        <input id="sensSlider" type="range" min="0.5" max="4.0" step="0.1" value="1.8" />
+        <span id="sensVal">1.8x</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" onclick="sendInput({type:'click', button:'left'})">Left</button>
+      <button class="btn" onclick="sendInput({type:'click', button:'right'})">Right</button>
+      <button id="dragBtn2" class="btn" onclick="toggleDrag()">Drag: OFF</button>
+      <button class="btn" onclick="sendInput({type:'click', button:'double'})">2x Click</button>
+    </div>
+  </div>
+
+  <!-- TAB 3: DIRECT AIR CAMERA (NO DROIDCAM) -->
+  <div id="panel-camera" class="panel">
+    <div class="cam-wrap">
+      <video id="camVideo" autoplay playsinline muted></video>
+      <div id="camBadge" class="cam-badge">Camera Stopped</div>
+    </div>
+    <canvas id="camCanvas" style="display:none;"></canvas>
+    <div class="row">
+      <button id="camToggleBtn" class="btn primary" style="flex:1" onclick="toggleCamera()">Start Air Camera</button>
+      <button class="btn" onclick="flipCamera()">Flip Front/Back</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const hostInput = document.getElementById('hostInput');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const desktopImg = document.getElementById('desktopImg');
+  const screenWrap = document.getElementById('screenWrap');
+  const touchpad = document.getElementById('touchpad');
+  const sensSlider = document.getElementById('sensSlider');
+  const sensVal = document.getElementById('sensVal');
+
+  let baseUrl = '';
+  let isDragging = false;
+  let camStream = null;
+  let camRunning = false;
+  let facingMode = 'user';
+  let lastSendTs = 0;
+
+  // Load saved host
+  const savedHost = localStorage.getItem('ssj_laptop_host') || '192.168.1.100:8766';
+  hostInput.value = savedHost;
+
+  sensSlider.addEventListener('input', () => {
+    sensVal.textContent = Number(sensSlider.value).toFixed(1) + 'x';
+  });
+
+  function normalizeBaseUrl(raw) {
+    let val = (raw || '').trim();
+    if (!val) return '';
+    if (!val.startsWith('http://') && !val.startsWith('https://')) {
+      val = 'http://' + val;
+    }
+    if (!/:\d+$/.test(val)) {
+      val += ':8766';
+    }
+    return val.replace(/\/+$/, '');
+  }
+
+  function stopDesktopFeed() {
+    if (desktopImg.src) {
+      desktopImg.removeAttribute('src');
+    }
+  }
+
+  desktopImg.addEventListener('error', () => {
+    if (baseUrl && document.getElementById('panel-desktop').classList.contains('active')) {
+      statusDot.classList.remove('ok');
+      statusText.textContent = 'Feed Lost';
+    }
+  });
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 2500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function useUsb() {
+    hostInput.value = '127.0.0.1:8766';
+    connectServer();
+  }
+
+  async function connectServer() {
+    baseUrl = normalizeBaseUrl(hostInput.value);
+    if (!baseUrl) return;
+    localStorage.setItem('ssj_laptop_host', hostInput.value.trim());
+    statusText.textContent = 'Connecting...';
+    statusDot.classList.remove('ok');
+    try {
+      const res = await fetchWithTimeout(baseUrl + '/api/desktop_info', {}, 2500);
+      const info = await res.json();
+      statusDot.classList.add('ok');
+      const appTag = info.active_app && info.active_app.process ? ` • ${info.active_app.process}` : '';
+      statusText.textContent = `${info.width}x${info.height}${appTag}`;
+      if (document.getElementById('panel-desktop').classList.contains('active')) {
+        refreshDesktopFeed();
+      }
+    } catch (e) {
+      statusDot.classList.remove('ok');
+      statusText.textContent = 'Unreachable';
+    }
+  }
+
+  function refreshDesktopFeed() {
+    if (!baseUrl) return;
+    desktopImg.src = baseUrl + '/desktop_feed?t=' + Date.now();
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(el => {
+      el.classList.toggle('active', el.dataset.tab === name);
+    });
+    document.querySelectorAll('.panel').forEach(el => el.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    if (name === 'desktop' && baseUrl) {
+      refreshDesktopFeed();
+    } else {
+      stopDesktopFeed();
+    }
+  }
+
+  let inputInFlight = false;
+  let queuedMovePayload = null;
+
+  async function sendInput(payload) {
+    if (!baseUrl) return;
+    const isMove = payload && (payload.type === 'move_abs' || payload.type === 'move_rel');
+    if (isMove && inputInFlight) {
+      if (payload.type === 'move_rel' && queuedMovePayload && queuedMovePayload.type === 'move_rel') {
+        queuedMovePayload.dx += payload.dx;
+        queuedMovePayload.dy += payload.dy;
+      } else {
+        queuedMovePayload = { ...payload };
+      }
+      return;
+    }
+    if (isMove) inputInFlight = true;
+    try {
+      await fetchWithTimeout(baseUrl + '/api/remote_input', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }, 1500);
+    } catch (_) {
+    } finally {
+      if (isMove) {
+        inputInFlight = false;
+        if (queuedMovePayload) {
+          const next = queuedMovePayload;
+          queuedMovePayload = null;
+          sendInput(next);
+        }
+      }
+    }
+  }
+
+  function toggleDrag() {
+    isDragging = !isDragging;
+    sendInput({ type: 'drag', state: isDragging ? 'start' : 'end' });
+    const label = isDragging ? 'Drag: ON' : 'Drag: OFF';
+    document.getElementById('dragBtn1').textContent = label;
+    document.getElementById('dragBtn2').textContent = label;
+    document.getElementById('dragBtn1').classList.toggle('active', isDragging);
+    document.getElementById('dragBtn2').classList.toggle('active', isDragging);
+  }
+
+  // --- TAB 1: Direct Touch on Live Desktop Screen ---
+  function mapScreenTouch(clientX, clientY) {
+    const imgRect = desktopImg.getBoundingClientRect();
+    if (!imgRect.width || !imgRect.height) return null;
+    // Account for object-fit: contain letterboxing
+    const natW = desktopImg.naturalWidth || 16;
+    const natH = desktopImg.naturalHeight || 9;
+    const imgAspect = natW / natH;
+    const boxAspect = imgRect.width / imgRect.height;
+    let drawW = imgRect.width, drawH = imgRect.height, offX = 0, offY = 0;
+    if (boxAspect > imgAspect) {
+      drawW = imgRect.height * imgAspect;
+      offX = (imgRect.width - drawW) / 2;
+    } else {
+      drawH = imgRect.width / imgAspect;
+      offY = (imgRect.height - drawH) / 2;
+    }
+    const nx = Math.max(0, Math.min(1, (clientX - imgRect.left - offX) / drawW));
+    const ny = Math.max(0, Math.min(1, (clientY - imgRect.top - offY) / drawH));
+    return { nx, ny };
+  }
+
+  let screenTapStart = 0;
+  let screenMoved = false;
+  screenWrap.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    screenTapStart = performance.now();
+    screenMoved = false;
+    const t = e.touches[0];
+    const pt = mapScreenTouch(t.clientX, t.clientY);
+    if (pt) sendInput({ type: 'move_abs', nx: pt.nx, ny: pt.ny });
+  }, { passive: false });
+
+  screenWrap.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    screenMoved = true;
+    const now = performance.now();
+    if (now - lastSendTs < 16) return;
+    lastSendTs = now;
+    const t = e.touches[0];
+    const pt = mapScreenTouch(t.clientX, t.clientY);
+    if (pt) sendInput({ type: 'move_abs', nx: pt.nx, ny: pt.ny });
+  }, { passive: false });
+
+  screenWrap.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    const dt = performance.now() - screenTapStart;
+    if (!screenMoved && dt < 260) {
+      sendInput({ type: 'click', button: 'left' });
+    }
+  }, { passive: false });
+
+  // --- TAB 2: Laptop Touchpad ---
+  let tpLastX = 0, tpLastY = 0, tpMoved = false, tpStartTs = 0, tpMaxFingers = 1;
+  let tpAccumDx = 0, tpAccumDy = 0, tpFlushScheduled = false;
+
+  function flushTouchpadMove() {
+    tpFlushScheduled = false;
+    if (Math.abs(tpAccumDx) < 0.2 && Math.abs(tpAccumDy) < 0.2) return;
+    const sens = Number(sensSlider.value);
+    const dx = tpAccumDx * sens;
+    const dy = tpAccumDy * sens;
+    tpAccumDx = 0;
+    tpAccumDy = 0;
+    sendInput({ type: 'move_rel', dx, dy });
+  }
+
+  touchpad.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    tpMaxFingers = Math.max(tpMaxFingers, e.touches.length);
+    if (e.touches.length === 1) {
+      tpStartTs = performance.now();
+      tpMoved = false;
+      tpMaxFingers = 1;
+    }
+    tpLastX = e.touches[0].clientX;
+    tpLastY = e.touches[0].clientY;
+  }, { passive: false });
+
+  touchpad.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const curX = e.touches[0].clientX;
+    const curY = e.touches[0].clientY;
+    const dx = curX - tpLastX;
+    const dy = curY - tpLastY;
+    tpLastX = curX;
+    tpLastY = curY;
+    if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) tpMoved = true;
+
+    if (e.touches.length >= 2) {
+      const now = performance.now();
+      if (now - lastSendTs > 45 && Math.abs(dy) > 2) {
+        lastSendTs = now;
+        sendInput({ type: 'scroll', dy: dy > 0 ? -1 : 1 });
+      }
+      return;
+    }
+
+    tpAccumDx += dx;
+    tpAccumDy += dy;
+    if (!tpFlushScheduled) {
+      tpFlushScheduled = true;
+      requestAnimationFrame(flushTouchpadMove);
+    }
+  }, { passive: false });
+
+  touchpad.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 0) {
+      const dt = performance.now() - tpStartTs;
+      if (!tpMoved && dt < 260) {
+        sendInput({ type: 'click', button: tpMaxFingers >= 2 ? 'right' : 'left' });
+      }
+      tpMaxFingers = 1;
+    }
+  }, { passive: false });
+
+  // --- TAB 3: Direct Air Camera Stream (No DroidCam) ---
+  async function toggleCamera() {
+    if (camRunning) {
+      stopCamera();
+    } else {
+      await startCamera();
+    }
+  }
+
+  async function flipCamera() {
+    facingMode = (facingMode === 'user') ? 'environment' : 'user';
+    if (camRunning) {
+      stopCamera();
+      await startCamera();
+    }
+  }
+
+  async function startCamera() {
+    if (!baseUrl) {
+      await connectServer();
+      if (!baseUrl) return;
+    }
+    const video = document.getElementById('camVideo');
+    const badge = document.getElementById('camBadge');
+    const btn = document.getElementById('camToggleBtn');
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      video.srcObject = camStream;
+      await video.play();
+      camRunning = true;
+      btn.textContent = 'Stop Air Camera';
+      btn.classList.remove('primary');
+      btn.classList.add('danger');
+      badge.textContent = 'Streaming to Laptop...';
+      pumpCameraFrames();
+    } catch (err) {
+      badge.textContent = 'Camera Error: ' + err.message;
+    }
+  }
+
+  function stopCamera() {
+    camRunning = false;
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+    }
+    document.getElementById('camVideo').srcObject = null;
+    const btn = document.getElementById('camToggleBtn');
+    btn.textContent = 'Start Air Camera';
+    btn.classList.add('primary');
+    btn.classList.remove('danger');
+    document.getElementById('camBadge').textContent = 'Camera Stopped';
+  }
+
+  async function pumpCameraFrames() {
+    const video = document.getElementById('camVideo');
+    const canvas = document.getElementById('camCanvas');
+    const badge = document.getElementById('camBadge');
+    const ctx = canvas.getContext('2d');
+    let frames = 0;
+    let fpsTimer = performance.now();
+
+    while (camRunning) {
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        const w = 480;
+        const h = Math.max(1, Math.round(video.videoHeight * (w / video.videoWidth)));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        ctx.drawImage(video, 0, 0, w, h);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.65));
+        if (blob && camRunning) {
+          try {
+            await fetchWithTimeout(baseUrl + '/api/mobile_camera_frame', {
+              method: 'POST',
+              headers: { 'Content-Type': 'image/jpeg' },
+              body: blob
+            }, 2500);
+            frames++;
+          } catch (_) {}
+        }
+      }
+      const now = performance.now();
+      if (now - fpsTimer >= 1000) {
+        badge.textContent = `Live Air Camera • ${frames} FPS`;
+        frames = 0;
+        fpsTimer = now;
+      }
+      await new Promise(r => setTimeout(r, 15));
+    }
+  }
+
+  window.__ssjOnAppPause = function() {
+    stopDesktopFeed();
+    if (camRunning) stopCamera();
+  };
+
+  window.__ssjOnAppResume = function() {
+    if (baseUrl && document.getElementById('panel-desktop').classList.contains('active')) {
+      refreshDesktopFeed();
+    }
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      window.__ssjOnAppPause();
+    } else {
+      window.__ssjOnAppResume();
+    }
+  });
+</script>
+</body>
+</html>

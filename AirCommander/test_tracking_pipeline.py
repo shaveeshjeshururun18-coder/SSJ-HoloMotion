@@ -269,6 +269,37 @@ class TestFilterAndCursorPipeline(unittest.TestCase):
         _, _, valid_expired, _ = kp.predict_at(t_last + 0.16)
         self.assertFalse(valid_expired)
 
+    def test_kalman_compensates_capture_delay_without_false_frame_drop(self):
+        """Cursor should advance throughout the delivery-delayed camera interval."""
+        kp = KalmanPredictor2D(max_lead_s=0.085, holdover_s=0.14)
+        capture_start = 1.0
+        delivery_delay = 0.022
+
+        for i in range(10):
+            capture_time = capture_start + i / 30.0
+            kp.update(
+                0.20 + i * 0.018,
+                0.50,
+                timestamp=capture_time,
+                arrival_timestamp=capture_time + delivery_delay,
+            )
+
+        last_capture = capture_start + 9 / 30.0
+        last_arrival = last_capture + delivery_delay
+        predicted = []
+        # Sample until immediately before the next delayed camera result arrives.
+        for offset in (0.0, 0.008, 0.016, 0.024, 0.032):
+            px, _, valid, coasting = kp.predict_at(last_arrival + offset)
+            self.assertTrue(valid)
+            self.assertFalse(coasting)
+            predicted.append(px)
+
+        self.assertTrue(
+            all(a <= b for a, b in zip(predicted, predicted[1:])),
+            f"Expected uninterrupted in-frame motion, got {predicted}",
+        )
+        self.assertGreater(predicted[-1] - predicted[0], 0.006)
+
     def test_zone_box_matches_cursor_edges_exactly(self):
         zone = CursorPipeline.compute_zone_box(640, 480, margin_x=0.14, margin_y=0.16, sensitivity=1.2)
         zx1, zy1, zx2, zy2 = zone
@@ -277,6 +308,21 @@ class TestFilterAndCursorPipeline(unittest.TestCase):
         # Bottom-right corner of HUD zone maps to (1.0, 1.0)
         self.assertEqual(CursorPipeline.normalize_in_zone(zx2, zy2, zone), (1.0, 1.0))
         # Higher sensitivity shrinks active zone box symmetrically
+
+    def test_cursor_pipeline_suppresses_vertical_jitter(self):
+        pipe = CursorPipeline()
+        zone = CursorPipeline.compute_zone_box(640, 480, margin_x=0.14, margin_y=0.16, sensitivity=1.0)
+        t = 1.0
+        ys = []
+        for i in range(60):
+            # Simulate +-4 px vertical hand tremor around center
+            jitter_y = 4.0 if (i % 2 == 0) else -4.0
+            _, ny = pipe.ingest_vision_sample(320.0, 240.0 + jitter_y, zone, timestamp=t, arrival_timestamp=t + 0.01)
+            ys.append(ny)
+            t += 1.0 / 30.0
+        tail_y = ys[-20:]
+        p2p_px = (max(tail_y) - min(tail_y)) * 1080.0
+        self.assertLess(p2p_px, 4.0, f"Expected vertical jitter < 4 px on 1080p, got {p2p_px:.2f} px")
         zone_hi = CursorPipeline.compute_zone_box(640, 480, margin_x=0.14, margin_y=0.16, sensitivity=2.0)
         self.assertLess(zone_hi[2] - zone_hi[0], zx2 - zx1)
 
@@ -429,6 +475,31 @@ class TestGestureDetectorHCI(unittest.TestCase):
             t += 1.0 / 30.0
         self.assertEqual(fires, 1)
 
+    def test_pointing_with_thumb_near_curled_middle_never_freezes_cursor(self):
+        det = SingleHandDetector(role="RIGHT")
+        t = 1.0
+        # Curl middle tip close to middle MCP knuckle (like resting point posture), thumb overlapping middle tip
+        for step in range(6):
+            lms = make_hand(palm_x=0.40 + step * 0.03, palm_y=0.5, index_ext=True, pinch_index_ratio=0.80)
+            lms[12] = SimpleNamespace(x=lms[9].x, y=lms[9].y + 0.16 * 0.14, z=0.0)
+            lms[4] = SimpleNamespace(x=lms[12].x, y=lms[12].y, z=0.0)
+            res = det.analyze(lms, 640, 480, now=t)
+            self.assertEqual(res["gesture"], "POINT")
+            self.assertFalse(res["anchor_locked"])
+            self.assertNotEqual(res["action"], "RIGHT_CLICK")
+            t += 1.0 / 30.0
+
+        # Intentional middle pinch (middle tip outside 0.28*scale) triggers RIGHT_CLICK briefly then unfreezes
+        r_click = None
+        for step in range(10):
+            lms_m = make_hand(palm_x=0.5 + step * 0.01, palm_y=0.5, index_ext=True, pinch_middle_ratio=0.12)
+            r = det.analyze(lms_m, 640, 480, now=t)
+            if r["action"] == "RIGHT_CLICK":
+                r_click = r
+            t += 1.0 / 30.0
+        self.assertIsNotNone(r_click)
+        self.assertFalse(r["anchor_locked"], "Middle pinch hold must unfreeze cursor after click window")
+
     def test_handedness_solo_left_and_crossing_hands_continuity(self):
         dual = DualHandGestureDetector()
         t = 1.0
@@ -557,6 +628,73 @@ class TestInputControllerAndConfig(unittest.TestCase):
             cfg = json.load(f)
         self.assertEqual(cfg["RIGHT"]["OPEN_PALM"], "NONE")
         self.assertEqual(cfg["LEFT"]["OPEN_PALM"], "NONE")
+
+
+class TestCameraDiscoveryAndStandby(unittest.TestCase):
+    def test_virtual_camera_detection_and_labels(self):
+        from camera_devices import format_camera_display_name, is_virtual_camera_name
+
+        self.assertTrue(is_virtual_camera_name("DroidCam Video"))
+        self.assertTrue(is_virtual_camera_name("Iriun Webcam"))
+        self.assertFalse(is_virtual_camera_name("HP Wide Vision HD Camera"))
+        self.assertIn("📱", format_camera_display_name(2, "DroidCam Video"))
+        self.assertIn("📷", format_camera_display_name(0, "Logi C310 HD WebCam"))
+
+    def test_standby_frame_detector_flags_flat_green_and_allows_real_frames(self):
+        import numpy as np
+        from camera_devices import is_virtual_camera_standby_frame
+
+        # DroidCam unstarted virtual output emits uniform YUV-zero green BGR=[0,136,0]
+        green_standby = np.zeros((480, 640, 3), dtype=np.uint8)
+        green_standby[:, :] = (0, 136, 0)
+        self.assertTrue(is_virtual_camera_standby_frame(green_standby))
+
+        black_standby = np.zeros((480, 640, 3), dtype=np.uint8)
+        self.assertTrue(is_virtual_camera_standby_frame(black_standby))
+
+        # Real scene with texture/noise must never be flagged as standby
+        rng = np.random.default_rng(42)
+        real_frame = rng.integers(20, 210, size=(480, 640, 3), dtype=np.uint8)
+        self.assertFalse(is_virtual_camera_standby_frame(real_frame))
+
+    def test_network_stream_hint_detects_droidcam_busy_html(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        import threading
+        from camera_devices import probe_network_stream_hint
+
+        class _BusyHandler(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):
+                pass
+
+            def do_GET(self):
+                body = b"<!doctype html><html><body><h5>DroidCam is Busy</h5></body></html>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=UTF-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = HTTPServer(("127.0.0.1", 0), _BusyHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            port = srv.server_address[1]
+            hint = probe_network_stream_hint(f"http://127.0.0.1:{port}/video")
+            self.assertIn("DroidCam", hint)
+            self.assertIn("Start Virtual Camera", hint)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_discover_video_cameras_returns_valid_sequential_entries(self):
+        from camera_devices import discover_video_cameras
+
+        cams = discover_video_cameras()
+        self.assertTrue(len(cams) >= 1)
+        for expected_idx, cam in enumerate(cams):
+            self.assertEqual(cam["idx"], expected_idx)
+            self.assertTrue(bool(cam["raw_name"]))
+            self.assertIn(str(expected_idx), cam["name"])
 
 
 if __name__ == "__main__":

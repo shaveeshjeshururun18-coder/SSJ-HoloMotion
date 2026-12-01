@@ -11,7 +11,11 @@ import sys
 import zipfile
 from PIL import Image
 
-ANDROID_SDK = r"C:\Users\HP\AppData\Local\Android\Sdk"
+ANDROID_SDK = (
+    os.environ.get("ANDROID_HOME")
+    or os.environ.get("ANDROID_SDK_ROOT")
+    or os.path.join(os.path.expanduser("~"), "AppData", "Local", "Android", "Sdk")
+)
 BUILD_TOOLS_DIR = os.path.join(ANDROID_SDK, "build-tools", "34.0.0")
 ANDROID_JAR = os.path.join(ANDROID_SDK, "platforms", "android-34", "android.jar")
 AAPT2 = os.path.join(BUILD_TOOLS_DIR, "aapt2.exe")
@@ -19,14 +23,20 @@ D8_BAT = os.path.join(BUILD_TOOLS_DIR, "d8.bat")
 ZIPALIGN = os.path.join(BUILD_TOOLS_DIR, "zipalign.exe")
 APKSIGNER_BAT = os.path.join(BUILD_TOOLS_DIR, "apksigner.bat")
 
-JAVA_HOME = r"C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot"
-JAVAC = os.path.join(JAVA_HOME, "bin", "javac.exe")
-KEYTOOL = os.path.join(JAVA_HOME, "bin", "keytool.exe")
+JAVA_HOME = os.environ.get("JAVA_HOME") or r"C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot"
+JAVAC = shutil.which("javac") or os.path.join(JAVA_HOME, "bin", "javac.exe")
+KEYTOOL = shutil.which("keytool") or os.path.join(JAVA_HOME, "bin", "keytool.exe")
 
-WORK_DIR = r"D:\chikkom\mobile_build"
-SRC_HTML = r"D:\chikkom\SSJ_HoloMotion_Studio.html"
-SRC_ICON = r"C:\Users\HP\Downloads\logo-256x256-transparent.png"
-OUTPUT_APK = r"D:\chikkom\SSJ_HoloMotion.apk"
+WORK_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(WORK_DIR)
+SRC_HTML = os.path.join(WORK_DIR, "mobile_controller.html")
+_ICON_CANDIDATES = [
+    os.path.join(ROOT_DIR, "AirCommander", "logo-256x256-transparent.png"),
+    os.path.join(ROOT_DIR, "logo-4096x4096-transparent.png"),
+    os.path.join(os.path.expanduser("~"), "Downloads", "logo-256x256-transparent.png"),
+]
+SRC_ICON = next((p for p in _ICON_CANDIDATES if os.path.exists(p)), _ICON_CANDIDATES[0])
+OUTPUT_APK = os.path.join(ROOT_DIR, "SSJ_HoloMotion.apk")
 
 
 def main():
@@ -73,15 +83,13 @@ def main():
     manifest_content = """<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ssj.holomotion"
-    android:versionCode="3"
-    android:versionName="3.0.0">
+    android:versionCode="4"
+    android:versionName="3.1.0">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
@@ -90,6 +98,7 @@ def main():
         android:label="SSJ HoloMotion"
         android:icon="@mipmap/ic_launcher"
         android:hardwareAccelerated="true"
+        android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
         
         <activity
@@ -113,26 +122,31 @@ def main():
     print("[4/7] Compiling Java Activity with WebChromeClient camera permission handler...")
     java_content = """package com.ssj.holomotion;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.content.pm.PackageManager;
-import android.Manifest;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends Activity {
+    private static final int REQ_CAMERA_PERMISSION = 101;
     private WebView webView;
+    private PermissionRequest pendingWebPermissionRequest;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        // Check camera permissions at runtime
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 101);
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_PERMISSION);
         }
 
         webView = new WebView(this);
@@ -145,16 +159,24 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                // Automatically grant camera and microphone access to in-air gesture tracker
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        request.grant(request.getResources());
+                        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            grantVideoResources(request);
+                        } else {
+                            if (pendingWebPermissionRequest != null) {
+                                pendingWebPermissionRequest.deny();
+                            }
+                            pendingWebPermissionRequest = request;
+                            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_PERMISSION);
+                        }
                     }
                 });
             }
@@ -163,9 +185,70 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+    private void grantVideoResources(PermissionRequest request) {
+        if (request == null) return;
+        List<String> granted = new ArrayList<>();
+        for (String res : request.getResources()) {
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                granted.add(res);
+            }
+        }
+        if (!granted.isEmpty()) {
+            request.grant(granted.toArray(new String[0]));
+        } else {
+            request.deny();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CAMERA_PERMISSION && pendingWebPermissionRequest != null) {
+            PermissionRequest req = pendingWebPermissionRequest;
+            pendingWebPermissionRequest = null;
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                grantVideoResources(req);
+            } else {
+                req.deny();
+            }
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (webView != null) {
+            webView.evaluateJavascript("window.__ssjOnAppPause && window.__ssjOnAppPause();", null);
+            webView.onPause();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+            webView.evaluateJavascript("window.__ssjOnAppResume && window.__ssjOnAppResume();", null);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (pendingWebPermissionRequest != null) {
+            pendingWebPermissionRequest.deny();
+            pendingWebPermissionRequest = null;
+        }
+        if (webView != null) {
+            webView.loadUrl("about:blank");
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) {
+        if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();

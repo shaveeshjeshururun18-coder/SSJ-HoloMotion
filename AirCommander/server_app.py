@@ -28,6 +28,10 @@ import time
 import urllib.parse
 import cv2
 import numpy as np
+try:
+    from PIL import ImageGrab
+except Exception:
+    ImageGrab = None
 
 import mediapipe as mp
 from mediapipe.tasks import python
@@ -39,8 +43,52 @@ from input_controller import InputController, ensure_desktop_attached
 from gesture_detector import HandGestureDetector
 from hud_renderer import ModernHUDRenderer
 from gesture_config import gesture_config, AVAILABLE_ACTIONS, AVAILABLE_GESTURES
+from camera_devices import (
+    discover_adb_usb_devices,
+    discover_video_cameras,
+    is_virtual_camera_name,
+    is_virtual_camera_standby_frame,
+    probe_network_stream_hint,
+    resolve_dshow_camera_index,
+)
 
 PORT = 8766
+_fallback_input_ctrl = None
+_fallback_input_lock = threading.Lock()
+
+
+def _get_input_ctrl():
+    """Return active camera_engine.input_ctrl or a lightweight fallback InputController."""
+    global _fallback_input_ctrl
+    if camera_engine is not None and getattr(camera_engine, "input_ctrl", None) is not None:
+        return camera_engine.input_ctrl
+    with _fallback_input_lock:
+        if _fallback_input_ctrl is None:
+            _fallback_input_ctrl = InputController(start_sound_thread=False)
+        return _fallback_input_ctrl
+
+
+def _get_local_ips():
+    """Return non-loopback IPv4 addresses for LAN mobile connections."""
+    ips = []
+    try:
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith("127.") and ip not in ips:
+                ips.append(ip)
+    except Exception:
+        pass
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        if ip and not ip.startswith("127.") and ip not in ips:
+            ips.insert(0, ip)
+    except Exception:
+        pass
+    return ips
 
 if getattr(sys, 'frozen', False):
     BASE_DIR = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
@@ -55,6 +103,16 @@ candidate_html_paths = [
     os.path.join(BASE_DIR, "web_studio", "index.html"),
 ]
 STUDIO_HTML_PATH = next((p for p in candidate_html_paths if os.path.exists(p)), candidate_html_paths[0])
+MOBILE_HTML_PATH = next(
+    (
+        p for p in (
+            os.path.join(BASE_DIR, "SSJ_HoloMotion_Mobile.html"),
+            os.path.join(os.path.dirname(BASE_DIR), "SSJ_HoloMotion_Mobile.html"),
+        )
+        if os.path.exists(p)
+    ),
+    os.path.join(BASE_DIR, "SSJ_HoloMotion_Mobile.html"),
+)
 
 candidate_model_paths = [
     os.path.join(BASE_DIR, "models", "hand_landmarker.task"),
@@ -130,6 +188,8 @@ def get_placeholder_jpeg(title="SSJ HOLOMOTION", subtitle="CONNECTING CAMERA..."
 
 _cached_cameras = []
 _last_camera_scan = 0.0
+_device_snapshot_cache = {}
+_device_snapshot_lock = threading.Lock()
 
 
 def get_available_cameras(force_refresh=False):
@@ -138,70 +198,132 @@ def get_available_cameras(force_refresh=False):
     if not force_refresh and (now - _last_camera_scan < 5.0) and _cached_cameras:
         return _cached_cameras
 
-    found = []
-    names = []
-
-    # 1. Ultra-fast Windows Registry DeviceClass probe (< 2ms)
-    try:
-        import winreg
-        base = r'SYSTEM\CurrentControlSet\Control\DeviceClasses\{65e8773d-8f56-11d0-a3b9-00a0c9223196}'
-        k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, base)
-        for i in range(winreg.QueryInfoKey(k)[0]):
-            sub = winreg.EnumKey(k, i)
-            if 'mi_00' in sub.lower() or ('#' in sub and 'mi_' not in sub.lower()):
-                sub_k = winreg.OpenKey(k, sub)
-                try:
-                    dp = winreg.OpenKey(sub_k, r'#GLOBAL\Device Parameters')
-                    name, _ = winreg.QueryValueEx(dp, 'FriendlyName')
-                    if name and name not in names:
-                        names.append(name)
-                except Exception:
-                    pass
-    except Exception:
-        pass
-
-    # 2. Fast Fallback to PowerShell PnP if registry query returned nothing
-    if not names:
-        try:
-            import subprocess
-            cmd = ['powershell', '-NoProfile', '-Command', 'Get-PnpDevice -Class Camera -Status OK | Select-Object -ExpandProperty FriendlyName | ConvertTo-Json']
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=2.0)
-            if res.returncode == 0 and res.stdout.strip():
-                data = json.loads(res.stdout.strip())
-                if isinstance(data, list):
-                    names = [str(x) for x in data if x]
-                elif isinstance(data, str):
-                    names = [data]
-        except Exception:
-            pass
-
-    # 3. Build camera list based on verified Windows devices
-    if names:
-        for idx, raw_name in enumerate(names):
-            found.append({
-                'idx': idx,
-                'name': f'📷 Camera {idx} ({raw_name})',
-                'raw_name': raw_name
-            })
-    else:
-        for idx in range(2):
-            cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
-            if not cap.isOpened():
-                cap = cv2.VideoCapture(idx, cv2.CAP_MSMF)
-            if cap.isOpened():
-                found.append({
-                    'idx': idx,
-                    'name': f'📷 Camera {idx} (Webcam {idx})',
-                    'raw_name': f'Webcam {idx}'
-                })
-                cap.release()
-
-    if not found:
-        found.append({'idx': 0, 'name': '📷 Camera 0 (Default Webcam)', 'raw_name': 'Default Webcam'})
-
+    found = discover_video_cameras(cv2_module=cv2)
     _cached_cameras = found
     _last_camera_scan = now
     return _cached_cameras
+
+
+def _capture_frame_from_backend(open_fn, timeout_sec=5.0, max_reads=8):
+    """
+    Safely opens a VideoCapture in a daemon thread with timeout and reads up to
+    `max_reads` frames, preferring the first non-standby real image frame.
+    Never calls cap.set() before cap.read() so MSMF drivers never fail ReadSample().
+    """
+    box = {}
+
+    def _worker():
+        cap = None
+        try:
+            cap = open_fn()
+            if cap is not None and cap.isOpened():
+                last_valid = None
+                for _ in range(max_reads):
+                    ok, f = cap.read()
+                    if ok and f is not None and f.size > 0:
+                        last_valid = f
+                        if not is_virtual_camera_standby_frame(f):
+                            box["frame"] = f
+                            return
+                    time.sleep(0.025)
+                if last_valid is not None:
+                    box["frame"] = last_valid
+        except Exception:
+            pass
+        finally:
+            if cap is not None:
+                try:
+                    cap.release()
+                except Exception:
+                    pass
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    t.join(timeout_sec)
+    return box.get("frame")
+
+
+def _encode_snapshot_jpeg(frame):
+    """Resizes oversized frames to max 640px wide and encodes as JPEG."""
+    if frame is None or getattr(frame, "size", 0) == 0:
+        return None
+    h, w = frame.shape[:2]
+    if w > 640 and h > 0:
+        new_h = max(1, int(round(h * (640.0 / w))))
+        frame = cv2.resize(frame, (640, new_h), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+    return buf.tobytes() if ok else None
+
+
+def capture_device_snapshot_jpeg(cam_idx, force_refresh=False):
+    """
+    Returns a real JPEG snapshot for any requested camera index or stream target.
+    - If cam_idx is the currently active camera (or active mobile push), returns
+      camera_engine's live JPEG frame directly (never opens a duplicate VideoCapture).
+    - For inactive local/virtual cameras, tries MSMF -> DSHOW (name-matched) -> CAP_ANY
+      with bounded timeouts and standby-frame skipping.
+    - Only caches real captured frames (never caches placeholder fallbacks).
+    """
+    raw_key = str(cam_idx).strip() if cam_idx is not None else ""
+
+    if camera_engine is not None:
+        is_active_match = str(camera_engine.camera_idx) == raw_key
+        is_mobile_push = (
+            raw_key == "mobile_stream"
+            and (time.perf_counter() - getattr(camera_engine, "last_mobile_push_time", 0.0)) < 5.0
+        )
+        if is_active_match or is_mobile_push:
+            live_jpeg = getattr(camera_engine, "current_frame_jpeg", None)
+            if live_jpeg:
+                return live_jpeg
+            live_frame = getattr(camera_engine, "current_frame", None)
+            encoded = _encode_snapshot_jpeg(live_frame)
+            if encoded:
+                return encoded
+            return get_placeholder_jpeg(f"CAMERA {raw_key}", "STARTING LIVE FEED...")
+
+    if raw_key.lower().startswith(("http://", "https://", "rtsp://")):
+        frame = _capture_frame_from_backend(lambda: cv2.VideoCapture(raw_key), timeout_sec=4.0, max_reads=4)
+        encoded = _encode_snapshot_jpeg(frame)
+        if encoded:
+            return encoded
+        return get_placeholder_jpeg("MOBILE STREAM", "WAITING FOR STREAM...")
+
+    try:
+        idx_int = int(raw_key)
+    except (TypeError, ValueError):
+        return get_placeholder_jpeg("DEVICE PREVIEW", "READY TO CONNECT")
+
+    now = time.perf_counter()
+    with _device_snapshot_lock:
+        if force_refresh:
+            _device_snapshot_cache.pop(idx_int, None)
+        else:
+            cached = _device_snapshot_cache.get(idx_int)
+            if cached and (now - cached[0] < 4.0):
+                return cached[1]
+
+        cams = get_available_cameras(force_refresh=False)
+        cam_by_idx = {c.get("idx"): c for c in cams}
+        selected = cam_by_idx.get(idx_int)
+        cam_name = selected.get("raw_name", "") if selected else ""
+
+        frame = None
+        if os.name == "nt":
+            frame = _capture_frame_from_backend(lambda: cv2.VideoCapture(idx_int, cv2.CAP_MSMF), timeout_sec=5.0)
+            if frame is None:
+                dshow_idx = resolve_dshow_camera_index(cam_name) if cam_name else idx_int
+                if dshow_idx is not None:
+                    frame = _capture_frame_from_backend(lambda: cv2.VideoCapture(dshow_idx, cv2.CAP_DSHOW), timeout_sec=5.0)
+        if frame is None:
+            frame = _capture_frame_from_backend(lambda: cv2.VideoCapture(idx_int, cv2.CAP_ANY), timeout_sec=5.0)
+
+        jpeg_bytes = _encode_snapshot_jpeg(frame)
+        if jpeg_bytes:
+            _device_snapshot_cache[idx_int] = (now, jpeg_bytes)
+            return jpeg_bytes
+
+        return get_placeholder_jpeg(f"CAMERA {idx_int}", "READY TO CONNECT")
 
 
 class VideoCameraEngine:
@@ -210,7 +332,7 @@ class VideoCameraEngine:
 
     Pipeline:
     1. _camera_grabber_loop: MJPG 640x480 @ 30-60 FPS, BUFFERSIZE=1, monotonic timestamps.
-    2. _vision_inference_loop: Full-resolution (up to 640px wide) MediaPipe RunningMode.VIDEO
+    2. _vision_inference_loop: Low-latency (up to 480px wide) MediaPipe RunningMode.VIDEO
        with strictly monotonic timestamp_ms -> handedness + temporal gesture state machine ->
        normalized CursorPipeline (isotropic 1€ + VelocityCurve + 2D Kalman).
     3. _cursor_engine_loop: Dedicated 120 Hz Win32 cursor injector bridging 30 FPS vision
@@ -219,14 +341,32 @@ class VideoCameraEngine:
     """
 
     CURSOR_TICK_HZ = 120.0
-    MAX_INFER_WIDTH = 640
-    HAND_HOLDOVER_S = 0.14
+    # The CPU hand model measured ~50 ms at 640px on this machine.  480px keeps
+    # fingertip tracking accurate while restoring headroom for Chrome and other
+    # foreground apps to run without starving the cursor pipeline.
+    MAX_INFER_WIDTH = 416
+    # The preview is informational; tracking and native cursor injection take
+    # priority.  Cap expensive HUD/JPEG work so a background preview cannot steal
+    # processing time from MediaPipe.
+    PREVIEW_MAX_FPS = 12.0
+    HAND_HOLDOVER_S = 0.22
 
     def __init__(self, camera_idx=None):
         if camera_idx is None:
             camera_idx = probe_best_camera()
         self.camera_idx = camera_idx
         self.is_switching_camera = False
+        self.last_mobile_push_time = 0.0
+        # Expose an honest connection state to the Mobile Setup screen.  A URL
+        # being accepted is not the same thing as a phone camera delivering
+        # video frames, so these are deliberately separate from camera_idx.
+        self.camera_connection_state = "STARTING"
+        self.camera_connection_message = "Starting camera service"
+        self.camera_requested_source = camera_idx
+        self.camera_last_frame_monotonic = 0.0
+        self.active_camera_name = ""
+        self.active_camera_is_virtual = False
+        self.standby_frame_streak = 0
         self.cap = None
         self.cap_lock = threading.Lock()
         self.frame_condition = threading.Condition()
@@ -241,11 +381,13 @@ class VideoCameraEngine:
 
         self.screen_w, self.screen_h = self.input_ctrl.get_screen_size()
         self.cursor_pipeline = CursorPipeline(
-            min_cutoff=1.4,
-            beta=18.0,
-            d_cutoff=1.5,
-            deadzone=0.0009,
-            max_lead_s=0.018,
+            min_cutoff=0.95,
+            beta=10.5,
+            d_cutoff=1.2,
+            deadzone=0.0024,
+            # Keep lead bounded to eliminate vertical overshoot/jerking while
+            # preserving smooth 120 Hz inter-frame interpolation.
+            max_lead_s=0.055,
             holdover_s=self.HAND_HOLDOVER_S,
             aspect_ratio=float(self.screen_w) / max(1.0, float(self.screen_h)),
         )
@@ -256,6 +398,7 @@ class VideoCameraEngine:
         # Active stream clients and snapshot timing
         self.active_mjpeg_clients = 0
         self.last_snapshot_time = 0.0
+        self.next_preview_time = 0.0
 
         # Master Tracking States
         self.is_running = True
@@ -354,9 +497,13 @@ class VideoCameraEngine:
                     ),
                     running_mode=vision.RunningMode.VIDEO,
                     num_hands=2,
-                    min_hand_detection_confidence=0.45,
-                    min_hand_presence_confidence=0.45,
-                    min_tracking_confidence=0.45,
+                    # Phone-camera feeds can be more compressed or brightly lit
+                    # than a direct webcam.  A slightly more forgiving entry
+                    # threshold gets the first hand lock reliably; temporal
+                    # gesture filtering still prevents accidental actions.
+                    min_hand_detection_confidence=0.38,
+                    min_hand_presence_confidence=0.38,
+                    min_tracking_confidence=0.35,
                 )
                 landmarker = vision.HandLandmarker.create_from_options(gpu_opts)
                 self.active_delegate = "GPU"
@@ -371,9 +518,9 @@ class VideoCameraEngine:
             base_options=base_options,
             running_mode=vision.RunningMode.VIDEO,
             num_hands=2,
-            min_hand_detection_confidence=0.45,
-            min_hand_presence_confidence=0.45,
-            min_tracking_confidence=0.45,
+            min_hand_detection_confidence=0.38,
+            min_hand_presence_confidence=0.38,
+            min_tracking_confidence=0.38,
         )
         self.active_delegate = "CPU"
         return vision.HandLandmarker.create_from_options(options)
@@ -419,7 +566,21 @@ class VideoCameraEngine:
                 cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
             except Exception:
                 pass
-        # For MSMF: leave defaults intact — it already delivers 640x480@30fps cleanly.
+        elif is_msmf:
+            # Safe post-first-read MSMF tuning: keep driver queue at 1 frame and
+            # request 30 FPS so webcams (like Logi C310) don't lock at 5 FPS.
+            try:
+                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            except Exception:
+                pass
+            try:
+                cap.set(cv2.CAP_PROP_FPS, 30)
+            except Exception:
+                pass
+            try:
+                cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)
+            except Exception:
+                pass
 
         actual_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 640)
         actual_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 480)
@@ -429,8 +590,64 @@ class VideoCameraEngine:
         self.camera_negotiated_info = f"{actual_w}x{actual_h}@{actual_fps:.0f}fps ({fourcc_str or 'RAW'})"
         print(f"[ServerApp] Negotiated capture format: {self.camera_negotiated_info}")
 
+    def _open_local_capture(self, idx, cam_name=""):
+        """
+        Opens a local/virtual camera by Media Foundation index first, and only
+        falls back to DirectShow using the name-matched DSHOW index so mismatched
+        driver orders never open the wrong camera.
+
+        Every backend attempt runs on a daemon worker with an 8s timeout: a
+        wedged webcam driver can hang a VideoCapture call forever, and doing
+        that on the app thread created an unkillable zombie holding the ports
+        and the camera. Now a hung attempt is abandoned, the next backend is
+        tried, and the app stays responsive and killable.
+        """
+        def _attempt(open_fn, is_msmf):
+            box = {}
+
+            def _worker():
+                try:
+                    cap = open_fn()
+                    if cap is not None and cap.isOpened():
+                        ret, first_frame = cap.read()
+                        if ret:
+                            self._configure_capture(cap, is_network_stream=False, is_msmf=is_msmf)
+                            box["ok"] = (cap, first_frame)
+                            return
+                        cap.release()
+                except Exception:
+                    pass
+
+            t = threading.Thread(target=_worker, daemon=True)
+            t.start()
+            t.join(8.0)
+            if t.is_alive():
+                print("[ServerApp] Camera open timed out (8s) - abandoning this backend")
+                return None, None
+            return box.get("ok", (None, None))
+
+        cap, first_frame = _attempt(lambda: cv2.VideoCapture(idx, cv2.CAP_MSMF), True)
+        if cap is not None:
+            return cap, first_frame
+
+        dshow_idx = resolve_dshow_camera_index(cam_name) if cam_name else idx
+        if dshow_idx is not None:
+            cap, first_frame = _attempt(lambda: cv2.VideoCapture(dshow_idx, cv2.CAP_DSHOW), False)
+            if cap is not None:
+                return cap, first_frame
+
+        cap, first_frame = _attempt(lambda: cv2.VideoCapture(idx), False)
+        if cap is not None:
+            return cap, first_frame
+
+        return None, None
+
     def _open_camera(self, target):
         self.is_switching_camera = True
+        self.camera_requested_source = target
+        self.camera_connection_state = "CONNECTING"
+        self.camera_connection_message = "Opening camera source…"
+        self.standby_frame_streak = 0
         time.sleep(0.04)
 
         with self.cap_lock:
@@ -448,65 +665,107 @@ class VideoCameraEngine:
             print(f"[ServerApp] Opening Camera Source: {target} (is_network_stream={is_network_stream})...")
 
             cap = None
+            first_frame = None
+            cam_name = "Mobile IP Stream" if is_network_stream else ""
+            is_virtual = is_network_stream
+
             if is_network_stream:
-                cap = cv2.VideoCapture(target)
+                box = {}
+
+                def _net_worker():
+                    try:
+                        box["cap"] = cv2.VideoCapture(target)
+                    except Exception:
+                        pass
+
+                t = threading.Thread(target=_net_worker, daemon=True)
+                t.start()
+                t.join(10.0)
+                if t.is_alive():
+                    print("[ServerApp] Network stream open timed out (10s)")
+                cap = box.get("cap")
             else:
                 try:
                     idx = int(target)
                 except Exception:
                     idx = 0
 
-                # Try MSMF first (HW_TRANSFORMS=0 is set at module level): read a frame
-                # BEFORE any cap.set() calls to avoid ReadSample() error -1072875772.
-                # Fall back to DSHOW with MJPG if MSMF fails or gives 0 frames.
-                for backend, use_msmf in (
-                    (cv2.CAP_MSMF, True),
-                    (cv2.CAP_DSHOW, False),
-                    (None, False),
-                ):
-                    cap = cv2.VideoCapture(idx) if backend is None else cv2.VideoCapture(idx, backend)
-                    if cap is None or not cap.isOpened():
-                        cap = None
-                        continue
-                    # For MSMF: read first to let driver negotiate, then log format
-                    ret, _ = cap.read()
-                    if not ret:
-                        cap.release()
-                        cap = None
-                        continue
-                    self._configure_capture(cap, is_network_stream=False, is_msmf=use_msmf)
-                    break
+                cams = get_available_cameras()
+                cam_by_idx = {c.get("idx"): c for c in cams}
+                selected = cam_by_idx.get(idx)
+                cam_name = selected.get("raw_name", f"Camera {idx}") if selected else f"Camera {idx}"
+                is_virtual = bool(selected.get("is_mobile_virtual")) if selected else is_virtual_camera_name(cam_name)
+
+                cap, first_frame = self._open_local_capture(idx, cam_name=cam_name)
 
                 if (cap is None or not cap.isOpened()) and idx != 0:
-                    print(f"[ServerApp] Camera {idx} failed to open. Trying fallback Camera 0...")
-                    for backend, use_msmf in (
-                        (cv2.CAP_MSMF, True),
-                        (cv2.CAP_DSHOW, False),
-                        (None, False),
-                    ):
-                        cap = cv2.VideoCapture(0) if backend is None else cv2.VideoCapture(0, backend)
-                        if cap is None or not cap.isOpened():
-                            cap = None
-                            continue
-                        ret, _ = cap.read()
-                        if not ret:
-                            cap.release()
-                            cap = None
-                            continue
-                        self._configure_capture(cap, is_network_stream=False, is_msmf=use_msmf)
+                    print(f"[ServerApp] Camera {idx} ({cam_name}) failed to open. Trying fallback Camera 0...")
+                    fb = cam_by_idx.get(0)
+                    fb_name = fb.get("raw_name", "Camera 0") if fb else "Camera 0"
+                    cap, first_frame = self._open_local_capture(0, cam_name=fb_name)
+                    if cap is not None and cap.isOpened():
                         target = 0
-                        break
+                        cam_name = fb_name
+                        is_virtual = bool(fb.get("is_mobile_virtual")) if fb else is_virtual_camera_name(fb_name)
+
             if is_network_stream and cap is not None and cap.isOpened():
                 self._configure_capture(cap, is_network_stream=True, is_msmf=False)
+                # A surprising number of phone apps accept a connection before
+                # their video endpoint is ready.  Read a frame here so the UI
+                # only reports success once the chosen URL is actually usable.
+                deadline = time.perf_counter() + 4.0
+                while time.perf_counter() < deadline:
+                    ret, first_frame = cap.read()
+                    if ret and first_frame is not None:
+                        break
+                    time.sleep(0.08)
+                if first_frame is None:
+                    try:
+                        cap.release()
+                    except Exception:
+                        pass
+                    cap = None
+                    hint = probe_network_stream_hint(target)
+                    self.camera_connection_state = "ERROR"
+                    self.camera_connection_message = hint or "No video arrived from the phone URL"
+            elif is_network_stream and (cap is None or not cap.isOpened()):
+                hint = probe_network_stream_hint(target)
+                if hint:
+                    self.camera_connection_message = hint
 
             self.cap = cap
             self.camera_idx = target
+            self.active_camera_name = cam_name
+            self.active_camera_is_virtual = is_virtual
             self.is_switching_camera = False
-            save_camera_config(target)
-            print(f"[ServerApp] Camera Source '{target}' ACTIVE ({self.camera_negotiated_info})")
+            if cap is not None and cap.isOpened():
+                save_camera_config(target)
+                if first_frame is not None:
+                    captured_at = time.perf_counter()
+                    with self.frame_grab_lock:
+                        self.latest_raw_frame = first_frame
+                        self.latest_raw_time = captured_at
+                        self.latest_raw_epoch_ms = time.time() * 1000.0
+                        self.latest_raw_seq += 1
+                    self.camera_last_frame_monotonic = captured_at
+                if is_virtual and first_frame is not None and is_virtual_camera_standby_frame(first_frame):
+                    self.standby_frame_streak = 1
+                    self.camera_connection_state = "STANDBY"
+                    self.camera_connection_message = (
+                        f"{cam_name or 'DroidCam Video'} is in standby — click 'Start Virtual Camera' inside the DroidCam PC app"
+                    )
+                else:
+                    self.camera_connection_state = "LIVE"
+                    self.camera_connection_message = "Video frames are arriving"
+                print(f"[ServerApp] Camera Source '{target}' ({cam_name}) ACTIVE ({self.camera_negotiated_info})")
+            else:
+                self.camera_connection_state = "ERROR"
+                if not self.camera_connection_message.startswith(("No video", "DroidCam", "This DroidCam", "The phone URL")):
+                    self.camera_connection_message = "Camera could not be opened"
+                print(f"[ServerApp] Camera Source '{target}' FAILED to open")
 
-    def set_camera(self, target):
-        if target != self.camera_idx:
+    def set_camera(self, target, force=False):
+        if force or target != self.camera_idx or self.camera_connection_state in ("ERROR", "NO_SIGNAL"):
             t = threading.Thread(target=self._open_camera, args=(target,), daemon=True)
             t.start()
 
@@ -653,7 +912,16 @@ class VideoCameraEngine:
             return False
         return (g in ("POINT", "DRAG", "FIST_DRAG", "PINCH_INDEX", "PINCH_MIDDLE")) or (mapped == "MOVE_CURSOR")
 
-    def _process_frame_vision(self, landmarks_list, handedness_list, w, h, zone_box, now):
+    def _process_frame_vision(
+        self,
+        landmarks_list,
+        handedness_list,
+        w,
+        h,
+        zone_box,
+        now,
+        capture_time=None,
+    ):
         """
         Processes MediaPipe VIDEO-mode landmarks for the current frame:
         - Handedness-aware dual-hand gesture state machine
@@ -770,12 +1038,18 @@ class VideoCameraEngine:
                 freeze_anchor = bool(cursor_hand.get("anchor_locked", False))
                 approach_damping = float(cursor_hand.get("approach_damping", 0.0))
 
+                # Landmark positions belong to the captured frame, while ``now``
+                # is when that result reached the cursor.  Passing both lets the
+                # predictor compensate for measured camera/inference delay instead
+                # of pausing between webcam frames.
+                sample_time = now if capture_time is None else float(capture_time)
                 with self.cursor_lock:
                     self.cursor_pipeline.ingest_vision_sample(
                         raw_tx,
                         raw_ty,
                         zone_box,
-                        timestamp=now,
+                        timestamp=sample_time,
+                        arrival_timestamp=now,
                         freeze_anchor=freeze_anchor,
                         damping_factor=approach_damping,
                     )
@@ -816,12 +1090,33 @@ class VideoCameraEngine:
         except Exception as exc:
             self._log_error("process_frame_vision", exc)
 
+    def push_mobile_frame(self, frame):
+        """Inject a frame pushed directly from the SSJ HoloMotion Android APK."""
+        if frame is None:
+            return
+        cap_ts = time.perf_counter()
+        cap_epoch_ms = time.time() * 1000.0
+        self.last_mobile_push_time = cap_ts
+        with self.frame_grab_lock:
+            self.latest_raw_frame = frame
+            self.latest_raw_time = cap_ts
+            self.latest_raw_epoch_ms = cap_epoch_ms
+            self.latest_raw_seq += 1
+        self.camera_last_frame_monotonic = cap_ts
+        self.standby_frame_streak = 0
+        self.camera_connection_state = "STREAMING"
+        self.camera_connection_message = "Direct Mobile Camera (SSJ APK)"
+
     def _camera_grabber_loop(self):
         """Continuously pulls frames from hardware camera keeping OS buffer 100% fresh."""
         while self.is_running:
             try:
                 if getattr(self, 'is_switching_camera', False):
                     time.sleep(0.015)
+                    continue
+
+                if (time.perf_counter() - getattr(self, 'last_mobile_push_time', 0.0)) < 1.5:
+                    time.sleep(0.02)
                     continue
 
                 with self.cap_lock:
@@ -839,6 +1134,21 @@ class VideoCameraEngine:
                         self.latest_raw_time = cap_ts
                         self.latest_raw_epoch_ms = cap_epoch_ms
                         self.latest_raw_seq += 1
+                    self.camera_last_frame_monotonic = cap_ts
+                    if self.active_camera_is_virtual and is_virtual_camera_standby_frame(frame):
+                        self.standby_frame_streak += 1
+                    else:
+                        self.standby_frame_streak = 0
+
+                    if self.active_camera_is_virtual and self.standby_frame_streak >= 8:
+                        self.camera_connection_state = "STANDBY"
+                        self.camera_connection_message = (
+                            f"{self.active_camera_name or 'DroidCam Video'} is in standby — "
+                            "click 'Start Virtual Camera' inside the DroidCam PC app"
+                        )
+                    else:
+                        self.camera_connection_state = "LIVE"
+                        self.camera_connection_message = "Video frames are arriving"
                 else:
                     time.sleep(0.004)
             except Exception as exc:
@@ -903,7 +1213,7 @@ class VideoCameraEngine:
     def _vision_inference_loop(self):
         """
         Dedicated MediaPipe RunningMode.VIDEO Inference Thread.
-        Preserves full 640px width fidelity (no destructive 320x240 downscale)
+        Uses a 480px inference cap for stable tracking under normal desktop load
         and passes strictly monotonic timestamps to detect_for_video().
         """
         try:
@@ -951,14 +1261,24 @@ class VideoCameraEngine:
                     self.vision_input_dims = (w, h)
                     self.vision_input_zone = zone_box
 
-                # Preserve full 640x480 resolution; only scale down if camera exceeds 640px wide
-                if w > self.MAX_INFER_WIDTH:
-                    scale = self.MAX_INFER_WIDTH / float(w)
-                    infer_w = self.MAX_INFER_WIDTH
+                # Adaptive inference width: keep CPU inference fast (~15-25ms)
+                # so MediaPipe stays responsive at 25-30+ FPS under load.
+                infer_limit = self.MAX_INFER_WIDTH
+                if self.active_delegate == "CPU" and self.inference_ms > 32.0:
+                    infer_limit = 320
+                if w > infer_limit:
+                    scale = infer_limit / float(w)
+                    infer_w = infer_limit
                     infer_h = max(1, int(round(h * scale)))
-                    infer_frame = cv2.resize(frame, (infer_w, infer_h), interpolation=cv2.INTER_AREA)
+                    infer_frame = cv2.resize(frame, (infer_w, infer_h), interpolation=cv2.INTER_LINEAR)
                 else:
                     infer_frame = frame
+
+                # Automatic shadow-lift for inference-only frame only when the scene
+                # is actually dark (mean luminance < 95) and no hand is locked.
+                if self.hand_count == 0 and self.brightness_boost <= 1.05:
+                    if float(infer_frame[::8, ::8].mean()) < 95.0:
+                        infer_frame = cv2.convertScaleAbs(infer_frame, alpha=1.22, beta=16)
 
                 rgb_infer = cv2.cvtColor(infer_frame, cv2.COLOR_BGR2RGB)
                 mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_infer)
@@ -977,7 +1297,18 @@ class VideoCameraEngine:
                 landmarks_list = result.hand_landmarks if result and result.hand_landmarks else []
                 handedness_list = result.handedness if result and result.handedness else []
 
-                self._process_frame_vision(landmarks_list, handedness_list, w, h, zone_box, t_infer_end)
+                # Keep gesture timing on the real inference clock, but attach the
+                # original camera capture time to the resulting hand samples for
+                # latency-compensated cursor prediction.
+                self._process_frame_vision(
+                    landmarks_list,
+                    handedness_list,
+                    w,
+                    h,
+                    zone_box,
+                    t_infer_end,
+                    capture_time=cap_time,
+                )
 
                 # Update exponential moving averages for latency & vision FPS telemetry
                 t_done = time.perf_counter()
@@ -1012,6 +1343,11 @@ class VideoCameraEngine:
         while self.is_running:
             try:
                 now = time.perf_counter()
+                if now < self.next_preview_time:
+                    time.sleep(min(0.010, self.next_preview_time - now))
+                    continue
+                self.next_preview_time = now + (1.0 / self.PREVIEW_MAX_FPS)
+
                 if self.active_mjpeg_clients <= 0 and (now - self.last_snapshot_time < 0.25):
                     time.sleep(0.015)
                     continue
@@ -1093,6 +1429,15 @@ class VideoCameraEngine:
                     pill_gesture = active_gesture.split(": ", 1)[-1] if ": " in active_gesture else active_gesture
                     self.hud.draw_bottom_pill(frame, pill_gesture, action_desc)
 
+                if self.camera_connection_state == "STANDBY" and self.active_camera_is_virtual:
+                    overlay = frame.copy()
+                    cv2.rectangle(overlay, (0, 0), (w, h), (14, 8, 36), -1)
+                    cv2.addWeighted(overlay, 0.72, frame, 0.28, 0, frame)
+                    cv2.putText(frame, "DROIDCAM VIRTUAL CAMERA STANDBY", (max(20, w // 2 - 230), h // 2 - 14),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.72, (0, 220, 255), 2, cv2.LINE_AA)
+                    cv2.putText(frame, "Open DroidCam PC Client -> Click 'Start Virtual Camera'", (max(20, w // 2 - 235), h // 2 + 22),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.50, (255, 255, 255), 1, cv2.LINE_AA)
+
                 _, jpeg_buf = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 65])
                 with self.frame_condition:
                     self.current_frame_jpeg = jpeg_buf.tobytes()
@@ -1111,6 +1456,14 @@ class VideoCameraEngine:
             if (self.tracking_active and self.last_processed_frame_epoch_ms > 0.0)
             else None
         )
+        camera_age_ms = (
+            round((time.perf_counter() - self.camera_last_frame_monotonic) * 1000.0, 1)
+            if self.camera_last_frame_monotonic > 0.0 else None
+        )
+        camera_state = self.camera_connection_state
+        if camera_state in ("LIVE", "STREAMING") and camera_age_ms is not None and camera_age_ms > 1800:
+            camera_state = "NO_SIGNAL"
+        active_app = self.input_ctrl.get_foreground_app()
         return {
             "active_gesture": self.active_gesture,
             "action_desc": self.action_desc,
@@ -1140,6 +1493,12 @@ class VideoCameraEngine:
             "sensitivity": round(self.sensitivity, 2),
             "brightness_boost": round(self.brightness_boost, 2),
             "camera_idx": self.camera_idx,
+            "active_camera_name": self.active_camera_name,
+            "active_camera_is_virtual": self.active_camera_is_virtual,
+            "camera_requested_source": str(self.camera_requested_source),
+            "camera_connection_state": camera_state,
+            "camera_connection_message": self.camera_connection_message,
+            "camera_frame_age_ms": camera_age_ms,
             "is_dragging": self.input_ctrl.is_dragging,
             "mirror_feed": self.mirror_feed,
             "sound_enabled": self.input_ctrl.sound_player.enabled,
@@ -1148,6 +1507,7 @@ class VideoCameraEngine:
             "secondary_hand": self.secondary_hand_info,
             "gesture_mappings": gesture_config.config,
             "visual_theme": self.hud.visual_theme,
+            "active_app": active_app,
         }
 
 
@@ -1182,10 +1542,52 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             ]
             lib_path = next((p for p in lib_candidates if os.path.exists(p)), lib_candidates[0])
             self._serve_file(lib_path, "application/javascript; charset=utf-8")
+        elif path in ("/mobile", "/SSJ_HoloMotion_Mobile.html"):
+            if os.path.exists(MOBILE_HTML_PATH):
+                self._serve_file(MOBILE_HTML_PATH, "text/html; charset=utf-8")
+            else:
+                self.send_error(404, "Mobile Page Not Found")
+        elif path == "/SSJ_HoloMotion.apk":
+            apk_candidates = [
+                os.path.join(os.path.dirname(BASE_DIR), "SSJ_HoloMotion.apk"),
+                os.path.join(BASE_DIR, "SSJ_HoloMotion.apk"),
+            ]
+            apk_path = next((p for p in apk_candidates if os.path.exists(p)), None)
+            if apk_path:
+                self._serve_file(apk_path, "application/vnd.android.package-archive")
+            else:
+                self.send_error(404, "APK Not Found")
         elif path == "/video_feed":
             self._serve_mjpeg()
+        elif path == "/desktop_feed":
+            self._serve_desktop_mjpeg()
+        elif path == "/api/desktop_info":
+            ctrl = _get_input_ctrl()
+            sw, sh = ctrl.get_screen_size()
+            vx, vy, vw, vh = ctrl.get_virtual_screen_bounds()
+            self._serve_json({
+                "width": vw,
+                "height": vh,
+                "primary_width": sw,
+                "primary_height": sh,
+                "virtual_bounds": {"x": vx, "y": vy, "width": vw, "height": vh},
+                "port": PORT,
+                "ips": _get_local_ips(),
+                "active_app": ctrl.get_foreground_app(),
+                "mobile_camera_active": bool(
+                    camera_engine is not None
+                    and (time.perf_counter() - getattr(camera_engine, "last_mobile_push_time", 0.0)) < 1.5
+                ),
+            })
+        elif path == "/api/active_app":
+            ctrl = _get_input_ctrl()
+            self._serve_json({"success": True, **ctrl.get_foreground_app()})
+        elif path == "/api/usb_phones":
+            auto_rev = query.get("reverse", ["1"])[0].lower() in ("1", "true", "yes")
+            self._serve_json({"success": True, **discover_adb_usb_devices(auto_reverse=auto_rev, port=PORT)})
         elif path == "/api/status":
             if camera_engine is None:
+                cfg_cam = load_camera_config().get("camera_idx", 0)
                 self._serve_json({
                     "active_gesture": "STARTING...",
                     "action_desc": "Connecting webcam...",
@@ -1196,7 +1598,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     "mouse_control_enabled": True,
                     "sensitivity": 1.25,
                     "brightness_boost": 1.0,
-                    "camera_idx": 0,
+                    "camera_idx": cfg_cam,
                     "is_dragging": False,
                     "mirror_feed": True,
                     "sound_enabled": True,
@@ -1244,7 +1646,10 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 self._serve_json({"success": False, "mirror_feed": True})
 
         elif path == "/api/toggle_visual_theme":
-            themes = ("DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "BLACK_PANTHER", "CYBERPUNK")
+            themes = (
+                "DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "BLACK_PANTHER", "CYBERPUNK",
+                "HARRY_POTTER", "FLASH", "BATMAN", "THOR", "SUPERMAN",
+            )
             if camera_engine is not None:
                 cur = getattr(camera_engine.hud, "visual_theme", "DOCTOR_STRANGE")
                 idx = themes.index(cur) if cur in themes else 0
@@ -1254,7 +1659,10 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 self._serve_json({"success": False, "visual_theme": "DOCTOR_STRANGE"})
 
         elif path == "/api/set_visual_theme":
-            themes = ("DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "BLACK_PANTHER", "CYBERPUNK")
+            themes = (
+                "DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "BLACK_PANTHER", "CYBERPUNK",
+                "HARRY_POTTER", "FLASH", "BATMAN", "THOR", "SUPERMAN",
+            )
             req_theme = str(query.get("theme", ["DOCTOR_STRANGE"])[0]).upper().strip()
             resolved = req_theme if req_theme in themes else "DOCTOR_STRANGE"
             if camera_engine is not None:
@@ -1263,13 +1671,23 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             else:
                 self._serve_json({"success": False, "visual_theme": resolved})
 
-        elif path == "/api/set_camera":
+        elif path in ("/api/set_camera", "/api/reconnect_camera"):
             target = query.get("url", [None])[0] or query.get("target", [None])[0] or query.get("idx", [0])[0]
+            force = (
+                path == "/api/reconnect_camera"
+                or query.get("force", ["0"])[0] in ("1", "true", "yes")
+                or query.get("reconnect", ["0"])[0] in ("1", "true", "yes")
+            )
             if isinstance(target, str) and target.isdigit():
                 target = int(target)
+            with _device_snapshot_lock:
+                if isinstance(target, int):
+                    _device_snapshot_cache.pop(target, None)
+                else:
+                    _device_snapshot_cache.clear()
             if camera_engine is not None:
-                camera_engine.set_camera(target)
-            self._serve_json({"success": True, "camera_source": str(target)})
+                camera_engine.set_camera(target, force=force)
+            self._serve_json({"success": True, "camera_source": str(target), "reconnected": force})
 
         elif path == "/api/get_camera_config":
             self._serve_json(load_camera_config())
@@ -1277,13 +1695,79 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         elif path == "/api/cameras":
             refresh = query.get("refresh", ["0"])[0] == "1"
             cams = get_available_cameras(force_refresh=refresh)
-            active = camera_engine.camera_idx if camera_engine else 0
+            active = camera_engine.camera_idx if camera_engine else load_camera_config().get("camera_idx", 0)
             cfg = load_camera_config()
             self._serve_json({
                 "cameras": cams,
                 "active": active,
                 "config": cfg
             })
+
+        elif path == "/api/devices":
+            refresh = query.get("refresh", ["0"])[0] == "1"
+            cams = get_available_cameras(force_refresh=refresh)
+            active = camera_engine.camera_idx if camera_engine else load_camera_config().get("camera_idx", 0)
+            cfg = load_camera_config()
+            usb_info = discover_adb_usb_devices(auto_reverse=False, port=PORT)
+            devices = []
+            for c in cams:
+                c_idx = c.get("idx")
+                c_name = c.get("name", f"Camera {c_idx}")
+                is_active = str(active) == str(c_idx)
+                is_virtual = bool(c.get("is_virtual") or is_virtual_camera_name(c_name))
+                devices.append({
+                    "id": f"cam_{c_idx}",
+                    "idx": c_idx,
+                    "name": c_name,
+                    "type": "virtual" if is_virtual else "webcam",
+                    "active": is_active,
+                    "status": "LIVE" if is_active else "READY",
+                    "fps": round(float(getattr(camera_engine, "fps", 30.0)), 1) if (is_active and camera_engine) else None,
+                    "image_url": "/video_feed" if is_active else f"/api/device_snapshot?idx={c_idx}",
+                    "snapshot_url": f"/api/device_snapshot?idx={c_idx}",
+                })
+            mobile_active = bool(
+                camera_engine is not None
+                and (time.perf_counter() - getattr(camera_engine, "last_mobile_push_time", 0.0)) < 5.0
+            )
+            is_network_active = isinstance(active, str) and active.lower().startswith(("http://", "https://", "rtsp://"))
+            if mobile_active or is_network_active:
+                stream_target = active if is_network_active else "mobile_stream"
+                devices.append({
+                    "id": "mobile_stream",
+                    "idx": stream_target,
+                    "name": "📱 Mobile / IP Camera Stream" if not is_network_active else f"📱 Mobile Stream ({active})",
+                    "type": "mobile",
+                    "active": True,
+                    "status": "LIVE",
+                    "fps": round(float(getattr(camera_engine, "fps", 30.0)), 1) if camera_engine else None,
+                    "image_url": "/video_feed",
+                    "snapshot_url": f"/api/device_snapshot?idx={urllib.parse.quote(str(stream_target), safe='')}",
+                })
+            self._serve_json({
+                "success": True,
+                "active": active,
+                "devices": devices,
+                "usb_phones": usb_info.get("devices", []),
+                "adb_available": usb_info.get("adb_available", False),
+                "mobile_camera_active": mobile_active,
+                "config": cfg,
+            })
+
+        elif path == "/api/device_snapshot":
+            cam_idx = query.get("idx", ["0"])[0]
+            force = query.get("refresh", ["0"])[0] == "1"
+            jpeg_bytes = capture_device_snapshot_jpeg(cam_idx, force_refresh=force)
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+                self.send_header("Content-Length", str(len(jpeg_bytes)))
+                self.end_headers()
+                self.wfile.write(jpeg_bytes)
+            except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, OSError):
+                pass
 
         elif path == "/api/set_sensitivity":
             val = float(query.get("val", [1.25])[0])
@@ -1363,6 +1847,88 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404, "File Not Found")
 
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except Exception:
+            length = 0
+        body = self.rfile.read(length) if length > 0 else b""
+
+        if path == "/api/mobile_camera_frame":
+            if camera_engine is None:
+                self._serve_json({"success": False, "error": "Camera engine initializing"})
+                return
+            arr = np.frombuffer(body, dtype=np.uint8)
+            frame = cv2.imdecode(arr, cv2.IMREAD_COLOR) if arr.size > 0 else None
+            if frame is None:
+                self._serve_json({"success": False, "error": "Invalid JPEG frame"})
+                return
+            camera_engine.push_mobile_frame(frame)
+            self._serve_json({"success": True})
+            return
+
+        if path == "/api/remote_input":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"})
+                return
+
+            ctrl = _get_input_ctrl()
+            vx, vy, vw, vh = ctrl.get_virtual_screen_bounds()
+            ev_type = str(data.get("type", "")).lower()
+
+            if ev_type == "move_rel":
+                dx = float(data.get("dx", 0.0))
+                dy = float(data.get("dy", 0.0))
+                cx, cy = ctrl.get_cursor_pos()
+                nx = max(vx, min(vx + vw - 1, int(round(cx + dx))))
+                ny = max(vy, min(vy + vh - 1, int(round(cy + dy))))
+                ctrl.move_to(nx, ny, force=True)
+            elif ev_type == "move_abs":
+                nx_norm = max(0.0, min(1.0, float(data.get("nx", 0.5))))
+                ny_norm = max(0.0, min(1.0, float(data.get("ny", 0.5))))
+                ctrl.move_to(
+                    vx + int(round(nx_norm * max(1, vw - 1))),
+                    vy + int(round(ny_norm * max(1, vh - 1))),
+                    force=True,
+                )
+            elif ev_type == "click":
+                btn = str(data.get("button", "left")).lower()
+                if btn == "right":
+                    ctrl.right_click()
+                elif btn == "double":
+                    ctrl.double_click()
+                else:
+                    ctrl.left_click()
+            elif ev_type == "drag":
+                state = str(data.get("state", "end")).lower()
+                if state == "start":
+                    ctrl.start_drag()
+                else:
+                    ctrl.end_drag()
+            elif ev_type == "scroll":
+                steps = int(round(float(data.get("dy", 0.0))))
+                if steps != 0:
+                    ctrl.scroll(steps)
+            else:
+                self._serve_json({"success": False, "error": f"Unknown event type: {ev_type}"})
+                return
+
+            self._serve_json({"success": True})
+            return
+
+        self.send_error(404, "Not Found")
+
     def do_HEAD(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
@@ -1383,6 +1949,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", content_type)
             self.send_header("Access-Control-Allow-Origin", "*")
+            if content_type.startswith("text/html"):
+                self.send_header("Cache-Control", "no-store, must-revalidate")
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
             self.wfile.write(content)
@@ -1469,6 +2037,54 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             if client_registered and camera_engine is not None:
                 camera_engine.active_mjpeg_clients = max(0, camera_engine.active_mjpeg_clients - 1)
 
+    def _serve_desktop_mjpeg(self):
+        """Stream live Windows desktop screen to the SSJ HoloMotion Mobile APK."""
+        if ImageGrab is None:
+            self.send_error(500, "PIL.ImageGrab unavailable")
+            return
+        try:
+            try:
+                self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except Exception:
+                pass
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-cache, private, no-store, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
+            self.end_headers()
+
+            ctrl = _get_input_ctrl()
+            while True:
+                t0 = time.perf_counter()
+                try:
+                    ensure_desktop_attached()
+                    img = ImageGrab.grab()
+                    # Draw a crisp cursor indicator so mobile user sees pointer position
+                    cx, cy = ctrl.get_cursor_pos()
+                    sw, sh = img.size
+                    frame_bgr = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+                    if 0 <= cx < sw and 0 <= cy < sh:
+                        cv2.circle(frame_bgr, (cx, cy), 10, (180, 90, 255), 3, cv2.LINE_AA)
+                        cv2.circle(frame_bgr, (cx, cy), 4, (255, 255, 255), -1, cv2.LINE_AA)
+                    if sw > 960:
+                        scale = 960.0 / float(sw)
+                        frame_bgr = cv2.resize(frame_bgr, (960, max(1, int(sh * scale))), interpolation=cv2.INTER_AREA)
+                    ok, buf = cv2.imencode(".jpg", frame_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 58])
+                    jpg = buf.tobytes() if ok else get_placeholder_jpeg("DESKTOP STREAM", "ENCODING FRAME...")
+                except Exception:
+                    jpg = get_placeholder_jpeg("DESKTOP STREAM", "WAITING FOR INTERACTIVE DESKTOP...")
+                header = f"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpg)}\r\n\r\n".encode("utf-8")
+                self.wfile.write(header + jpg + b"\r\n")
+                elapsed = time.perf_counter() - t0
+                if elapsed < 0.045:
+                    time.sleep(0.045 - elapsed)
+        except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, OSError):
+            return
+        except Exception:
+            return
+
 
 class SilentThreadingHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
@@ -1502,9 +2118,11 @@ def start_server():
     print("  SSJ HOLOMOTION PRO - FULL STUDIO SERVER")
     print("="*65)
 
-    server_address = ('127.0.0.1', PORT)
+    server_address = ('0.0.0.0', PORT)
     httpd = SilentThreadingHTTPServer(server_address, StudioRequestHandler)
-    print(f"\n [READY] Threaded Server listening at http://127.0.0.1:{PORT}")
+    ips = _get_local_ips()
+    ip_hint = f" | LAN: http://{ips[0]}:{PORT}" if ips else ""
+    print(f"\n [READY] Threaded Server listening at http://127.0.0.1:{PORT}{ip_hint}")
 
     cam_thread = threading.Thread(target=_init_camera_async, daemon=True)
     cam_thread.start()

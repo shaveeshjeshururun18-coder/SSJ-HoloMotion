@@ -15,6 +15,7 @@ Improvements:
 import atexit
 import ctypes
 from ctypes import wintypes
+import os
 import queue
 import sys
 import threading
@@ -585,3 +586,64 @@ class InputController:
     def toggle_sound(self):
         self.sound_player.enabled = not self.sound_player.enabled
         return self.sound_player.enabled
+
+    @staticmethod
+    def classify_app_category(process_name, title=""):
+        """Classify a foreground Windows application into a gesture-profile category."""
+        proc = (process_name or "").strip().lower()
+        ttl = (title or "").strip().lower()
+        if any(k in proc for k in ("chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc")):
+            return "browser"
+        if any(k in proc for k in ("powerpnt", "soffice", "acrobat", "acrord32", "foxit", "sumatrapdf")) or "powerpoint" in ttl:
+            return "presentation"
+        if any(k in proc for k in ("vlc", "spotify", "mpc-hc", "potplayer", "wmplayer", "itunes", "music")):
+            return "media"
+        if any(k in proc for k in ("photoshop", "blender", "figma", "illustrator", "premiere", "afterfx", "krita", "gimp")):
+            return "creative"
+        if any(k in proc for k in ("code", "devenv", "pycharm", "idea64", "notepad", "sublime_text", "cursor", "windsurf")):
+            return "editor"
+        if any(k in proc for k in ("explorer", "searchhost", "shellexperiencehost", "taskmgr", "cmd", "powershell", "windowsterminal")):
+            return "system"
+        return "other"
+
+    def get_foreground_app(self):
+        """Return active foreground window process, title, PID, and software category."""
+        fallback = {"process": "", "title": "", "pid": 0, "category": "other"}
+        if not IS_WINDOWS or self._user32 is None:
+            return fallback
+        try:
+            hwnd = self._user32.GetForegroundWindow()
+            if not hwnd:
+                return fallback
+
+            length = int(self._user32.GetWindowTextLengthW(hwnd))
+            title = ""
+            if length > 0:
+                buf = ctypes.create_unicode_buffer(length + 1)
+                self._user32.GetWindowTextW(hwnd, buf, length + 1)
+                title = buf.value.strip()
+
+            pid = wintypes.DWORD(0)
+            self._user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            proc_name = ""
+            if pid.value:
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                # PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                h_proc = kernel32.OpenProcess(0x1000, False, pid.value)
+                if h_proc:
+                    try:
+                        p_buf = ctypes.create_unicode_buffer(512)
+                        p_len = wintypes.DWORD(512)
+                        if kernel32.QueryFullProcessImageNameW(h_proc, 0, p_buf, ctypes.byref(p_len)):
+                            proc_name = os.path.basename(p_buf.value)
+                    finally:
+                        kernel32.CloseHandle(h_proc)
+
+            return {
+                "process": proc_name,
+                "title": title,
+                "pid": int(pid.value),
+                "category": self.classify_app_category(proc_name, title),
+            }
+        except Exception:
+            return fallback

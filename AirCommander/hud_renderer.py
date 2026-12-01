@@ -18,7 +18,7 @@ class ModernHUDRenderer:
     Supports Doctor Strange Eldritch Tao Mandalas and Cyberpunk Neon telemetry.
     """
     def __init__(self):
-        # Active Visual Theme: "DOCTOR_STRANGE" | "SPIDER_MAN" | "IRON_MAN" | "CYBERPUNK"
+        # Active Visual Theme: "DOCTOR_STRANGE" | "SPIDER_MAN" | "IRON_MAN" | "BLACK_PANTHER" | "CYBERPUNK"
         self.visual_theme = "DOCTOR_STRANGE"
 
         # Doctor Strange Eldritch Color Palette (BGR)
@@ -43,6 +43,70 @@ class ModernHUDRenderer:
         # Black Panther Wakandan Vibranium Palette (BGR)
         self.C_VIBRANIUM_VIOLET = (247, 85, 168)  # Electric Vibranium Violet
         self.C_VIBRANIUM_BLUE = (246, 130, 59)    # Cobalt Suit Seam Glow
+
+        # Extended Hero Palettes (BGR): Harry Potter, Flash, Batman, Thor, Superman
+        self.HERO_THEME_SPECS = {
+            "HARRY_POTTER": {
+                "primary": (65, 205, 255),     # Hogwarts Gold
+                "secondary": (255, 235, 185),  # Lumos Patronus Silver-Blue
+                "core": (220, 250, 255),
+                "title": "HARRY POTTER",
+                "sub": "HOGWARTS LUMOS",
+                "zone": "WIZARDING SPELL ZONE",
+                "status": "LUMOS SPELL ACTIVE",
+                "hand_r": "WAND · LUMOS MAXIMA",
+                "hand_l": "PATRONUS · SHIELD",
+                "fx": "wand",
+            },
+            "FLASH": {
+                "primary": (45, 55, 255),      # Scarlet Speedster
+                "secondary": (0, 220, 255),    # Speed Force Gold Lightning
+                "core": (185, 245, 255),
+                "title": "THE FLASH",
+                "sub": "SPEED FORCE HUD",
+                "zone": "SPEED FORCE ZONE",
+                "status": "SPEED FORCE ACTIVE",
+                "hand_r": "FLASH · VELOCITY",
+                "hand_l": "SPEED FORCE · PHASE",
+                "fx": "lightning",
+            },
+            "BATMAN": {
+                "primary": (225, 185, 65),     # Batcomputer Tactical Cyan-Slate
+                "secondary": (0, 195, 255),    # Gotham Amber
+                "core": (245, 235, 210),
+                "title": "BATMAN",
+                "sub": "BATCOMPUTER HUD",
+                "zone": "GOTHAM SONAR ZONE",
+                "status": "BATCOMPUTER ONLINE",
+                "hand_r": "BATCOMPUTER · AIM",
+                "hand_l": "SONAR · TACTICAL",
+                "fx": "sonar",
+            },
+            "THOR": {
+                "primary": (255, 220, 70),     # Stormbreaker Electric Cyan
+                "secondary": (255, 255, 205),  # Asgard Lightning White
+                "core": (255, 250, 235),
+                "title": "THOR",
+                "sub": "STORMBREAKER HUD",
+                "zone": "ASGARD STORM ZONE",
+                "status": "BIFROST STORM ACTIVE",
+                "hand_r": "MJOLNIR · THUNDER",
+                "hand_l": "STORMBREAKER · ARC",
+                "fx": "lightning",
+            },
+            "SUPERMAN": {
+                "primary": (255, 175, 45),     # Fortress Crystal Blue
+                "secondary": (55, 65, 245),    # House of El Crimson
+                "core": (180, 240, 255),       # Solar Gold-White
+                "title": "SUPERMAN",
+                "sub": "FORTRESS SOLAR HUD",
+                "zone": "KRYPTONIAN ZONE",
+                "status": "SOLAR FLARE ACTIVE",
+                "hand_r": "KAL-EL · PRECISION",
+                "hand_l": "FORTRESS · SHIELD",
+                "fx": "solar",
+            },
+        }
         self.C_WAKANDA_GOLD = (21, 204, 250)      # Royal Claw Collar Gold
         self.C_VIBRANIUM_CORE = (255, 232, 243)   # Kinetic Charge White-Violet
 
@@ -453,6 +517,73 @@ class ModernHUDRenderer:
         cv2.putText(img, label_text, (max(10, pts[0][0] - 80), min(h - 15, pts[0][1] + 30)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.42, self.C_VIBRANIUM_VIOLET, 1, cv2.LINE_AA)
 
+    def draw_hero_fx_hand(self, img, landmarks, spec, active_gesture="IDLE", hand_type="RIGHT", t=None):
+        """Renders themed hand skeleton + signature FX (wand/lightning/sonar/solar)."""
+        if t is None:
+            t = time.time()
+        h, w, _ = img.shape
+        pts = [(int(lm.x * w), int(lm.y * h)) for lm in landmarks]
+        pri = spec["primary"]
+        sec = spec["secondary"]
+        core = spec["core"]
+        fx = spec["fx"]
+
+        # Skeleton bones with soft outer glow
+        for p1_idx, p2_idx in self.HAND_CONNECTIONS:
+            p1, p2 = pts[p1_idx], pts[p2_idx]
+            cv2.line(img, p1, p2, (pri[0] // 3, pri[1] // 3, pri[2] // 3), 5, cv2.LINE_AA)
+            cv2.line(img, p1, p2, pri, 2, cv2.LINE_AA)
+
+        # Signature fingertip / palm effects
+        palm_x = int((pts[0][0] + pts[9][0]) * 0.5)
+        palm_y = int((pts[0][1] + pts[9][1]) * 0.5)
+        idx_tip = pts[8]
+        thumb_tip = pts[4]
+        pulse = 0.5 + 0.5 * math.sin(t * 6.0)
+
+        if fx == "wand":
+            # Lumos orb on index tip + rotating spell ring
+            r_orb = int(10 + 4 * pulse)
+            cv2.circle(img, idx_tip, r_orb + 5, pri, 1, cv2.LINE_AA)
+            cv2.circle(img, idx_tip, r_orb // 2 + 2, sec, -1, cv2.LINE_AA)
+            cv2.circle(img, idx_tip, 3, core, -1, cv2.LINE_AA)
+            cv2.circle(img, (palm_x, palm_y), int(24 + 4 * pulse), pri, 1, cv2.LINE_AA)
+        elif fx == "lightning":
+            # Jagged Speed Force / Mjolnir arcs between thumb & index + palm halo
+            mid_x = (thumb_tip[0] + idx_tip[0]) // 2 + int(6 * math.sin(t * 28.0))
+            mid_y = (thumb_tip[1] + idx_tip[1]) // 2 + int(6 * math.cos(t * 24.0))
+            cv2.line(img, thumb_tip, (mid_x, mid_y), sec, 2, cv2.LINE_AA)
+            cv2.line(img, (mid_x, mid_y), idx_tip, core, 2, cv2.LINE_AA)
+            cv2.circle(img, (palm_x, palm_y), int(22 + 5 * pulse), sec, 1, cv2.LINE_AA)
+        elif fx == "sonar":
+            # Batcomputer concentric sonar arcs + tactical crosshair on index tip
+            for r_sonar in (16, 26):
+                cv2.circle(img, (palm_x, palm_y), r_sonar + int(3 * pulse), pri, 1, cv2.LINE_AA)
+            cv2.line(img, (idx_tip[0] - 10, idx_tip[1]), (idx_tip[0] + 10, idx_tip[1]), sec, 1, cv2.LINE_AA)
+            cv2.line(img, (idx_tip[0], idx_tip[1] - 10), (idx_tip[0], idx_tip[1] + 10), sec, 1, cv2.LINE_AA)
+        elif fx == "solar":
+            # Kryptonian diamond shield reticle on palm + solar flare on index tip
+            d = 18
+            diamond = np.array([
+                [palm_x, palm_y - d],
+                [palm_x + d, palm_y],
+                [palm_x, palm_y + d],
+                [palm_x - d, palm_y],
+            ], dtype=np.int32)
+            cv2.polylines(img, [diamond], True, sec, 2, cv2.LINE_AA)
+            cv2.circle(img, idx_tip, int(7 + 3 * pulse), core, 2, cv2.LINE_AA)
+
+        for i, pt in enumerate(pts):
+            if i in (4, 8, 12, 16, 20):
+                cv2.circle(img, pt, 5, sec if i == 8 else pri, -1, cv2.LINE_AA)
+                cv2.circle(img, pt, 2, core, -1, cv2.LINE_AA)
+            else:
+                cv2.circle(img, pt, 3, core, -1, cv2.LINE_AA)
+
+        label_text = spec["hand_r"] if hand_type == "RIGHT" else spec["hand_l"]
+        cv2.putText(img, label_text, (max(10, pts[0][0] - 80), min(h - 15, pts[0][1] + 30)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, pri, 1, cv2.LINE_AA)
+
     def draw_skeleton(self, img, landmarks, active_gesture="IDLE", hand_type="RIGHT"):
         """Draws hand effects based on active visual theme."""
         now_t = time.time()
@@ -467,6 +598,9 @@ class ModernHUDRenderer:
             return
         if self.visual_theme == "BLACK_PANTHER":
             self.draw_black_panther_hand(img, landmarks, active_gesture, hand_type, t=now_t)
+            return
+        if self.visual_theme in self.HERO_THEME_SPECS:
+            self.draw_hero_fx_hand(img, landmarks, self.HERO_THEME_SPECS[self.visual_theme], active_gesture, hand_type, t=now_t)
             return
 
         # Fallback Cyberpunk Neon Mode
@@ -510,6 +644,9 @@ class ModernHUDRenderer:
             return self.C_ARC_CYAN, self.C_STARK_GOLD, "IRON MAN MK-85", "J.A.R.V.I.S. HUD", "STARK TARGETING ZONE"
         if self.visual_theme == "BLACK_PANTHER":
             return self.C_VIBRANIUM_VIOLET, self.C_VIBRANIUM_BLUE, "BLACK PANTHER", "WAKANDA VIBRANIUM", "WAKANDA VIBRANIUM ZONE"
+        if self.visual_theme in self.HERO_THEME_SPECS:
+            s = self.HERO_THEME_SPECS[self.visual_theme]
+            return s["primary"], s["secondary"], s["title"], s["sub"], s["zone"]
         return self.COLOR_CYAN, (50, 60, 75), "SSJ HOLOMOTION", "PRO", "DESKTOP ACTIVE ZONE"
 
     def draw_zone(self, img, zone_box):
@@ -540,16 +677,18 @@ class ModernHUDRenderer:
         accent_col, border_col, brand_title, brand_sub, _ = self._theme_accent_and_titles()
         self._draw_glass_rect(img, (14, 12), (w - 14, 56), color=(14, 16, 22), alpha=0.85, border_color=border_col)
 
-        cv2.putText(img, brand_title, (26, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.62, accent_col, 2, cv2.LINE_AA)
-        cv2.putText(img, brand_sub, (220, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.46, self.COLOR_WHITE, 1, cv2.LINE_AA)
+        cv2.putText(img, brand_title, (24, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.56 if w < 820 else 0.62, accent_col, 2, cv2.LINE_AA)
+        if w >= 860:
+            cv2.putText(img, brand_sub, (220, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.44, self.COLOR_WHITE, 1, cv2.LINE_AA)
 
-        # Status Badge
+        # Status Badge (dynamically anchored so text never collides at 640px width)
         status_color = accent_col
         status_text = {
             "DOCTOR_STRANGE": "MYSTIC SPELL ACTIVE",
             "SPIDER_MAN": "SPIDER-SENSE ACTIVE",
             "IRON_MAN": "MK-85 ONLINE",
             "BLACK_PANTHER": "VIBRANIUM KINETIC",
+            **{k: v["status"] for k, v in self.HERO_THEME_SPECS.items()},
         }.get(self.visual_theme, "ACTIVE")
         if is_paused:
             status_text = "PAUSED (CLUTCH)"
@@ -561,16 +700,23 @@ class ModernHUDRenderer:
             status_text = "CURSOR TRACKING"
             status_color = self.COLOR_WHITE
 
-        bx1, by1 = 430, 20
-        bx2, by2 = 600, 48
-        self._draw_glass_rect(img, (bx1, by1), (bx2, by2), color=(25, 30, 40), alpha=0.9, border_color=status_color)
-        cv2.circle(img, (bx1 + 14, (by1 + by2)//2), 5, status_color, -1, cv2.LINE_AA)
-        cv2.putText(img, status_text, (bx1 + 26, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.40, status_color, 1, cv2.LINE_AA)
+        (st_w, _), _ = cv2.getTextSize(status_text, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
+        pill_w = min(200, max(128, st_w + 34))
+        bx1 = 196 if w < 860 else 410
+        bx2 = min(w - 24, bx1 + pill_w)
+        by1, by2 = 20, 48
+        if bx2 - bx1 > 60:
+            self._draw_glass_rect(img, (bx1, by1), (bx2, by2), color=(25, 30, 40), alpha=0.9, border_color=status_color)
+            cv2.circle(img, (bx1 + 12, (by1 + by2) // 2), 4, status_color, -1, cv2.LINE_AA)
+            cv2.putText(img, status_text, (bx1 + 22, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.38, status_color, 1, cv2.LINE_AA)
 
-        # Telemetry metrics
+        # Telemetry metrics (right-aligned inside header card)
         cur_x, cur_y = cursor_coords
         metrics_str = f"FPS {int(fps)} | SENS {sensitivity:.1f}x | POS ({cur_x}, {cur_y})"
-        cv2.putText(img, metrics_str, (w - 365, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (180, 190, 200), 1, cv2.LINE_AA)
+        (m_w, _), _ = cv2.getTextSize(metrics_str, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
+        mx = max(bx2 + 12, w - m_w - 24)
+        if mx + m_w <= w - 18:
+            cv2.putText(img, metrics_str, (mx, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (180, 190, 200), 1, cv2.LINE_AA)
 
     def draw_bottom_pill(self, img, active_gesture, action_info=""):
         """Draws the dynamic floating gesture action bar at the bottom."""

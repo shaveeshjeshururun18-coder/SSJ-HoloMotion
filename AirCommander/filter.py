@@ -251,7 +251,7 @@ class KalmanPredictor2D:
         process_noise_pos=6.0e-4,
         process_noise_vel=0.65,
         measurement_noise=1.0e-5,
-        max_lead_s=0.016,
+        max_lead_s=0.085,
         holdover_s=0.14,
         coast_decay_tau=0.055,
     ):
@@ -273,6 +273,13 @@ class KalmanPredictor2D:
         self.py = [1e-3, 0.0, 1e-1]
 
         self.last_update_time = 0.0
+        # Capture timestamps describe when the hand was seen; arrival timestamps
+        # describe when that result became available to the cursor thread.  Keeping
+        # both lets us predict through the webcam/inference delay without treating
+        # that unavoidable delay as a dropped frame.
+        self.last_arrival_time = 0.0
+        self.expected_sample_interval_s = 1.0 / 30.0
+        self.delivery_latency_s = 0.0
         self.initialized = False
 
     def reset(self):
@@ -282,8 +289,9 @@ class KalmanPredictor2D:
         self.px = [1e-3, 0.0, 1e-1]
         self.py = [1e-3, 0.0, 1e-1]
 
-    def snap_to(self, x, y, timestamp=None):
+    def snap_to(self, x, y, timestamp=None, arrival_timestamp=None):
         ts = time.perf_counter() if timestamp is None else float(timestamp)
+        arrival_ts = ts if arrival_timestamp is None else float(arrival_timestamp)
         self.x = float(x)
         self.y = float(y)
         self.prev_meas_x = self.x
@@ -293,6 +301,7 @@ class KalmanPredictor2D:
         self.px = [1e-4, 0.0, 1e-2]
         self.py = [1e-4, 0.0, 1e-2]
         self.last_update_time = ts
+        self.last_arrival_time = max(ts, arrival_ts)
         self.initialized = True
 
     def _update_axis(self, pos, vel, p, prev_meas, meas, dt):
@@ -334,13 +343,20 @@ class KalmanPredictor2D:
         np11 = max(1e-6, pp11 - k1 * pp01)
         return new_pos, new_vel, [np00, np01, np11]
 
-    def update(self, meas_x, meas_y, timestamp=None):
+    def update(self, meas_x, meas_y, timestamp=None, arrival_timestamp=None):
+        """Accept one measurement.
+
+        ``timestamp`` is the camera-capture time and ``arrival_timestamp`` is the
+        moment inference finishes.  Older callers can omit ``arrival_timestamp``;
+        that preserves the original same-clock behaviour.
+        """
         ts = time.perf_counter() if timestamp is None else float(timestamp)
+        arrival_ts = ts if arrival_timestamp is None else float(arrival_timestamp)
         meas_x = float(meas_x)
         meas_y = float(meas_y)
 
         if not self.initialized:
-            self.snap_to(meas_x, meas_y, ts)
+            self.snap_to(meas_x, meas_y, ts, arrival_ts)
             return self.x, self.y
 
         dt = ts - self.last_update_time
@@ -349,7 +365,7 @@ class KalmanPredictor2D:
 
         if dt > self.holdover_s * 2.5:
             # Long gap -> re-initialize cleanly without velocity kick
-            self.snap_to(meas_x, meas_y, ts)
+            self.snap_to(meas_x, meas_y, ts, arrival_ts)
             return self.x, self.y
 
         dt_clamped = min(dt, 0.15)
@@ -358,6 +374,13 @@ class KalmanPredictor2D:
         self.prev_meas_x = meas_x
         self.prev_meas_y = meas_y
         self.last_update_time = ts
+        self.last_arrival_time = max(ts, arrival_ts)
+        # Smoothly learn both the actual camera cadence and the camera-to-cursor
+        # delivery delay.  This avoids the old fixed 18 ms prediction window,
+        # which left a visible pause before each 30/60 FPS tracking sample.
+        self.expected_sample_interval_s = 0.82 * self.expected_sample_interval_s + 0.18 * dt_clamped
+        measured_latency = max(0.0, arrival_ts - ts)
+        self.delivery_latency_s = 0.82 * self.delivery_latency_s + 0.18 * measured_latency
         return self.x, self.y
 
     def predict_at(self, timestamp=None):
@@ -373,25 +396,42 @@ class KalmanPredictor2D:
             return 0.5, 0.5, False, False
 
         ts = time.perf_counter() if timestamp is None else float(timestamp)
-        dt = max(0.0, ts - self.last_update_time)
+        measurement_age = max(0.0, ts - self.last_update_time)
+        arrival_age = max(0.0, ts - self.last_arrival_time)
 
-        if dt > self.holdover_s:
+        # A frame can already be 15-40 ms old when inference returns.  Expire only
+        # when no *new result has arrived* for the holdover period, not based on
+        # the age of the captured image itself.
+        if arrival_age > self.holdover_s:
             return self.x, self.y, False, False
 
         speed = math.hypot(self.vx, self.vy)
         # Gate predictive lead at very low speeds to keep stationary cursor rock-solid
-        vel_gate = min(1.0, max(0.0, (speed - 0.035) / 0.12))
+        # and prevent vertical velocity noise from causing up/down overshoot.
+        vel_gate = min(1.0, max(0.0, (speed - 0.055) / 0.14))
 
-        is_coasting = dt > 0.045
+        expected_arrival_gap = max(
+            0.040,
+            min(0.090, self.expected_sample_interval_s * 1.65 + 0.005),
+        )
+        is_coasting = arrival_age > expected_arrival_gap
+
+        # Predict through one expected capture interval plus its measured delivery
+        # latency.  The cursor now keeps moving between tracking samples instead
+        # of advancing for 18 ms and visibly pausing until the next webcam frame.
+        normal_horizon = min(
+            self.max_lead_s,
+            max(0.020, self.delivery_latency_s + self.expected_sample_interval_s * 1.05),
+        )
         if not is_coasting:
-            eff_dt = min(dt, self.max_lead_s) * vel_gate
+            eff_dt = min(measurement_age, normal_horizon) * vel_gate
         else:
             # Exponentially decaying integral of velocity during brief frame drop
             # Integral_0^dt exp(-u/tau) du = tau * (1 - exp(-dt/tau))
-            base_lead = min(0.045, self.max_lead_s)
-            extra_dt = dt - 0.045
+            base_lead = min(measurement_age, normal_horizon)
+            extra_dt = max(0.0, measurement_age - normal_horizon)
             decayed_extra = self.coast_decay_tau * (1.0 - math.exp(-extra_dt / self.coast_decay_tau))
-            eff_dt = min(base_lead + decayed_extra * 0.55, self.max_lead_s * 1.6) * vel_gate
+            eff_dt = min(base_lead + decayed_extra * 0.55, self.max_lead_s) * vel_gate
 
         pred_x = max(0.0, min(1.0, self.x + self.vx * eff_dt))
         pred_y = max(0.0, min(1.0, self.y + self.vy * eff_dt))
@@ -409,11 +449,11 @@ class CursorPipeline:
     """
     def __init__(
         self,
-        min_cutoff=1.4,
-        beta=18.0,
-        d_cutoff=1.5,
-        deadzone=0.0009,
-        max_lead_s=0.018,
+        min_cutoff=0.95,
+        beta=10.5,
+        d_cutoff=1.2,
+        deadzone=0.0024,
+        max_lead_s=0.055,
         holdover_s=0.14,
         aspect_ratio=16.0 / 9.0,
     ):
@@ -433,6 +473,7 @@ class CursorPipeline:
             holdover_s=holdover_s,
         )
         self.holdover_s = float(holdover_s)
+        self.deadzone = float(deadzone)
         self.last_norm_x = 0.5
         self.last_norm_y = 0.5
         self.anchor_locked = False
@@ -484,6 +525,7 @@ class CursorPipeline:
         raw_ty,
         zone_box,
         timestamp=None,
+        arrival_timestamp=None,
         freeze_anchor=False,
         damping_factor=0.0,
     ):
@@ -496,6 +538,7 @@ class CursorPipeline:
         - `damping_factor` in [0, 1]: smoothly dampens motion as fingers approach pinch.
         """
         ts = time.perf_counter() if timestamp is None else float(timestamp)
+        arrival_ts = ts if arrival_timestamp is None else float(arrival_timestamp)
         nx, ny = self.normalize_in_zone(raw_tx, raw_ty, zone_box)
 
         if freeze_anchor:
@@ -508,7 +551,7 @@ class CursorPipeline:
                     self.anchor_norm_x = nx
                     self.anchor_norm_y = ny
             # Keep Kalman pinned to exact anchor with zero velocity
-            self.kalman.snap_to(self.anchor_norm_x, self.anchor_norm_y, ts)
+            self.kalman.snap_to(self.anchor_norm_x, self.anchor_norm_y, ts, arrival_ts)
             self.filter_2d.snap_to(self.anchor_norm_x, self.anchor_norm_y, ts)
             self.last_norm_x = self.anchor_norm_x
             self.last_norm_y = self.anchor_norm_y
@@ -531,11 +574,22 @@ class CursorPipeline:
         # 2. Smooth micro-tremor deadzone & precision shaping
         if self.has_sample:
             sx, sy = self.velocity_curve.shape_step(self.last_norm_x, self.last_norm_y, fx, fy)
+            # Adaptive EMA damper for residual micro-jitter (especially vertical Y oscillation)
+            # Ramps smoothly to 1.0 on deliberate sweeps so fast movement stays crisp.
+            step_dx = sx - self.last_norm_x
+            step_dy = sy - self.last_norm_y
+            step_dist = math.hypot(step_dx, step_dy)
+            if step_dist < 0.018:
+                t_blend = max(0.0, min(1.0, step_dist / 0.018))
+                alpha_x = 0.42 + 0.58 * t_blend
+                alpha_y = 0.34 + 0.66 * t_blend
+                sx = self.last_norm_x + step_dx * alpha_x
+                sy = self.last_norm_y + step_dy * alpha_y
         else:
             sx, sy = fx, fy
 
         # 3. Update constant-velocity Kalman state for high-Hz interpolation
-        kx, ky = self.kalman.update(sx, sy, timestamp=ts)
+        kx, ky = self.kalman.update(sx, sy, timestamp=ts, arrival_timestamp=arrival_ts)
         self.last_norm_x = max(0.0, min(1.0, kx))
         self.last_norm_y = max(0.0, min(1.0, ky))
         self.has_sample = True

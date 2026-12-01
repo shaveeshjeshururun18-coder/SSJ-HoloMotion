@@ -88,6 +88,7 @@ class SingleHandDetector:
         self.pinch_middle_confirm = 0
         self.pinch_middle_release = 0
         self.pinch_middle_anchor_norm = None
+        self.pinch_middle_start_time = 0.0
         self.last_right_click_time = 0.0
 
         # --- Pre-pinch rigid palm offset & rolling history ---
@@ -143,6 +144,7 @@ class SingleHandDetector:
         self.pinch_middle_confirm = 0
         self.pinch_middle_release = 0
         self.pinch_middle_anchor_norm = None
+        self.pinch_middle_start_time = 0.0
         self.fist_drag_active = False
         self.fist_confirm_count = 0
         self.fist_release_count = 0
@@ -197,7 +199,7 @@ class SingleHandDetector:
             z_tip = getattr(tip, "z", 0.0)
             z_pip = getattr(pip, "z", 0.0)
             z_mcp = getattr(mcp, "z", 0.0)
-            if abs(z_tip - z_mcp) > 0.04 and z_tip < z_pip and z_tip < z_mcp and d_tip_wrist >= d_pip_wrist * 0.90:
+            if abs(z_tip - z_mcp) > 0.03 and z_tip < z_pip and z_tip < z_mcp and d_tip_wrist >= d_pip_wrist * 0.84:
                 ext = True
         self._prev_finger_ext[name] = ext
         return ext
@@ -627,10 +629,20 @@ class SingleHandDetector:
             self.pinch_confirm_count = 0
 
         # =====================================================================
-        # 7. THUMB + MIDDLE PINCH -> RIGHT CLICK (Debounced + Anchor Locked)
+        # 7. THUMB + MIDDLE PINCH -> RIGHT CLICK (Debounced + Bounded Click Lock)
         # =====================================================================
+        # Guard against normal 1-finger POINT where middle/ring/pinky are tightly curled
+        # into the palm and the thumb rests across the curled middle knuckle (d(12,9) < 0.28).
+        d_mid_tip_mcp = self._dist(middle_tip, knuckle) / hand_scale
+        middle_tucked_in_point = (
+            index_ext
+            and (not middle_ext)
+            and (not ring_ext)
+            and (not pinky_ext)
+            and (d_mid_tip_mcp < 0.28)
+        )
         if self.pinch_middle_active:
-            if d_thumb_middle > self.PINCH_WIDE_RELEASE:
+            if middle_tucked_in_point or d_thumb_middle > self.PINCH_WIDE_RELEASE:
                 self.pinch_middle_release = 2
             elif d_thumb_middle > self.PINCH_RELEASE_THRESH:
                 self.pinch_middle_release += 1
@@ -642,10 +654,12 @@ class SingleHandDetector:
                 self.pinch_middle_release = 0
                 self.pinch_middle_anchor_norm = None
             else:
-                anchor = self.pinch_middle_anchor_norm or stabilized_norm
+                # Only freeze cursor briefly around the click; never paralyze steering forever
+                lock_click = (now - self.pinch_middle_start_time) < 0.14
+                out_pos = (self.pinch_middle_anchor_norm or stabilized_norm) if lock_click else stabilized_norm
                 return self._make_result(
                     "PINCH_MIDDLE",
-                    anchor,
+                    out_pos,
                     img_w,
                     img_h,
                     None,
@@ -653,14 +667,20 @@ class SingleHandDetector:
                     finger_states,
                     hand_scale,
                     d_thumb_index,
-                    anchor_locked=True,
+                    anchor_locked=lock_click,
                 )
-        elif not_open_palm and d_thumb_middle < self.PINCH_START_THRESH and d_thumb_index > self.PINCH_START_THRESH * 1.15:
+        elif (
+            not_open_palm
+            and (not middle_tucked_in_point)
+            and d_thumb_middle < self.PINCH_START_THRESH
+            and d_thumb_index > self.PINCH_START_THRESH * 1.15
+        ):
             self.pinch_middle_confirm += 2 if d_thumb_middle < self.PINCH_DEEP_THRESH else 1
             if self.pinch_middle_confirm >= 2:
                 self.pinch_middle_active = True
                 self.pinch_middle_confirm = 0
                 self.pinch_middle_release = 0
+                self.pinch_middle_start_time = now
                 self.pinch_middle_anchor_norm = self._get_pre_pinch_anchor(stabilized_norm)
                 rc_action = None
                 if (now - self.last_right_click_time) > 0.30:

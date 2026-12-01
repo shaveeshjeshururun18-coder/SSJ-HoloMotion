@@ -308,17 +308,14 @@
                 box-shadow: 0 0 0 0 rgba(200, 255, 0, 0.75), 0 0 16px rgba(126, 34, 206, 0.48), inset 0 0 12px rgba(200, 255, 0, 0.28);
                 border-color: #C8FF00;
                 filter: brightness(1.16);
-                transform: scale(1.045);
             }
             45% {
                 box-shadow: 0 0 0 5px rgba(200, 255, 0, 0.16), 0 0 10px rgba(126, 34, 206, 0.22), inset 0 0 6px rgba(200, 255, 0, 0.12);
                 filter: brightness(1.06);
-                transform: scale(1.015);
             }
             100% {
                 box-shadow: 0 0 0 8px rgba(200, 255, 0, 0), 0 0 0 rgba(126, 34, 206, 0), inset 0 0 0 rgba(200, 255, 0, 0);
                 filter: brightness(1);
-                transform: scale(1);
             }
         }
         @keyframes mobileTelemetryFlashWarn {
@@ -326,12 +323,10 @@
                 box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.78), 0 0 16px rgba(244, 63, 94, 0.45), inset 0 0 12px rgba(245, 158, 11, 0.28);
                 border-color: #f59e0b;
                 filter: brightness(1.14);
-                transform: scale(1.045);
             }
             100% {
                 box-shadow: 0 0 0 8px rgba(245, 158, 11, 0), 0 0 0 rgba(244, 63, 94, 0), inset 0 0 0 rgba(245, 158, 11, 0);
                 filter: brightness(1);
-                transform: scale(1);
             }
         }
         @keyframes mobileTelemetryGlint {
@@ -503,14 +498,14 @@
             </div>
 
             <!-- Live Engine Telemetry Strip -->
-            <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-bold">
-                <span id="telemetry-fps" data-telemetry-badge class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-emerald-600 dark:text-neon">
+            <div class="flex flex-nowrap items-center gap-2 text-xs font-mono font-bold shrink-0">
+                <span id="telemetry-fps" data-telemetry-badge class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-emerald-600 dark:text-neon whitespace-nowrap tabular-nums min-w-[96px] text-center">
                     FPS: 60.0
                 </span>
-                <span id="telemetry-hands" data-telemetry-badge class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-purple-700 dark:text-purple-300">
+                <span id="telemetry-hands" data-telemetry-badge class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-purple-700 dark:text-purple-300 whitespace-nowrap tabular-nums min-w-[156px] text-center">
                     HANDS: 2 DETECTED
                 </span>
-                <span id="telemetry-pos" data-telemetry-badge class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal">
+                <span id="telemetry-pos" data-telemetry-badge class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal whitespace-nowrap tabular-nums min-w-[184px] text-center">
                     CURSOR: (960, 540)
                 </span>
             </div>
@@ -598,7 +593,7 @@
                             <span class="text-neon">⚡</span>
                             <span id="camera-active-gesture">Active: POINT</span>
                         </div>
-                        <div id="cam-cursor-pill" data-telemetry-badge class="bg-ink/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/20">
+                        <div id="cam-cursor-pill" data-telemetry-badge class="bg-ink/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/20 whitespace-nowrap tabular-nums min-w-[168px] text-center">
                             <span id="cam-cursor-coords">Cursor: (960, 540)</span>
                         </div>
                     </div>

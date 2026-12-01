@@ -1,0 +1,2393 @@
+<!DOCTYPE html>
+<html lang="en" class="dark antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      var _savedUiTheme = localStorage.getItem('ssj_ui_theme');
+      if (_savedUiTheme === 'light' || _savedUiTheme === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = _savedUiTheme;
+        document.documentElement.classList.toggle('dark', _savedUiTheme === 'dark');
+      } else {
+        var _sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', _sysDark);
+      }
+    } catch (e) {}
+  </script>
+  <title>SSJ HoloMotion — Use Mobile as Camera</title>
+
+  <!-- Inter Font (including Italic weights for editorial contrast) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,300;1,400;1,500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            vibranium: {
+              950: '#060212',
+              900: '#12072B',
+              850: '#1B0B3E',
+              800: '#261054',
+              700: '#3B1882',
+            },
+            amberpill: {
+              500: '#eb8b2d',
+              600: '#d6781d',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Dual Attractive Purple Themes & GPU-Composited Animations -->
+  <style>
+    :root {
+      color-scheme: light dark;
+      accent-color: light-dark(#7c3aed, #c084fc);
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Theme 1 (Dark Purple): Vibranium Night Obsidian-Amethyst Glass Canvas */
+    .dark body,
+    html.dark body {
+      background-color: #060212;
+      background-image:
+        radial-gradient(ellipse 85% 65% at 50% 88%, rgba(147, 51, 234, 0.36), transparent 72%),
+        radial-gradient(ellipse 65% 50% at 18% 26%, rgba(124, 58, 237, 0.28), transparent 65%),
+        radial-gradient(ellipse 55% 45% at 86% 18%, rgba(59, 130, 246, 0.20), transparent 60%),
+        linear-gradient(180deg, #060212 0%, #100626 48%, #1d0a42 100%);
+      background-attachment: fixed;
+    }
+
+    /* Theme 2 (Light Purple): Royal Orchid Lavender Silk Canvas */
+    html:not(.dark) body {
+      background-color: #f4eeff;
+      background-image:
+        radial-gradient(ellipse 80% 55% at 50% 0%, rgba(168, 85, 247, 0.16), transparent 65%),
+        radial-gradient(ellipse 60% 45% at 88% 82%, rgba(124, 58, 237, 0.10), transparent 60%),
+        linear-gradient(180deg, #f7f3ff 0%, #ebe1ff 100%);
+      background-attachment: fixed;
+    }
+
+    /* Subtle Starlight Specks & Wakandan Horizon Grid (Vibranium Night) */
+    .ambient-stars {
+      background-image:
+        radial-gradient(1.2px 1.2px at 12% 14%, rgba(233, 213, 255, 0.50), transparent),
+        radial-gradient(1px 1px at 28% 8%, rgba(216, 180, 254, 0.40), transparent),
+        radial-gradient(1.4px 1.4px at 46% 18%, rgba(233, 213, 255, 0.34), transparent),
+        radial-gradient(1px 1px at 67% 10%, rgba(196, 181, 253, 0.44), transparent),
+        radial-gradient(1.3px 1.3px at 84% 16%, rgba(233, 213, 255, 0.38), transparent),
+        radial-gradient(1px 1px at 92% 28%, rgba(147, 197, 253, 0.32), transparent),
+        radial-gradient(1.2px 1.2px at 8% 36%, rgba(233, 213, 255, 0.28), transparent);
+    }
+
+    .ambient-grid {
+      background-image:
+        linear-gradient(rgba(192, 132, 252, 0.065) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(168, 85, 247, 0.045) 1px, transparent 1px);
+      background-size: 52px 38px;
+      mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent 72%);
+      -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent 72%);
+    }
+
+    /* Frosted Royal Purple Glass Surfaces */
+    .dark .purple-glass-card {
+      background: linear-gradient(160deg, rgba(44, 21, 88, 0.62) 0%, rgba(16, 7, 38, 0.84) 100%);
+      border: 1px solid rgba(216, 180, 254, 0.18);
+      box-shadow:
+        0 26px 64px -18px rgba(0, 0, 0, 0.78),
+        inset 0 1px 0 rgba(243, 232, 255, 0.12);
+    }
+
+    html:not(.dark) .purple-glass-card {
+      background: rgba(255, 255, 255, 0.90);
+      border: 1px solid rgba(109, 40, 217, 0.16);
+      box-shadow: 0 22px 52px -18px rgba(76, 29, 149, 0.16);
+    }
+
+    .dark .purple-sub-card {
+      background: linear-gradient(160deg, rgba(52, 24, 102, 0.45) 0%, rgba(22, 10, 49, 0.72) 100%);
+      border: 1px solid rgba(216, 180, 254, 0.13);
+      box-shadow: inset 0 1px 0 rgba(243, 232, 255, 0.08);
+    }
+
+    html:not(.dark) .purple-sub-card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(109, 40, 217, 0.14);
+    }
+
+    :where(a:any-link, button, input):focus-visible {
+      outline: 3px solid #a855f7;
+      outline-offset: 2px;
+    }
+
+    @media (forced-colors: active) {
+      .purple-glass-card,
+      .purple-sub-card {
+        border: 1px solid ButtonText !important;
+        box-shadow: none !important;
+      }
+    }
+
+    /* Gentle pulsing ring emanating from the phone signal source */
+    @keyframes gentleRingPulse {
+      0% { transform: scale(0.75); opacity: 0.68; }
+      70% { transform: scale(1.85); opacity: 0; }
+      100% { transform: scale(1.85); opacity: 0; }
+    }
+
+    /* Calm breathing dot for the LIVE badge and active status */
+    @keyframes calmBreath {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.88); }
+    }
+
+    /* Smooth SVG path drawing for Wi-Fi and USB connection lines */
+    .signal-line-path {
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      transition: stroke-dashoffset 1.35s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease, opacity 0.4s ease;
+    }
+    .signal-line-path.is-drawn { stroke-dashoffset: 0; }
+
+    .signal-line-vertical {
+      stroke-dasharray: 220;
+      stroke-dashoffset: 220;
+      transition: stroke-dashoffset 1.2s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease, opacity 0.4s ease;
+    }
+    .signal-line-vertical.is-drawn { stroke-dashoffset: 0; }
+
+    /* Deep Vibranium Purple Camera Preview Background */
+    .camera-room-bg {
+      background:
+        radial-gradient(circle at 30% 24%, rgba(168, 85, 247, 0.28), transparent 55%),
+        radial-gradient(circle at 74% 78%, rgba(59, 130, 246, 0.24), transparent 56%),
+        linear-gradient(165deg, #0b041c 0%, #170a36 52%, #080316 100%);
+    }
+
+    .smooth-fade {
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes connectBtnSheen {
+      0% { transform: translateX(-140%) skewX(-22deg); }
+      55%, 100% { transform: translateX(260%) skewX(-22deg); }
+    }
+
+    @keyframes connectBtnHalo {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.48), 0 0 22px rgba(192, 132, 252, 0.38); }
+      50% { box-shadow: 0 0 0 8px rgba(168, 85, 247, 0), 0 0 32px rgba(168, 85, 247, 0.62); }
+    }
+
+    @keyframes radarExpand {
+      0% { transform: scale(0.62); opacity: 0.72; }
+      100% { transform: scale(1.68); opacity: 0; }
+    }
+
+    @keyframes phonePairingFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    @keyframes scanLaserSweep {
+      0% { transform: translateY(0%); opacity: 0; }
+      15% { opacity: 0.95; }
+      85% { opacity: 0.95; }
+      100% { transform: translateY(100%); opacity: 0; }
+    }
+
+    @keyframes qrLaserGlide {
+      0% { transform: translateY(2px); }
+      100% { transform: translateY(48px); }
+    }
+
+    @keyframes signalEqPulse {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+
+    @keyframes monitorUnlockWipe {
+      0% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+      20% { opacity: 0.9; }
+      80% { opacity: 0.75; }
+      100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+    }
+
+    .connect-btn-alive {
+      position: relative;
+      overflow: hidden;
+    }
+    .connect-btn-alive::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
+      transform: translateX(-140%) skewX(-22deg);
+      pointer-events: none;
+    }
+
+    .radar-ring {
+      position: absolute;
+      inset: -16px;
+      border-radius: 3.2rem;
+      border: 1.5px solid rgba(168, 85, 247, 0.58);
+      box-shadow: 0 0 24px rgba(59, 130, 246, 0.24), inset 0 0 18px rgba(192, 132, 252, 0.18);
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .camera-scan-beam {
+      position: absolute;
+      inset: 12% 8%;
+      pointer-events: none;
+    }
+    .camera-scan-line {
+      height: 2px;
+      width: 100%;
+      background: linear-gradient(90deg, transparent, #c084fc, #f3e8ff, #60a5fa, transparent);
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.9), 0 0 22px rgba(96, 165, 250, 0.7);
+    }
+
+    .qr-scan-line {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      top: 6px;
+      height: 2px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, transparent, #c084fc, #60a5fa, transparent);
+      box-shadow: 0 0 10px rgba(168, 85, 247, 0.85);
+      pointer-events: none;
+    }
+
+    .eq-bar {
+      width: 2.5px;
+      border-radius: 9999px;
+      transform-origin: bottom;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .pulse-ring-1 { transform-box: fill-box; transform-origin: center; animation: gentleRingPulse 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite; }
+      .pulse-ring-2 { transform-box: fill-box; transform-origin: center; animation: gentleRingPulse 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) 1.4s infinite; }
+      .live-dot { animation: calmBreath 2.4s ease-in-out infinite; }
+      .connect-btn-alive { animation: connectBtnHalo 2.6s ease-in-out infinite; }
+      .connect-btn-alive::after { animation: connectBtnSheen 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+      .radar-active .radar-ring-1 { animation: radarExpand 2.5s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+      .radar-active .radar-ring-2 { animation: radarExpand 2.5s cubic-bezier(0.16, 1, 0.3, 1) 0.85s infinite; }
+      .radar-active .radar-ring-3 { animation: radarExpand 2.5s cubic-bezier(0.16, 1, 0.3, 1) 1.7s infinite; }
+      .phone-floating { animation: phonePairingFloat 3.4s ease-in-out infinite; }
+      .camera-scan-line { animation: scanLaserSweep 2.1s ease-in-out infinite; }
+      .qr-scan-line { animation: qrLaserGlide 2.4s ease-in-out infinite alternate; }
+      .eq-bar { animation: signalEqPulse 1.1s ease-in-out infinite; }
+      .monitor-wipe-active { animation: monitorUnlockWipe 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .signal-line-path,
+      .signal-line-vertical,
+      .smooth-fade {
+        transition: opacity 0.15s ease;
+      }
+    }
+
+    #screenEdgeGlow {
+      transition: opacity 0.65s ease;
+      box-shadow:
+        inset 0 0 80px rgba(168, 85, 247, 0.46),
+        inset 0 0 150px rgba(59, 130, 246, 0.28),
+        inset 0 0 32px rgba(250, 204, 21, 0.18);
+    }
+
+    #launch-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #4c1d95 0%, #24074d 38%, #070214 100%);
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+      transition:
+        transform 0.84s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.62s cubic-bezier(0.4, 0, 0.2, 1) 0.22s,
+        visibility 0s linear 0.86s;
+      will-change: transform, opacity;
+    }
+    #launch-splash::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent 0%, #a855f7 22%, #f0abfc 50%, #60a5fa 78%, transparent 100%);
+      box-shadow: 0 0 26px 5px rgba(217, 70, 239, 0.78);
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+      z-index: 3;
+    }
+    #launch-splash.is-hidden::before {
+      opacity: 1;
+    }
+    #launch-splash.is-hidden {
+      transform: translate3d(0, 102%, 0);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #launch-splash {
+        transition: opacity 0.28s ease, visibility 0s linear 0.28s;
+      }
+      #launch-splash.is-hidden {
+        transform: translate3d(0, 0, 0);
+      }
+    }
+    #launch-panther-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .launch-overlay-ui {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      padding-bottom: clamp(2.25rem, 6vh, 4.5rem);
+      pointer-events: none;
+    }
+    .launch-status {
+      font: 900 13px/1 'Inter', sans-serif;
+      letter-spacing: .28em;
+      color: #f3e8ff;
+      text-align: center;
+      text-shadow: 0 0 18px rgba(168, 85, 247, .95), 0 0 36px rgba(96, 165, 250, .75);
+    }
+    .launch-subtitle {
+      margin-top: 10px;
+      font: 700 10px/1 'Inter', sans-serif;
+      letter-spacing: .16em;
+      color: #facc15;
+      text-align: center;
+      text-shadow: 0 0 12px rgba(250, 204, 21, .65);
+    }
+    .launch-skip-btn {
+      pointer-events: auto;
+      margin-top: 18px;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      border: 1px solid rgba(216, 180, 254, 0.45);
+      background: rgba(15, 6, 36, 0.72);
+      color: #f3e8ff;
+      font: 700 11px/1 'Inter', sans-serif;
+      letter-spacing: .06em;
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+    }
+    .launch-skip-btn:hover {
+      background: rgba(124, 58, 237, 0.65);
+      transform: scale(1.04);
+    }
+  </style>
+</head>
+
+<body class="min-h-screen text-[#1e0b3b] dark:text-[#f5f0ff] transition-colors duration-300 selection:bg-purple-500/30 overflow-x-hidden">
+  <!-- Vibrant Opening Intro with Shining Black Panther Vibranium Symbol -->
+  <div id="launch-splash" role="status" aria-label="Starting SSJ HoloMotion Mobile Bridge">
+    <canvas id="launch-panther-canvas" aria-hidden="true"></canvas>
+    <div class="launch-overlay-ui">
+      <div class="launch-status">SSJ HOLOMOTION</div>
+      <div class="launch-subtitle">BLACK PANTHER · VIBRANIUM CORE SHINE</div>
+      <button id="launch-skip-btn" type="button" onclick="window.SSJPantherVfx && window.SSJPantherVfx.dismissSplash()" class="launch-skip-btn">
+        Enter Mobile Bridge →
+      </button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var splashEl = document.getElementById('launch-splash');
+      var splashCanvas = document.getElementById('launch-panther-canvas');
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var splashDismissed = false;
+      var splashRafId = null;
+      var splashStartMs = 0;
+      var holdStarted = false;
+      var domReady = document.readyState !== 'loading';
+      var pageLoaded = document.readyState === 'complete';
+      var hostShownNotified = false;
+      var startFallbackTimerId = null;
+      var holdTimerId = null;
+      var maxSafetyTimerId = null;
+      var lastSplashW = window.innerWidth || 1280;
+      var lastSplashH = window.innerHeight || 720;
+      var sparks = [];
+      var bursts = [];
+
+      function computeClawSlashes(cx, cy, length, angleRad) {
+        var len = length || 80;
+        var ang = angleRad !== undefined ? angleRad : -Math.PI * 0.24;
+        var cosA = Math.cos(ang), sinA = Math.sin(ang), perpX = -sinA, perpY = cosA;
+        return [-16, 0, 16].map(function (off, idx) {
+          var half = len * 0.5 * [0.84, 1.0, 0.86][idx];
+          var ox = cx + perpX * off, oy = cy + perpY * off;
+          return { x1: ox - cosA * half, y1: oy - sinA * half, ctrlX: ox + perpX * 8, ctrlY: oy + perpY * 8, x2: ox + cosA * half, y2: oy + sinA * half };
+        });
+      }
+
+      function spawnSparks(cx, cy, count) {
+        if (reducedMotion) return;
+        var total = count || 64;
+        var colors = ['#FFFFFF', '#F5D0FE', '#E879F9', '#A855F7', '#60A5FA', '#FACC15'];
+        for (var i = 0; i < total; i++) {
+          var angle = Math.random() * Math.PI * 2, speed = 1.5 + Math.random() * 7.2;
+          sparks.push({ x: cx + (Math.random() - 0.5) * 48, y: cy + (Math.random() - 0.5) * 48, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, size: 1.5 + Math.random() * 3.4, alpha: 0.96, decay: 0.009 + Math.random() * 0.013, color: colors[i % colors.length] });
+        }
+      }
+
+      function spawnBurst(x, y, scale) {
+        if (reducedMotion) return;
+        bursts.push({ x: x, y: y, scale: scale || 1, startMs: performance.now(), durationMs: 920 });
+        spawnSparks(x, y, 32);
+      }
+
+      function drawBackdrop(ctx, width, height, animT, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        var cx = width * 0.5, cy = height * 0.44;
+        var bandGrad = ctx.createLinearGradient(0, height * 0.82, width, height * 0.16);
+        bandGrad.addColorStop(0, 'rgba(168, 85, 247, 0.04)');
+        bandGrad.addColorStop(0.45, 'rgba(217, 70, 239, 0.30)');
+        bandGrad.addColorStop(0.75, 'rgba(59, 130, 246, 0.20)');
+        bandGrad.addColorStop(1, 'rgba(250, 204, 21, 0.06)');
+        ctx.fillStyle = bandGrad;
+        ctx.beginPath(); ctx.moveTo(0, height * 0.85); ctx.lineTo(width, height * 0.22); ctx.lineTo(width, height * 0.58); ctx.lineTo(0, height); ctx.closePath(); ctx.fill();
+
+        ctx.strokeStyle = 'rgba(216, 180, 254, 0.10)';
+        ctx.lineWidth = 1;
+        for (var x = -height; x < width + height; x += 52) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + height * 0.52, height); ctx.stroke(); }
+
+        var rayCount = 16, maxRay = Math.hypot(width, height) * 0.72;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(animT * 0.28);
+        for (var i = 0; i < rayCount; i++) {
+          var a = (i / rayCount) * Math.PI * 2;
+          var rayGrad = ctx.createLinearGradient(0, 0, Math.cos(a) * maxRay, Math.sin(a) * maxRay);
+          rayGrad.addColorStop(0, i % 2 === 0 ? 'rgba(245, 208, 254, 0.38)' : 'rgba(147, 197, 253, 0.26)');
+          rayGrad.addColorStop(0.38, i % 2 === 0 ? 'rgba(217, 70, 239, 0.16)' : 'rgba(124, 58, 237, 0.12)');
+          rayGrad.addColorStop(1, 'rgba(5, 2, 13, 0)');
+          ctx.fillStyle = rayGrad; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, maxRay, a - 0.055, a + 0.055); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+
+        var slashAlpha = 0.36 + 0.16 * Math.sin(animT * 3.0);
+        ctx.shadowColor = '#E879F9'; ctx.shadowBlur = 20; ctx.strokeStyle = 'rgba(192, 132, 252, ' + slashAlpha.toFixed(2) + ')'; ctx.lineWidth = 2.8;
+        computeClawSlashes(cx, cy, Math.min(width, height) * 0.96, Math.PI * 0.24).forEach(function (s) {
+          ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.quadraticCurveTo(s.ctrlX, s.ctrlY, s.x2, s.y2); ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      function traceMaskPath(ctx, m) {
+        ctx.beginPath();
+        ctx.moveTo(-m * 0.62, -m * 0.96); ctx.lineTo(-m * 0.26, -m * 0.56); ctx.lineTo(0, -m * 0.62);
+        ctx.lineTo(m * 0.26, -m * 0.56); ctx.lineTo(m * 0.62, -m * 0.96); ctx.lineTo(m * 0.78, -m * 0.14);
+        ctx.lineTo(m * 0.66, m * 0.28); ctx.lineTo(m * 0.34, m * 0.66); ctx.lineTo(0, m * 0.84);
+        ctx.lineTo(-m * 0.34, m * 0.66); ctx.lineTo(-m * 0.66, m * 0.28); ctx.lineTo(-m * 0.78, -m * 0.14);
+        ctx.closePath();
+      }
+
+      function drawPantherSymbol(ctx, cx, cy, radius, animT, alpha, surge) {
+        var r = Math.max(58, radius), isSurge = surge !== false;
+        ctx.save(); ctx.globalAlpha = alpha; ctx.translate(cx, cy);
+
+        var pulse = reducedMotion ? 1 : (1 + Math.sin(animT * 4.4) * 0.08);
+        var aura = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 2.65 * pulse);
+        aura.addColorStop(0, 'rgba(255, 255, 255, 0.90)');
+        aura.addColorStop(0.22, 'rgba(240, 171, 252, 0.72)');
+        aura.addColorStop(0.48, 'rgba(168, 85, 247, 0.44)');
+        aura.addColorStop(0.76, 'rgba(59, 130, 246, 0.22)');
+        aura.addColorStop(1, 'rgba(5, 2, 13, 0)');
+        ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, r * 2.65 * pulse, 0, Math.PI * 2); ctx.fill();
+
+        ctx.shadowColor = '#E879F9'; ctx.shadowBlur = 28; ctx.strokeStyle = 'rgba(240, 171, 252, 0.96)'; ctx.lineWidth = 3.6;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.78)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.89, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.save(); ctx.rotate(animT * 0.95); ctx.shadowColor = '#60A5FA'; ctx.strokeStyle = '#60A5FA'; ctx.lineWidth = 3.2;
+        for (var i = 0; i < 3; i++) { var a0 = i * ((Math.PI * 2) / 3) + 0.18; ctx.beginPath(); ctx.arc(0, 0, r + 13, a0, a0 + 1.18); ctx.stroke(); }
+        ctx.restore();
+
+        ctx.save(); ctx.rotate(-animT * 0.68);
+        for (var j = 0; j < 24; j++) {
+          var aj = (j / 24) * Math.PI * 2, isRoyal = j % 4 === 0;
+          ctx.strokeStyle = isRoyal ? '#FACC15' : 'rgba(233, 213, 255, 0.92)'; ctx.lineWidth = isRoyal ? 2.5 : 1.3;
+          ctx.beginPath(); ctx.moveTo(Math.cos(aj) * (r - 13), Math.sin(aj) * (r - 13)); ctx.lineTo(Math.cos(aj) * (r - 3), Math.sin(aj) * (r - 3)); ctx.stroke();
+        }
+        ctx.restore();
+
+        for (var t = 0; t < 9; t++) {
+          var frac = t / 8, ta = Math.PI * 0.18 + frac * Math.PI * 0.64, distCenter = Math.abs(frac - 0.5) * 2;
+          var toothLen = r * (0.34 - distCenter * 0.11), halfW = 6.2 - distCenter * 1.5;
+          var bx = Math.cos(ta) * (r - 1), by = Math.sin(ta) * (r - 1);
+          var tx = Math.cos(ta) * (r - 1 + toothLen), ty = Math.sin(ta) * (r - 1 + toothLen);
+          var px = -Math.sin(ta) * halfW, py = Math.cos(ta) * halfW;
+          ctx.shadowColor = t === 4 ? '#FACC15' : '#E879F9'; ctx.shadowBlur = 12;
+          ctx.fillStyle = t === 4 ? '#FACC15' : (t % 2 === 0 ? '#FAF5FF' : '#93C5FD'); ctx.strokeStyle = '#3B0764'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(bx - px, by - py); ctx.lineTo(tx, ty); ctx.lineTo(bx + px, by + py); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+
+        var m = r * 0.72;
+        var maskGrad = ctx.createLinearGradient(-m, -m, m, m);
+        maskGrad.addColorStop(0, '#4C1D95'); maskGrad.addColorStop(0.45, '#190838'); maskGrad.addColorStop(0.75, '#2E1065'); maskGrad.addColorStop(1, '#581C87');
+        ctx.shadowColor = '#D946EF'; ctx.shadowBlur = 28; ctx.fillStyle = maskGrad; ctx.strokeStyle = '#E879F9'; ctx.lineWidth = 3.4;
+        traceMaskPath(ctx, m); ctx.fill(); ctx.stroke();
+
+        ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(245, 208, 254, 0.72)'; ctx.lineWidth = 1.2;
+        traceMaskPath(ctx, m * 0.94); ctx.stroke();
+
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.28)'; ctx.strokeStyle = '#C084FC'; ctx.lineWidth = 1.5;
+        [-1, 1].forEach(function (side) {
+          ctx.beginPath(); ctx.moveTo(side * m * 0.56, -m * 0.80); ctx.lineTo(side * m * 0.34, -m * 0.52); ctx.lineTo(side * m * 0.58, -m * 0.34); ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+
+        ctx.shadowColor = '#A855F7'; ctx.shadowBlur = 12; ctx.strokeStyle = '#D8B4FE'; ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(0, -m * 0.50); ctx.lineTo(m * 0.14, -m * 0.30); ctx.lineTo(0, -m * 0.12); ctx.lineTo(-m * 0.14, -m * 0.30); ctx.closePath();
+        ctx.moveTo(0, -m * 0.12); ctx.lineTo(0, m * 0.76);
+        [-1, 1].forEach(function (side) {
+          ctx.moveTo(side * m * 0.14, -m * 0.30); ctx.lineTo(side * m * 0.58, -m * 0.32);
+          ctx.moveTo(side * m * 0.68, -m * 0.04); ctx.lineTo(side * m * 0.26, m * 0.22); ctx.lineTo(side * m * 0.14, m * 0.48);
+          ctx.moveTo(side * m * 0.56, m * 0.24); ctx.lineTo(side * m * 0.30, m * 0.56);
+        });
+        ctx.stroke();
+
+        ctx.strokeStyle = '#60A5FA'; ctx.lineWidth = 1.4; ctx.beginPath();
+        [-1, 1].forEach(function (side) { ctx.moveTo(side * m * 0.58, m * 0.06); ctx.lineTo(side * m * 0.36, m * 0.28); ctx.lineTo(side * m * 0.22, m * 0.60); });
+        ctx.stroke();
+
+        if (!reducedMotion) {
+          var sweep = ((animT * 0.72) % 1.45) - 0.25, sx = (sweep * 2 - 1) * m * 1.4;
+          ctx.save(); traceMaskPath(ctx, m); ctx.clip();
+          var sheen = ctx.createLinearGradient(sx - m * 0.35, -m, sx + m * 0.35, m);
+          sheen.addColorStop(0, 'rgba(255, 255, 255, 0)'); sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.44)'); sheen.addColorStop(1, 'rgba(232, 121, 249, 0)');
+          ctx.fillStyle = sheen; ctx.fillRect(-m, -m, m * 2, m * 2); ctx.restore();
+        }
+
+        [-1, 1].forEach(function (side) {
+          ctx.shadowColor = isSurge ? '#F0ABFC' : '#A855F7'; ctx.shadowBlur = 26; ctx.fillStyle = '#F0ABFC';
+          ctx.beginPath(); ctx.moveTo(side * m * 0.14, -m * 0.02); ctx.lineTo(side * m * 0.56, -m * 0.22); ctx.lineTo(side * m * 0.45, m * 0.06); ctx.closePath(); ctx.fill();
+          ctx.shadowColor = '#FFFFFF'; ctx.shadowBlur = 12; ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath(); ctx.moveTo(side * m * 0.18, -m * 0.03); ctx.lineTo(side * m * 0.50, -m * 0.18); ctx.lineTo(side * m * 0.42, m * 0.02); ctx.closePath(); ctx.fill();
+        });
+
+        if (!reducedMotion && isSurge) {
+          var waveProg = (animT * 1.35) % 1;
+          ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(232, 121, 249, ' + ((1 - waveProg) * 0.80).toFixed(2) + ')'; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.arc(0, 0, r * (1.06 + waveProg * 1.35), 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawBurstAndSparks(ctx, nowMs) {
+        for (var i = bursts.length - 1; i >= 0; i--) {
+          var b = bursts[i], prog = (nowMs - b.startMs) / b.durationMs;
+          if (prog >= 1) { bursts.splice(i, 1); continue; }
+          var inv = Math.max(0, 1 - prog), r = (24 + prog * 170) * b.scale;
+          ctx.save(); ctx.translate(b.x, b.y);
+          ctx.strokeStyle = 'rgba(232, 121, 249, ' + inv.toFixed(2) + ')'; ctx.lineWidth = (5.0 * inv + 1) * b.scale; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(96, 165, 250, ' + (inv * 0.88).toFixed(2) + ')'; ctx.lineWidth = (2.5 * inv + 0.6) * b.scale; ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2); ctx.stroke();
+          ctx.shadowColor = '#E879F9'; ctx.shadowBlur = 16;
+          computeClawSlashes(0, 0, (70 + prog * 120) * b.scale, -Math.PI * 0.24).forEach(function (s) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, ' + inv.toFixed(2) + ')'; ctx.lineWidth = (3.4 * inv + 0.8) * b.scale;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.quadraticCurveTo(s.ctrlX, s.ctrlY, s.x2, s.y2); ctx.stroke();
+          });
+          ctx.restore();
+        }
+        for (var k = sparks.length - 1; k >= 0; k--) {
+          var sp = sparks[k]; sp.x += sp.vx; sp.y += sp.vy; sp.vx *= 0.975; sp.vy *= 0.975; sp.alpha -= sp.decay;
+          if (sp.alpha <= 0) sparks.splice(k, 1);
+          else { ctx.save(); ctx.globalAlpha = sp.alpha; ctx.shadowColor = sp.color; ctx.shadowBlur = 10; ctx.fillStyle = sp.color; ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+        }
+      }
+
+      function sizeCanvas(canvas) {
+        var w = window.innerWidth || document.documentElement.clientWidth || 1280;
+        var h = window.innerHeight || document.documentElement.clientHeight || 720;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var targetW = Math.round(w * dpr), targetH = Math.round(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) { canvas.width = targetW; canvas.height = targetH; }
+        var ctx = canvas.getContext('2d');
+        if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx: ctx, w: w, h: h };
+      }
+
+      function dismissSplash() {
+        if (splashDismissed) return;
+        splashDismissed = true;
+        if (startFallbackTimerId !== null) { clearTimeout(startFallbackTimerId); startFallbackTimerId = null; }
+        if (holdTimerId !== null) { clearTimeout(holdTimerId); holdTimerId = null; }
+        if (maxSafetyTimerId !== null) { clearTimeout(maxSafetyTimerId); maxSafetyTimerId = null; }
+        if (splashEl) {
+          var finalized = false;
+          var finalizeHide = function () {
+            if (finalized) return;
+            finalized = true;
+            splashEl.removeEventListener('transitionend', onSlideEnd);
+            if (splashRafId !== null) { cancelAnimationFrame(splashRafId); splashRafId = null; }
+            if (splashEl) splashEl.hidden = true;
+          };
+          var onSlideEnd = function (ev) {
+            if (ev && ev.target === splashEl && (ev.propertyName === 'transform' || reducedMotion)) finalizeHide();
+          };
+          splashEl.addEventListener('transitionend', onSlideEnd);
+          requestAnimationFrame(function () {
+            if (splashEl) splashEl.classList.add('is-hidden');
+          });
+          setTimeout(finalizeHide, reducedMotion ? 360 : 1080);
+        } else if (splashRafId !== null) {
+          cancelAnimationFrame(splashRafId);
+          splashRafId = null;
+        }
+      }
+
+      function beginHoldShowcase() {
+        if (holdStarted || splashDismissed || !splashEl || !splashCanvas) return;
+        holdStarted = true;
+        if (startFallbackTimerId !== null) { clearTimeout(startFallbackTimerId); startFallbackTimerId = null; }
+        if (maxSafetyTimerId !== null) { clearTimeout(maxSafetyTimerId); maxSafetyTimerId = null; }
+        splashStartMs = performance.now();
+        var cx = lastSplashW * 0.5, cy = lastSplashH * 0.44;
+        if (!reducedMotion) {
+          spawnBurst(cx, cy, Math.min(lastSplashW, lastSplashH) / 410);
+          spawnSparks(cx, cy, 88);
+        }
+        if (splashRafId === null && !reducedMotion) splashRafId = requestAnimationFrame(renderSplashFrame);
+        else renderSplashFrame(splashStartMs);
+        var showcaseDurationMs = reducedMotion ? 750 : 3400;
+        holdTimerId = setTimeout(function () {
+          if (splashDismissed) return;
+          if (!reducedMotion) {
+            spawnBurst(lastSplashW * 0.5, lastSplashH * 0.44, 1.45);
+            setTimeout(dismissSplash, 140);
+          } else {
+            dismissSplash();
+          }
+        }, showcaseDurationMs);
+      }
+
+      function scheduleShowcaseAfterPaint() {
+        if (holdStarted || splashDismissed) return;
+        if (document.hidden) {
+          document.addEventListener('visibilitychange', function onVis() {
+            if (!document.hidden) {
+              document.removeEventListener('visibilitychange', onVis);
+              scheduleShowcaseAfterPaint();
+            }
+          });
+          return;
+        }
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            if (holdStarted || splashDismissed) return;
+            var isDesktopHost = typeof window.pywebview !== 'undefined';
+            if (hostShownNotified || (!isDesktopHost && pageLoaded)) startFallbackTimerId = setTimeout(beginHoldShowcase, 120);
+            else if (isDesktopHost) startFallbackTimerId = setTimeout(beginHoldShowcase, 2600);
+            else startFallbackTimerId = setTimeout(beginHoldShowcase, 1600);
+          });
+        });
+      }
+
+      function onHostShown() {
+        hostShownNotified = true;
+        if (!holdStarted && !splashDismissed) requestAnimationFrame(function () { beginHoldShowcase(); });
+      }
+
+      function renderSplashFrame(nowMs) {
+        if (!splashCanvas || (splashDismissed && splashEl && splashEl.hidden)) { splashRafId = null; return; }
+        var sized = sizeCanvas(splashCanvas);
+        if (!sized.ctx) {
+          if (!reducedMotion && !splashDismissed) splashRafId = requestAnimationFrame(renderSplashFrame);
+          return;
+        }
+        var ctx = sized.ctx, w = sized.w, h = sized.h;
+        lastSplashW = w; lastSplashH = h;
+
+        ctx.clearRect(0, 0, w, h);
+        var elapsed = Math.max(0, nowMs - splashStartMs);
+        var animT = reducedMotion ? 0.5 : elapsed * 0.001;
+        var introProg = holdStarted ? Math.min(1, elapsed / 480) : 0.72;
+        var scale = reducedMotion ? 1 : (0.76 + 0.24 * (1 - Math.pow(1 - introProg, 3)));
+        var baseR = Math.min(w, h) * (w < 640 ? 0.25 : 0.205) * scale;
+
+        drawBackdrop(ctx, w, h, animT, 0.96);
+        drawPantherSymbol(ctx, w * 0.5, h * 0.44, baseR, animT, 1.0, true);
+        drawBurstAndSparks(ctx, nowMs);
+
+        if (!reducedMotion) splashRafId = requestAnimationFrame(renderSplashFrame);
+      }
+
+      if (splashEl && splashCanvas) {
+        splashStartMs = performance.now();
+        renderSplashFrame(splashStartMs);
+        if (!domReady) {
+          document.addEventListener('DOMContentLoaded', function () { domReady = true; scheduleShowcaseAfterPaint(); }, { once: true });
+        } else {
+          scheduleShowcaseAfterPaint();
+        }
+        if (!pageLoaded) {
+          window.addEventListener('load', function () {
+            pageLoaded = true;
+            if (!holdStarted && !hostShownNotified && typeof window.pywebview === 'undefined') {
+              if (startFallbackTimerId !== null) clearTimeout(startFallbackTimerId);
+              requestAnimationFrame(function () { startFallbackTimerId = setTimeout(beginHoldShowcase, 120); });
+            }
+          }, { once: true });
+        }
+        maxSafetyTimerId = setTimeout(dismissSplash, 14000);
+      }
+
+      window.SSJPantherVfx = {
+        spawnSparks: spawnSparks,
+        spawnBurst: spawnBurst,
+        drawBackdrop: drawBackdrop,
+        drawSymbol: drawPantherSymbol,
+        drawBurstAndSparks: drawBurstAndSparks,
+        sizeCanvas: sizeCanvas,
+        onHostShown: onHostShown,
+        dismissSplash: dismissSplash,
+        bursts: bursts,
+        sparks: sparks,
+        reducedMotion: reducedMotion
+      };
+    })();
+  </script>
+  <!-- Full-Screen Vibrant Black Panther Symbol Shine & Kinetic VFX Canvas Overlay -->
+  <canvas id="vfxScreenCanvas" class="pointer-events-none fixed inset-0 z-50 h-full w-full" aria-hidden="true"></canvas>
+
+  <!-- Full-Screen Illuminated Edge Aura -->
+  <div id="screenEdgeGlow" class="pointer-events-none fixed inset-0 z-40 opacity-0" aria-hidden="true"></div>
+
+  <!-- Non-Blocking Holographic Initialization Ribbon -->
+  <div id="initSymbolBanner" class="pointer-events-none fixed inset-x-0 bottom-7 sm:bottom-10 z-50 flex justify-center px-4 opacity-0 translate-y-3 transition-all duration-500" aria-live="polite">
+    <div class="inline-flex items-center gap-3 rounded-full border border-purple-400/50 bg-[#0b041c]/90 px-5 py-2.5 text-xs sm:text-sm font-semibold tracking-wider text-purple-100 shadow-[0_0_40px_rgba(168,85,247,0.52)] backdrop-blur-xl">
+      <span class="live-dot h-2.5 w-2.5 rounded-full bg-purple-400 shadow-[0_0_12px_#a855f7]"></span>
+      <span id="initSymbolBannerText">SSJ HOLOMOTION · VIBRANIUM CORE SHINING...</span>
+      <span class="rounded-full bg-purple-500/25 border border-purple-300/35 px-2 py-0.5 text-[10px] font-bold text-amber-300">BLACK PANTHER FX</span>
+    </div>
+  </div>
+
+  <!-- Ambient Starlight & Soft Bottom Horizon Grid (Vibranium Night Theme) -->
+  <div class="pointer-events-none fixed inset-0 hidden dark:block ambient-stars"></div>
+  <div class="pointer-events-none fixed inset-x-0 bottom-0 h-80 hidden dark:block ambient-grid"></div>
+
+  <!-- Main Container -->
+  <div class="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
+
+    <!-- Top Navigation Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-6 sm:pb-8">
+      <!-- SSJ HoloMotion Brand -->
+      <div class="flex items-center gap-3.5">
+        <div class="flex h-11 w-11 items-center justify-center rounded-full bg-purple-950/90 dark:bg-purple-500/20 border border-purple-400/35 text-purple-200 dark:text-purple-300 shadow-lg shadow-purple-950/35 backdrop-blur-md">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" opacity="0.4"></circle>
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="text-base sm:text-lg font-semibold tracking-tight text-[#1e0b3b] dark:text-white">
+              SSJ <span class="italic font-normal text-purple-700 dark:text-purple-300">HoloMotion</span>
+            </span>
+            <span class="rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white shadow-sm shadow-purple-900/30">
+              HD Bridge
+            </span>
+          </div>
+          <p class="text-xs text-purple-950/65 dark:text-[#b6a3df]">Smart Mobile Camera</p>
+        </div>
+      </div>
+
+      <!-- Right Header Controls -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Back to Desktop Studio Link -->
+        <a
+          href="/"
+          onclick="if (window.location.protocol === 'file:') { this.href = 'SSJ_HoloMotion_Studio.html'; }"
+          class="inline-flex items-center gap-1.5 rounded-full border border-purple-700/20 dark:border-purple-300/20 bg-white/80 dark:bg-white/[0.08] hover:bg-white dark:hover:bg-white/[0.15] px-3.5 py-2 text-xs font-medium text-[#1e0b3b] dark:text-purple-100 shadow-sm backdrop-blur-md transition-colors"
+        >
+          <span aria-hidden="true">←</span>
+          <span>Studio</span>
+        </a>
+
+        <!-- Live Global Status Chip -->
+        <div id="headerStatusChip" class="inline-flex items-center gap-2 rounded-full border border-purple-700/20 dark:border-purple-300/20 bg-white/85 dark:bg-white/[0.08] px-4 py-2 text-xs font-medium text-[#1e0b3b] dark:text-purple-50 shadow-sm backdrop-blur-md">
+          <span id="headerStatusDot" class="h-2 w-2 rounded-full bg-purple-500"></span>
+          <span id="headerStatusText">Preparing Camera...</span>
+        </div>
+
+        <!-- Two Attractive Purple Themes Switcher -->
+        <div role="group" aria-label="Purple Software Theme Switcher" class="inline-flex items-center gap-1 rounded-full border border-purple-700/25 dark:border-purple-300/25 bg-purple-100/90 dark:bg-[#160936]/90 p-1 shadow-sm backdrop-blur-md">
+          <button
+            id="themeRoyalOrchidBtn"
+            type="button"
+            aria-pressed="false"
+            class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+          >
+            <span aria-hidden="true">🌸</span>
+            <span>Royal Orchid</span>
+          </button>
+          <button
+            id="themeVibraniumBtn"
+            type="button"
+            aria-pressed="true"
+            class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+          >
+            <span aria-hidden="true">🔮</span>
+            <span>Vibranium Night</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Editorial Hero Heading & Beginner Guidance -->
+    <section class="text-center max-w-2xl mx-auto mb-6 sm:mb-8">
+      <h1 class="text-3xl sm:text-4xl lg:text-[2.65rem] font-semibold tracking-tight text-[#1a0836] dark:text-white leading-tight">
+        Use Mobile as <span class="italic font-normal text-purple-700 dark:text-purple-300">Camera</span>
+      </h1>
+      <p class="mt-2.5 text-sm sm:text-base text-purple-950/75 dark:text-[#bdaae4] leading-relaxed">
+        Point your phone at your hand. Move your finger to control the PC.
+      </p>
+    </section>
+
+    <!-- Primary Connection Stage Card (Frosted Purple Glass) -->
+    <main class="purple-glass-card rounded-[2rem] backdrop-blur-xl overflow-hidden">
+
+      <!-- Stage Top Control Bar: Wi-Fi / USB Toggle + Sequence Actions -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-purple-900/10 dark:border-purple-200/[0.10] px-4 sm:px-7 py-4 bg-purple-950/[0.03] dark:bg-black/25">
+        <!-- Connection Method Segmented Pill Switch (Wi-Fi / USB) -->
+        <div class="inline-flex rounded-full bg-purple-950/[0.08] dark:bg-black/40 border border-purple-900/15 dark:border-purple-200/15 p-1 self-center sm:self-auto" role="tablist" aria-label="Connection Method">
+          <button
+            id="modeWifiBtn"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="flex items-center gap-2 rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition-all bg-white dark:bg-[#2c1559] text-[#1e0b3b] dark:text-white shadow-sm"
+          >
+            <svg class="h-4 w-4 text-purple-600 dark:text-purple-300" id="wifiTabIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+              <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+              <line x1="12" y1="20" x2="12.01" y2="20"></line>
+            </svg>
+            <span>Wi‑Fi</span>
+          </button>
+
+          <button
+            id="modeUsbBtn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="flex items-center gap-2 rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition-all text-purple-950/65 dark:text-[#b4a0dc] hover:text-purple-950 dark:hover:text-white"
+          >
+            <svg class="h-4 w-4 text-purple-900/45 dark:text-[#8f78be]" id="usbTabIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="7" r="1"></circle>
+              <circle cx="4" cy="20" r="1"></circle>
+              <path d="M4.7 19.3 19 5"></path>
+              <path d="m21 3-3 1 2 2Z"></path>
+              <path d="M9.26 7.68 5 12l2 5"></path>
+              <path d="m10 14 5 2 3.5-3.5"></path>
+              <path d="m18 12 1-1 1 1-1 1Z"></path>
+            </svg>
+            <span>USB Cable</span>
+          </button>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="flex flex-wrap items-center justify-center sm:justify-end gap-2.5">
+          <!-- Vibrant Black Panther Symbol Shine Trigger -->
+          <button
+            id="shineVfxBtn"
+            type="button"
+            title="Shine vibrant Black Panther symbol across screen"
+            class="inline-flex items-center gap-1.5 rounded-full border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 px-3.5 py-2 text-xs sm:text-sm font-medium text-purple-900 dark:text-purple-200 shadow-sm shadow-purple-950/20 transition-all backdrop-blur-md active:scale-95"
+          >
+            <span aria-hidden="true">🐾</span>
+            <span id="shineVfxLabel">Shine Panther</span>
+          </button>
+
+          <button
+            id="replayBtn"
+            type="button"
+            class="inline-flex items-center gap-2 rounded-full border border-purple-900/15 dark:border-purple-200/15 bg-white/85 dark:bg-white/[0.08] px-4 py-2 text-xs sm:text-sm font-medium text-purple-950 dark:text-purple-50 hover:bg-white dark:hover:bg-white/[0.15] transition-colors backdrop-blur-md"
+          >
+            <svg class="h-4 w-4 text-purple-600 dark:text-purple-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Replay</span>
+          </button>
+
+          <button
+            id="primaryConnectBtn"
+            type="button"
+            class="connect-btn-alive inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 active:scale-[0.98] px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-purple-950/45 transition-all"
+          >
+            <span id="primaryConnectIcon" class="flex items-center">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+              </svg>
+            </span>
+            <span id="primaryConnectLabel">Connect Mobile</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-Step Clear Status Progression Bar -->
+      <div class="px-4 sm:px-8 pt-6 pb-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3" role="list" aria-label="Connection Status Progression">
+          <!-- Step 1: Phone Ready -->
+          <button
+            type="button"
+            data-step-btn="1"
+            class="step-pill group flex items-center gap-2.5 rounded-2xl border border-purple-900/15 dark:border-purple-200/15 bg-white/65 dark:bg-white/[0.05] px-3.5 py-2.5 text-left transition-all"
+          >
+            <span class="step-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-950/10 dark:bg-white/10 text-[11px] font-semibold text-purple-900 dark:text-purple-200 transition-colors">1</span>
+            <div class="min-w-0">
+              <div class="step-title text-xs sm:text-[13px] font-semibold text-purple-950 dark:text-white truncate">Phone Ready</div>
+              <div class="step-sub text-[11px] text-purple-900/60 dark:text-[#b4a0dc] truncate">Camera active</div>
+            </div>
+          </button>
+
+          <!-- Step 2: Connecting -->
+          <button
+            type="button"
+            data-step-btn="2"
+            class="step-pill group flex items-center gap-2.5 rounded-2xl border border-purple-900/15 dark:border-purple-200/15 bg-white/65 dark:bg-white/[0.05] px-3.5 py-2.5 text-left transition-all"
+          >
+            <span class="step-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-950/10 dark:bg-white/10 text-[11px] font-semibold text-purple-900 dark:text-purple-200 transition-colors">2</span>
+            <div class="min-w-0">
+              <div class="step-title text-xs sm:text-[13px] font-semibold text-purple-950 dark:text-white truncate">Connecting</div>
+              <div id="step2Subtext" class="step-sub text-[11px] text-purple-900/60 dark:text-[#b4a0dc] truncate">Wi‑Fi link</div>
+            </div>
+          </button>
+
+          <!-- Step 3: Camera Found -->
+          <button
+            type="button"
+            data-step-btn="3"
+            class="step-pill group flex items-center gap-2.5 rounded-2xl border border-purple-900/15 dark:border-purple-200/15 bg-white/65 dark:bg-white/[0.05] px-3.5 py-2.5 text-left transition-all"
+          >
+            <span class="step-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-950/10 dark:bg-white/10 text-[11px] font-semibold text-purple-900 dark:text-purple-200 transition-colors">3</span>
+            <div class="min-w-0">
+              <div class="step-title text-xs sm:text-[13px] font-semibold text-purple-950 dark:text-white truncate">Camera Found</div>
+              <div class="step-sub text-[11px] text-purple-900/60 dark:text-[#b4a0dc] truncate">Signal locked</div>
+            </div>
+          </button>
+
+          <!-- Step 4: Live Tracking -->
+          <button
+            type="button"
+            data-step-btn="4"
+            class="step-pill group flex items-center gap-2.5 rounded-2xl border border-purple-900/15 dark:border-purple-200/15 bg-white/65 dark:bg-white/[0.05] px-3.5 py-2.5 text-left transition-all"
+          >
+            <span class="step-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-950/10 dark:bg-white/10 text-[11px] font-semibold text-purple-900 dark:text-purple-200 transition-colors">4</span>
+            <div class="min-w-0">
+              <div class="step-title text-xs sm:text-[13px] font-semibold text-purple-950 dark:text-white truncate">Live Tracking</div>
+              <div class="step-sub text-[11px] text-purple-900/60 dark:text-[#b4a0dc] truncate">Cursor synced</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Friendly Error Banner -->
+      <div id="errorBanner" class="hidden px-4 sm:px-8 pt-4" role="alert" aria-live="polite">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#eb8b2d]/45 bg-[#eb8b2d]/12 dark:bg-[#eb8b2d]/[0.14] px-4 py-3.5 backdrop-blur-md">
+          <div class="flex items-start gap-3">
+            <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eb8b2d]/20 text-[#b45a09] dark:text-[#f7ad61]">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+            </div>
+            <div>
+              <h2 id="errorTitle" class="text-sm font-semibold text-[#5a2d05] dark:text-[#ffe1c2]">Phone not found</h2>
+              <p id="errorDescription" class="mt-0.5 text-xs sm:text-sm text-[#78400d] dark:text-[#f6cfa6]/85 leading-relaxed">
+                Make sure the SSJ HoloMotion app is open on your phone and the screen is awake.
+              </p>
+            </div>
+          </div>
+          <div id="errorActions" class="flex flex-wrap items-center gap-2 shrink-0 sm:pl-2"></div>
+        </div>
+      </div>
+
+      <!-- Visual Hardware & Signal Animation Stage -->
+      <div class="relative px-4 sm:px-8 py-8 sm:py-10">
+        <div class="grid grid-cols-1 md:grid-cols-[210px_1fr_minmax(320px,450px)] lg:grid-cols-[235px_1fr_480px] items-center gap-4 md:gap-0">
+
+          <!-- LEFT: REALISTIC TITANIUM-EDGE PHONE MOCKUP -->
+          <div class="flex flex-col items-center">
+            <div id="phoneStageWrap" class="relative mx-auto">
+              <div class="radar-ring radar-ring-1"></div>
+              <div class="radar-ring radar-ring-2"></div>
+              <div class="radar-ring radar-ring-3"></div>
+
+              <div id="phoneChassis" class="relative mx-auto w-[198px] sm:w-[214px] rounded-[2.65rem] bg-gradient-to-b from-[#4c386e] via-[#21143a] to-[#120a22] p-[7px] shadow-[0_28px_60px_-14px_rgba(24,8,56,0.72)] ring-1 ring-purple-200/25 transition-transform duration-500">
+                <div class="relative aspect-[9/19] w-full overflow-hidden rounded-[2.2rem] bg-[#060212] ring-1 ring-black">
+                  <!-- Dynamic Island Notch -->
+                  <div class="pointer-events-none absolute top-2.5 left-1/2 z-30 -translate-x-1/2 flex items-center justify-end px-2 h-5 w-[72px] rounded-full bg-black ring-1 ring-purple-300/20">
+                    <span class="h-2 w-2 rounded-full bg-[#241145] ring-1 ring-purple-400/50"></span>
+                  </div>
+
+                  <!-- Phone Sleep Screen -->
+                  <div id="phoneSleepLayer" class="smooth-fade absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#060212] text-center px-5">
+                    <div class="h-11 w-11 rounded-full bg-purple-500/15 border border-purple-300/25 flex items-center justify-center text-purple-300 mb-3">
+                      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
+                        <circle cx="12" cy="13" r="3"></circle>
+                      </svg>
+                    </div>
+                    <p class="text-xs font-medium text-[#bfaee8]">Waking camera...</p>
+                  </div>
+
+                  <!-- Phone Live Camera Preview -->
+                  <div
+                    id="phoneCameraLayer"
+                    class="smooth-fade opacity-0 scale-[0.98] absolute inset-0 z-10 camera-room-bg select-none cursor-crosshair"
+                    title="Move your pointer here when connected to steer the PC cursor preview"
+                  >
+                    <div class="pointer-events-none absolute inset-x-3 top-9 z-20 flex items-center justify-between">
+                      <span class="rounded-full bg-black/50 border border-purple-200/20 px-2 py-0.5 text-[9px] font-medium text-purple-100 backdrop-blur-md">1080p • 60fps</span>
+                      <div
+                        id="phoneLiveBadge"
+                        class="smooth-fade opacity-0 scale-90 inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 px-2 py-0.5 backdrop-blur-md"
+                      >
+                        <span class="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                        <span class="text-[9px] font-bold tracking-wider text-emerald-300">LIVE</span>
+                      </div>
+                    </div>
+
+                    <div class="pointer-events-none absolute inset-0 opacity-20">
+                      <div class="absolute inset-y-0 left-1/3 w-px bg-purple-200/35"></div>
+                      <div class="absolute inset-y-0 left-2/3 w-px bg-purple-200/35"></div>
+                      <div class="absolute inset-x-0 top-1/3 h-px bg-purple-200/35"></div>
+                      <div class="absolute inset-x-0 top-2/3 h-px bg-purple-200/35"></div>
+                    </div>
+
+                    <div id="phoneScanBeam" class="camera-scan-beam opacity-0 transition-opacity duration-500">
+                      <div class="camera-scan-line"></div>
+                    </div>
+
+                    <!-- Live Camera Scene SVG (Fixed container around phoneHandGroup) -->
+                    <svg class="h-full w-full" viewBox="0 0 200 380" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Phone camera view showing tracked hand silhouette">
+                      <ellipse cx="100" cy="300" rx="85" ry="44" fill="rgba(168, 85, 247, 0.14)" />
+                      <ellipse cx="100" cy="200" rx="68" ry="62" fill="rgba(96, 165, 250, 0.09)" />
+                      <g id="phoneHandGroup" style="will-change: transform;">
+                        <path
+                          d="M92 252 C74 252 62 238 62 218 L62 184 C62 178 71 178 72 184 L74 202 L77 162 C77 155 87 155 88 162 L90 194 L94 142 C94 134 105 134 106 142 L107 192 L113 158 C114 152 124 153 123 160 L119 198 L128 182 C131 176 140 180 137 187 L124 226 C120 242 108 252 92 252 Z"
+                          fill="rgba(216, 180, 254, 0.18)"
+                          stroke="rgba(233, 213, 255, 0.85)"
+                          stroke-width="2"
+                          stroke-linejoin="round"
+                        />
+                        <circle cx="100" cy="140" r="9" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.95" />
+                        <circle cx="100" cy="140" r="3" fill="#f3e8ff" />
+                      </g>
+                    </svg>
+
+                    <div class="pointer-events-none absolute inset-x-3 bottom-3.5 flex flex-col items-center gap-1.5">
+                      <div id="phoneBottomPill" class="rounded-full bg-black/55 border border-purple-200/20 px-3 py-1 text-[10px] font-medium text-purple-100 backdrop-blur-md">
+                        SSJ Camera Ready
+                      </div>
+                      <div class="h-1 w-16 rounded-full bg-purple-200/35"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3.5 text-center">
+              <p class="text-xs font-semibold text-purple-950 dark:text-white">Mobile <span class="italic font-normal text-purple-700 dark:text-purple-300">Camera</span></p>
+              <p id="phoneCaptionSub" class="text-[11px] text-purple-900/60 dark:text-[#b4a0dc]">Point at your hand</p>
+            </div>
+          </div>
+
+          <!-- CENTER: ANIMATED LIVE SIGNAL BRIDGE (VIBRANIUM LUMINOUS) -->
+          <div class="relative flex flex-col items-center justify-center py-1 md:py-0">
+
+            <!-- HORIZONTAL CURVED CONNECTION BRIDGE -->
+            <div class="hidden md:block relative w-full h-44">
+              <svg class="h-full w-full overflow-visible" viewBox="0 0 280 160" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="signalGradH" x1="12" y1="80" x2="268" y2="80" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#9333ea" />
+                    <stop offset="50%" stop-color="#c084fc" />
+                    <stop offset="100%" stop-color="#60a5fa" />
+                  </linearGradient>
+
+                  <linearGradient id="usbGradH" x1="12" y1="80" x2="268" y2="80" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#7c3aed" />
+                    <stop offset="50%" stop-color="#a855f7" />
+                    <stop offset="100%" stop-color="#f3e8ff" />
+                  </linearGradient>
+
+                  <radialGradient id="dotGlow">
+                    <stop offset="0%" stop-color="#ffffff" />
+                    <stop offset="45%" stop-color="#d8b4fe" />
+                    <stop offset="100%" stop-color="#a855f7" stop-opacity="0" />
+                  </radialGradient>
+
+                  <path id="mainCurveH" d="M 16 88 C 88 26, 192 134, 264 72" />
+                  <path id="secondaryCurveH" d="M 16 88 C 92 48, 188 112, 264 72" />
+                </defs>
+
+                <use href="#mainCurveH" stroke="currentColor" class="text-purple-950/15 dark:text-purple-200/20" stroke-width="2" stroke-dasharray="4 6" />
+
+                <g id="phonePulseGroupH" class="opacity-0 transition-opacity duration-500">
+                  <circle cx="16" cy="88" r="11" stroke="#c084fc" stroke-width="1.75" class="pulse-ring-1" />
+                  <circle cx="16" cy="88" r="11" stroke="#93c5fd" stroke-width="1.5" class="pulse-ring-2" />
+                  <circle cx="16" cy="88" r="4.5" fill="#c084fc" />
+                </g>
+
+                <g id="desktopNodeGroupH" class="opacity-0 transition-opacity duration-500">
+                  <circle cx="264" cy="72" r="10" stroke="#93c5fd" stroke-width="1.5" class="pulse-ring-1" />
+                  <circle cx="264" cy="72" r="4.5" fill="#93c5fd" />
+                </g>
+
+                <use
+                  id="wifiSecondaryLineH"
+                  href="#secondaryCurveH"
+                  stroke="url(#signalGradH)"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  opacity="0.32"
+                  class="signal-line-path"
+                />
+
+                <use
+                  id="primaryLineH"
+                  href="#mainCurveH"
+                  stroke="url(#signalGradH)"
+                  stroke-width="2.75"
+                  stroke-linecap="round"
+                  class="signal-line-path"
+                />
+
+                <g id="particlesGroupH" class="opacity-0 transition-opacity duration-500">
+                  <circle r="4.5" fill="url(#dotGlow)">
+                    <animateMotion dur="2.4s" repeatCount="indefinite" begin="0s" rotate="auto">
+                      <mpath href="#mainCurveH" />
+                    </animateMotion>
+                    <animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.15;0.85;1" dur="2.4s" repeatCount="indefinite" begin="0s" />
+                  </circle>
+
+                  <circle r="3.5" fill="#d8b4fe">
+                    <animateMotion dur="2.4s" repeatCount="indefinite" begin="0.6s">
+                      <mpath href="#mainCurveH" />
+                    </animateMotion>
+                    <animate attributeName="opacity" values="0;0.85;0.85;0" keyTimes="0;0.15;0.85;1" dur="2.4s" repeatCount="indefinite" begin="0.6s" />
+                  </circle>
+
+                  <circle r="4.2" fill="url(#dotGlow)">
+                    <animateMotion dur="2.4s" repeatCount="indefinite" begin="1.2s">
+                      <mpath href="#mainCurveH" />
+                    </animateMotion>
+                    <animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.15;0.85;1" dur="2.4s" repeatCount="indefinite" begin="1.2s" />
+                  </circle>
+
+                  <circle r="3.2" fill="#93c5fd">
+                    <animateMotion dur="2.4s" repeatCount="indefinite" begin="1.8s">
+                      <mpath href="#mainCurveH" />
+                    </animateMotion>
+                    <animate attributeName="opacity" values="0;0.85;0.85;0" keyTimes="0;0.15;0.85;1" dur="2.4s" repeatCount="indefinite" begin="1.8s" />
+                  </circle>
+                </g>
+              </svg>
+
+              <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div id="bridgePillH" class="flex items-center gap-2 rounded-full border border-purple-900/15 dark:border-purple-200/20 bg-white/90 dark:bg-[#190b38]/95 px-3.5 py-1.5 text-[11px] font-semibold text-purple-950 dark:text-purple-50 shadow-lg shadow-purple-950/20 backdrop-blur-md transition-colors">
+                  <span id="bridgeIconH" class="text-purple-500 dark:text-purple-300"></span>
+                  <span id="bridgeTextH">Wi‑Fi Stream</span>
+                  <span id="bridgeEqH" class="inline-flex items-end gap-[2px] h-3 opacity-0 transition-opacity duration-300" aria-hidden="true">
+                    <span class="eq-bar h-2 bg-purple-400" style="animation-delay: 0s;"></span>
+                    <span class="eq-bar h-3 bg-fuchsia-400" style="animation-delay: 0.22s;"></span>
+                    <span class="eq-bar h-2.5 bg-blue-400" style="animation-delay: 0.44s;"></span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- VERTICAL CURVED CONNECTION BRIDGE -->
+            <div class="block md:hidden relative h-28 w-44">
+              <svg class="h-full w-full overflow-visible" viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="signalGradV" x1="80" y1="8" x2="80" y2="112" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#9333ea" />
+                    <stop offset="50%" stop-color="#c084fc" />
+                    <stop offset="100%" stop-color="#60a5fa" />
+                  </linearGradient>
+                  <path id="mainCurveV" d="M 80 10 C 46 42, 114 78, 80 110" />
+                </defs>
+
+                <use href="#mainCurveV" stroke="currentColor" class="text-purple-950/15 dark:text-purple-200/20" stroke-width="2" stroke-dasharray="4 5" />
+
+                <g id="phonePulseGroupV" class="opacity-0 transition-opacity duration-500">
+                  <circle cx="80" cy="10" r="9" stroke="#c084fc" stroke-width="1.5" class="pulse-ring-1" />
+                  <circle cx="80" cy="10" r="4" fill="#c084fc" />
+                </g>
+
+                <g id="desktopNodeGroupV" class="opacity-0 transition-opacity duration-500">
+                  <circle cx="80" cy="110" r="8" stroke="#93c5fd" stroke-width="1.5" class="pulse-ring-1" />
+                  <circle cx="80" cy="110" r="4" fill="#93c5fd" />
+                </g>
+
+                <use
+                  id="primaryLineV"
+                  href="#mainCurveV"
+                  stroke="url(#signalGradV)"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  class="signal-line-vertical"
+                />
+
+                <g id="particlesGroupV" class="opacity-0 transition-opacity duration-500">
+                  <circle r="3.8" fill="#d8b4fe">
+                    <animateMotion dur="2s" repeatCount="indefinite" begin="0s">
+                      <mpath href="#mainCurveV" />
+                    </animateMotion>
+                    <animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.15;0.85;1" dur="2s" repeatCount="indefinite" begin="0s" />
+                  </circle>
+                  <circle r="3.2" fill="#93c5fd">
+                    <animateMotion dur="2s" repeatCount="indefinite" begin="1s">
+                      <mpath href="#mainCurveV" />
+                    </animateMotion>
+                    <animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.15;0.85;1" dur="2s" repeatCount="indefinite" begin="1s" />
+                  </circle>
+                </g>
+              </svg>
+
+              <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div id="bridgePillV" class="flex items-center gap-1.5 rounded-full border border-purple-900/15 dark:border-purple-200/20 bg-white/90 dark:bg-[#190b38]/95 px-3 py-1 text-[11px] font-semibold text-purple-950 dark:text-purple-50 shadow-md backdrop-blur-md">
+                  <span id="bridgeIconV" class="text-purple-500 dark:text-purple-300"></span>
+                  <span id="bridgeTextV">Wi‑Fi Stream</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: REALISTIC DESKTOP MONITOR MOCKUP -->
+          <div class="flex flex-col items-center w-full">
+            <div class="w-full max-w-[460px]">
+              <div class="relative rounded-2xl sm:rounded-[1.45rem] bg-gradient-to-b from-[#4c386e] via-[#21143a] to-[#120a22] p-[8px] sm:p-[10px] shadow-[0_28px_60px_-14px_rgba(24,8,56,0.72)] ring-1 ring-purple-200/25">
+                <div class="absolute top-[3.5px] sm:top-[4px] left-1/2 -translate-x-1/2 h-1.5 w-1.5 rounded-full bg-[#3f2c63] ring-1 ring-black/60"></div>
+
+                <div class="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#060212] ring-1 ring-black">
+                  <div
+                    id="monitorUnlockSweep"
+                    class="pointer-events-none absolute inset-y-0 left-0 z-30 w-1/2 opacity-0 bg-gradient-to-r from-transparent via-purple-400/55 to-transparent mix-blend-screen"
+                  ></div>
+
+                  <!-- Desktop Standby Layer -->
+                  <div id="desktopStandbyLayer" class="smooth-fade absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#060212] px-6 text-center">
+                    <div id="desktopStandbyRing" class="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-purple-300/20 bg-purple-500/10 text-[#bfaee8] transition-all duration-500">
+                      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                        <line x1="8" y1="21" x2="16" y2="21"></line>
+                        <line x1="12" y1="17" x2="12" y2="21"></line>
+                      </svg>
+                    </div>
+                    <p id="desktopStandbyTitle" class="text-xs sm:text-sm font-medium text-purple-50">Waiting for mobile camera...</p>
+                    <p id="desktopStandbySub" class="mt-1 text-[11px] text-[#b4a0dc]">Open SSJ HoloMotion on your phone to begin</p>
+                  </div>
+
+                  <!-- Desktop Live Stream + Hand-Tracking Preview -->
+                  <div id="desktopLiveLayer" class="smooth-fade opacity-0 scale-[0.985] absolute inset-0 z-10 camera-room-bg select-none">
+                    <div class="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-[#09031c]/80 px-3 py-1.5 backdrop-blur-md border-b border-purple-200/15">
+                      <div class="flex items-center gap-1.5">
+                        <span class="h-2 w-2 rounded-full bg-purple-300/35"></span>
+                        <span class="h-2 w-2 rounded-full bg-purple-300/35"></span>
+                        <span class="h-2 w-2 rounded-full bg-purple-300/35"></span>
+                        <span class="ml-1.5 text-[10px] font-medium text-purple-50/90">SSJ HoloMotion <span class="italic font-normal text-purple-300/90">Desktop</span></span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <span id="desktopLatencyTag" class="hidden sm:inline-block rounded-full bg-purple-500/15 px-2 py-0.5 text-[9px] font-medium text-purple-100/85">12ms • Wi‑Fi</span>
+                        <div
+                          id="desktopLiveBadge"
+                          class="smooth-fade opacity-0 scale-90 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/55 px-2 py-0.5"
+                        >
+                          <span class="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                          <span class="text-[9px] font-bold tracking-wider text-emerald-300">LIVE</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <svg class="h-full w-full" viewBox="0 0 440 275" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Desktop monitor showing synced live camera preview with hand tracking outline controlling the PC cursor">
+                      <ellipse cx="220" cy="245" rx="200" ry="56" fill="rgba(168,85,247,0.10)" />
+                      <ellipse cx="165" cy="140" rx="100" ry="72" fill="rgba(96,165,250,0.10)" />
+
+                      <g id="desktopHandGroup" style="will-change: transform;">
+                        <path
+                          d="M150 202 C135 202 125 190 125 174 L125 146 C125 141 132 141 133 146 L135 161 L137 128 C137 122 145 122 146 128 L148 154 L151 112 C151 105 160 105 161 112 L162 153 L167 125 C168 120 176 121 175 127 L172 158 L179 145 C182 140 189 143 187 149 L176 181 C173 194 163 202 150 202 Z"
+                          fill="rgba(216, 180, 254, 0.16)"
+                          stroke="rgba(192, 132, 252, 0.92)"
+                          stroke-width="1.6"
+                          stroke-dasharray="4 2.5"
+                          stroke-linejoin="round"
+                        />
+
+                        <g stroke="rgba(233, 213, 255, 0.78)" stroke-width="1.2" stroke-linecap="round">
+                          <path d="M152 184 L129 146" />
+                          <path d="M152 184 L141 127" />
+                          <path d="M152 184 L156 111" />
+                          <path d="M152 184 L171 126" />
+                          <path d="M152 184 L183 147" />
+                        </g>
+
+                        <g fill="#c084fc">
+                          <circle cx="152" cy="184" r="2.6" />
+                          <circle cx="129" cy="146" r="2" />
+                          <circle cx="141" cy="127" r="2" />
+                          <circle cx="171" cy="126" r="2" />
+                          <circle cx="183" cy="147" r="2" />
+                        </g>
+
+                        <circle cx="156" cy="111" r="8" fill="rgba(192, 132, 252, 0.25)" stroke="#d8b4fe" stroke-width="1.4" />
+                        <circle cx="156" cy="111" r="2.8" fill="#ffffff" />
+                      </g>
+
+                      <g transform="translate(246, 56)">
+                        <rect width="172" height="158" rx="14" fill="rgba(20, 8, 46, 0.82)" stroke="rgba(216, 180, 254, 0.22)" stroke-width="1" />
+                        <text x="12" y="21" fill="rgba(243, 232, 255, 0.92)" font-size="9" font-weight="600" font-family="Inter, sans-serif">PC Cursor Control</text>
+                        <line x1="12" y1="30" x2="160" y2="30" stroke="rgba(216,180,254,0.14)" stroke-width="1" />
+
+                        <rect x="14" y="42" width="66" height="44" rx="9" fill="rgba(88, 28, 135, 0.35)" stroke="rgba(216,180,254,0.14)" />
+                        <rect x="90" y="42" width="68" height="44" rx="9" fill="rgba(168, 85, 247, 0.20)" stroke="rgba(192,132,252,0.42)" />
+                        <rect x="14" y="96" width="144" height="48" rx="9" fill="rgba(88, 28, 135, 0.28)" stroke="rgba(216,180,254,0.14)" />
+                        <rect x="24" y="109" width="56" height="6" rx="3" fill="rgba(216,180,254,0.34)" />
+                        <rect x="24" y="122" width="96" height="5" rx="2.5" fill="rgba(216,180,254,0.18)" />
+                      </g>
+
+                      <line
+                        id="fingerToCursorLine"
+                        x1="156"
+                        y1="111"
+                        x2="332"
+                        y2="132"
+                        stroke="rgba(192, 132, 252, 0.55)"
+                        stroke-width="1.25"
+                        stroke-dasharray="3 4"
+                      />
+
+                      <g id="desktopCursorGroup" style="will-change: transform;">
+                        <circle cx="332" cy="132" r="11" fill="rgba(168, 85, 247, 0.30)" />
+                        <path
+                          d="M332 132 L332 149 L336.5 144.8 L340 151.2 L342.4 149.9 L339 143.5 L344.5 143.5 Z"
+                          fill="#ffffff"
+                          stroke="#14072b"
+                          stroke-width="1.2"
+                          stroke-linejoin="round"
+                        />
+                      </g>
+                    </svg>
+
+                    <div class="pointer-events-none absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
+                      <div class="inline-flex items-center gap-1.5 rounded-full bg-[#09031c]/85 border border-purple-400/30 px-3 py-1 text-[10px] font-medium text-purple-100 backdrop-blur-md">
+                        <svg class="h-3 w-3 text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
+                          <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"></path>
+                          <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"></path>
+                          <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
+                        </svg>
+                        <span>Hand tracking active — move finger to steer PC cursor</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-col items-center">
+                <div class="h-7 sm:h-8 w-16 sm:w-20 bg-gradient-to-b from-[#3d2961] via-[#261742] to-[#170c2b] shadow-inner"></div>
+                <div class="h-2.5 w-36 sm:w-44 rounded-full bg-gradient-to-b from-[#45306b] to-[#1a0e30] shadow-md ring-1 ring-purple-200/15"></div>
+              </div>
+            </div>
+
+            <div class="mt-3.5 text-center">
+              <p class="text-xs font-semibold text-purple-950 dark:text-white">Desktop <span class="italic font-normal text-purple-700 dark:text-purple-300">PC</span></p>
+              <p id="desktopCaptionSub" class="text-[11px] text-purple-900/60 dark:text-[#b4a0dc]">Receives live camera &amp; tracks hand</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Setup & Friendly Troubleshooting Panel -->
+      <div class="border-t border-purple-900/10 dark:border-purple-200/[0.10] bg-purple-950/[0.03] dark:bg-black/25 px-4 sm:px-8 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+          <!-- Left: Mode-Specific Setup Card -->
+          <div class="lg:col-span-7">
+            <div id="wifiSetupPanel" class="purple-sub-card rounded-3xl p-4 sm:p-5 backdrop-blur-md">
+              <div class="flex flex-col sm:flex-row gap-4 sm:items-center justify-between">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2.5">
+                    <h3 class="text-sm font-semibold text-purple-950 dark:text-white">
+                      Wi‑Fi <span class="italic font-normal text-purple-700 dark:text-purple-300">Stream URL</span>
+                    </h3>
+                    <span class="rounded-full bg-purple-500/15 border border-purple-400/30 px-2.5 py-0.5 text-[10px] font-medium text-purple-700 dark:text-purple-300">Same Wi‑Fi</span>
+                  </div>
+                  <p class="mt-1 text-xs text-purple-900/65 dark:text-[#b8a5e0]">
+                    Enter the address shown on your phone, or scan the pairing code.
+                  </p>
+
+                  <form id="streamUrlForm" class="mt-3 flex flex-col sm:flex-row gap-2">
+                    <label for="streamUrlInput" class="sr-only">Phone camera stream URL</label>
+                    <input
+                      id="streamUrlInput"
+                      type="text"
+                      value="http://192.168.1.42:8080/video"
+                      placeholder="http://192.168.1.42:8080/video"
+                      aria-label="Phone camera stream URL"
+                      class="flex-1 rounded-full border border-purple-900/20 dark:border-purple-200/20 bg-white/95 dark:bg-black/40 px-4 py-2 text-xs sm:text-sm font-mono text-purple-950 dark:text-purple-50 placeholder-purple-900/40 dark:placeholder-[#8f78be] focus:border-purple-400 focus:outline-none focus:ring-2 focus:ring-purple-400/30 transition-all"
+                    />
+                    <button
+                      type="submit"
+                      class="inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white px-4 py-2 text-xs sm:text-sm font-medium transition-all shrink-0 shadow-sm"
+                    >
+                      <span>Connect</span>
+                      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="7" y1="17" x2="17" y2="7"></line>
+                        <polyline points="7 7 17 7 17 17"></polyline>
+                      </svg>
+                    </button>
+                  </form>
+                </div>
+
+                <div class="relative flex sm:flex-col items-center gap-3 sm:gap-1.5 rounded-2xl border border-purple-900/15 dark:border-purple-200/15 bg-purple-950/[0.04] dark:bg-black/35 p-2.5 shrink-0 overflow-hidden">
+                  <div class="relative">
+                    <div id="qrScanLine" class="qr-scan-line"></div>
+                    <svg class="h-14 w-14 text-purple-950 dark:text-purple-100" viewBox="0 0 42 42" fill="currentColor" role="img" aria-label="Quick pair QR code">
+                      <rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="3" />
+                      <rect x="6" y="6" width="4" height="4" rx="0.8" />
+                      <rect x="28" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="3" />
+                      <rect x="32" y="6" width="4" height="4" rx="0.8" />
+                      <rect x="18" y="12" width="4" height="4" rx="0.8" />
+                      <rect x="18" y="18" width="6" height="6" rx="1.2" fill="#a855f7" />
+                      <rect x="28" y="18" width="4" height="4" rx="0.8" />
+                      <rect x="36" y="18" width="4" height="4" rx="0.8" />
+                      <rect x="18" y="28" width="4" height="4" rx="0.8" />
+                      <rect x="26" y="26" width="6" height="4" rx="0.8" />
+                      <rect x="34" y="32" width="6" height="6" rx="1" />
+                      <rect x="24" y="34" width="6" height="4" rx="0.8" />
+                    </svg>
+                  </div>
+                  <div class="text-left sm:text-center">
+                    <p class="text-[11px] font-semibold text-purple-950 dark:text-purple-50">Quick Pair</p>
+                    <p class="text-[10px] text-purple-900/60 dark:text-[#b4a0dc]">Scan on phone</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="usbSetupPanel" class="hidden purple-sub-card rounded-3xl p-4 sm:p-5 backdrop-blur-md">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div class="flex items-center gap-2.5">
+                    <h3 class="text-sm font-semibold text-purple-950 dark:text-white">
+                      USB <span class="italic font-normal text-purple-700 dark:text-purple-300">Direct Cable</span>
+                    </h3>
+                    <span class="rounded-full bg-[#eb8b2d] px-2.5 py-0.5 text-[10px] font-semibold text-white">Ultra-Low Lag</span>
+                  </div>
+                  <ol class="mt-2.5 space-y-1.5 text-xs text-purple-950/75 dark:text-[#c7b7eb]">
+                    <li class="flex items-center gap-2">
+                      <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-purple-500/20 text-[10px] font-semibold text-purple-700 dark:text-purple-300">1</span>
+                      <span>Plug your phone into your PC using a USB cable.</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-purple-500/20 text-[10px] font-semibold text-purple-700 dark:text-purple-300">2</span>
+                      <span>Tap <strong class="text-purple-950 dark:text-white">Allow Camera Bridge</strong> if prompted on your phone.</span>
+                    </li>
+                  </ol>
+                </div>
+
+                <button
+                  id="detectUsbBtn"
+                  type="button"
+                  class="rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white px-5 py-2.5 text-xs sm:text-sm font-medium transition-all shrink-0 self-start sm:self-center shadow-sm"
+                >
+                  Detect USB Phone
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Friendly Error Preview & Help -->
+          <div class="lg:col-span-5 purple-sub-card rounded-3xl p-4 sm:p-5 backdrop-blur-md">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold text-purple-950 dark:text-white">
+                Connection <span class="italic font-normal text-purple-700 dark:text-purple-300">Assistance</span>
+              </h3>
+              <span class="text-[11px] text-purple-900/55 dark:text-[#9c87c9]">Preview alerts</span>
+            </div>
+            <p class="mt-1 text-xs text-purple-900/65 dark:text-[#b8a5e0]">
+              See how SSJ HoloMotion gently guides beginners if an issue occurs:
+            </p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-error-trigger="phone_not_found"
+                class="rounded-full border border-purple-900/15 dark:border-purple-200/15 bg-white/80 dark:bg-white/[0.06] hover:border-[#eb8b2d]/60 hover:bg-[#eb8b2d]/10 px-3.5 py-1.5 text-xs font-medium text-purple-950 dark:text-purple-100 transition-colors"
+              >
+                Phone not found
+              </button>
+              <button
+                type="button"
+                data-error-trigger="wrong_url"
+                class="rounded-full border border-purple-900/15 dark:border-purple-200/15 bg-white/80 dark:bg-white/[0.06] hover:border-[#eb8b2d]/60 hover:bg-[#eb8b2d]/10 px-3.5 py-1.5 text-xs font-medium text-purple-950 dark:text-purple-100 transition-colors"
+              >
+                Wrong stream URL
+              </button>
+              <button
+                type="button"
+                data-error-trigger="different_wifi"
+                class="rounded-full border border-purple-900/15 dark:border-purple-200/15 bg-white/80 dark:bg-white/[0.06] hover:border-[#eb8b2d]/60 hover:bg-[#eb8b2d]/10 px-3.5 py-1.5 text-xs font-medium text-purple-950 dark:text-purple-100 transition-colors"
+              >
+                Different Wi‑Fi
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+
+    <!-- Minimal Footer Note -->
+    <footer class="mt-6 text-center text-xs text-purple-900/60 dark:text-[#9f89cd]">
+      Tip: When <strong class="font-semibold text-purple-700 dark:text-purple-300">LIVE</strong>, move your mouse or finger over the phone preview to test live cursor steering.
+    </footer>
+  </div>
+
+  <!-- Application Logic & Vibrant Black Panther Symbol Engine -->
+  <script>
+    (() => {
+      'use strict';
+
+      const API_BASE = (window.location.protocol === 'file:' || !window.location.host) ? 'http://127.0.0.1:8766' : '';
+      const VALID_DEMO_URL = 'http://192.168.1.42:8080/video';
+
+      const state = {
+        mode: 'wifi',
+        step: 0,
+        error: null,
+        timers: [],
+        pointerControl: {
+          active: false,
+          targetX: 0,
+          targetY: 0,
+          currentX: 0,
+          currentY: 0,
+        },
+      };
+
+      const ERROR_CATALOG = {
+        phone_not_found: {
+          title: 'Phone not found',
+          description: 'We could not detect your phone camera. Open the SSJ HoloMotion app, keep your phone screen awake, and try again.',
+          actions: [
+            { label: 'Try Again', primary: true, action: 'retry' },
+            { label: 'Switch to USB', primary: false, action: 'switch_usb' },
+          ],
+        },
+        wrong_url: {
+          title: 'Wrong stream URL',
+          description: 'That stream address looks incomplete or unreachable. Check the URL shown on your phone (for example, http://192.168.1.42:8080/video).',
+          actions: [
+            { label: 'Use Demo URL & Connect', primary: true, action: 'fix_url' },
+            { label: 'Dismiss', primary: false, action: 'dismiss' },
+          ],
+        },
+        different_wifi: {
+          title: 'Connect phone and PC to the same Wi‑Fi',
+          description: 'Your phone and PC seem to be on different networks. Connect both devices to the same Wi‑Fi network, or plug in a USB cable instead.',
+          actions: [
+            { label: 'Retry Wi‑Fi', primary: true, action: 'retry' },
+            { label: 'Use USB Cable', primary: false, action: 'switch_usb' },
+          ],
+        },
+      };
+
+      const ICONS = {
+        wifi: `<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>`,
+        usb: `<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/></svg>`,
+        alert: `<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+      };
+
+      const dom = {
+        themeRoyalOrchidBtn: document.getElementById('themeRoyalOrchidBtn'),
+        themeVibraniumBtn: document.getElementById('themeVibraniumBtn'),
+        headerStatusDot: document.getElementById('headerStatusDot'),
+        headerStatusText: document.getElementById('headerStatusText'),
+
+        modeWifiBtn: document.getElementById('modeWifiBtn'),
+        modeUsbBtn: document.getElementById('modeUsbBtn'),
+        wifiTabIcon: document.getElementById('wifiTabIcon'),
+        usbTabIcon: document.getElementById('usbTabIcon'),
+        shineVfxBtn: document.getElementById('shineVfxBtn'),
+        replayBtn: document.getElementById('replayBtn'),
+
+        primaryConnectBtn: document.getElementById('primaryConnectBtn'),
+        primaryConnectLabel: document.getElementById('primaryConnectLabel'),
+
+        vfxScreenCanvas: document.getElementById('vfxScreenCanvas'),
+        screenEdgeGlow: document.getElementById('screenEdgeGlow'),
+        initSymbolBanner: document.getElementById('initSymbolBanner'),
+        initSymbolBannerText: document.getElementById('initSymbolBannerText'),
+        phoneStageWrap: document.getElementById('phoneStageWrap'),
+        phoneChassis: document.getElementById('phoneChassis'),
+        phoneScanBeam: document.getElementById('phoneScanBeam'),
+        bridgeEqH: document.getElementById('bridgeEqH'),
+        monitorUnlockSweep: document.getElementById('monitorUnlockSweep'),
+
+        stepButtons: Array.from(document.querySelectorAll('[data-step-btn]')),
+        step2Subtext: document.getElementById('step2Subtext'),
+
+        errorBanner: document.getElementById('errorBanner'),
+        errorTitle: document.getElementById('errorTitle'),
+        errorDescription: document.getElementById('errorDescription'),
+        errorActions: document.getElementById('errorActions'),
+
+        phoneSleepLayer: document.getElementById('phoneSleepLayer'),
+        phoneCameraLayer: document.getElementById('phoneCameraLayer'),
+        phoneLiveBadge: document.getElementById('phoneLiveBadge'),
+        phoneBottomPill: document.getElementById('phoneBottomPill'),
+        phoneHandGroup: document.getElementById('phoneHandGroup'),
+
+        phonePulseGroupH: document.getElementById('phonePulseGroupH'),
+        desktopNodeGroupH: document.getElementById('desktopNodeGroupH'),
+        primaryLineH: document.getElementById('primaryLineH'),
+        wifiSecondaryLineH: document.getElementById('wifiSecondaryLineH'),
+        particlesGroupH: document.getElementById('particlesGroupH'),
+        bridgeIconH: document.getElementById('bridgeIconH'),
+        bridgeTextH: document.getElementById('bridgeTextH'),
+
+        phonePulseGroupV: document.getElementById('phonePulseGroupV'),
+        desktopNodeGroupV: document.getElementById('desktopNodeGroupV'),
+        primaryLineV: document.getElementById('primaryLineV'),
+        particlesGroupV: document.getElementById('particlesGroupV'),
+        bridgeIconV: document.getElementById('bridgeIconV'),
+        bridgeTextV: document.getElementById('bridgeTextV'),
+
+        desktopStandbyLayer: document.getElementById('desktopStandbyLayer'),
+        desktopStandbyRing: document.getElementById('desktopStandbyRing'),
+        desktopStandbyTitle: document.getElementById('desktopStandbyTitle'),
+        desktopStandbySub: document.getElementById('desktopStandbySub'),
+        desktopLiveLayer: document.getElementById('desktopLiveLayer'),
+        desktopLiveBadge: document.getElementById('desktopLiveBadge'),
+        desktopLatencyTag: document.getElementById('desktopLatencyTag'),
+        desktopHandGroup: document.getElementById('desktopHandGroup'),
+        desktopCursorGroup: document.getElementById('desktopCursorGroup'),
+        fingerToCursorLine: document.getElementById('fingerToCursorLine'),
+
+        wifiSetupPanel: document.getElementById('wifiSetupPanel'),
+        usbSetupPanel: document.getElementById('usbSetupPanel'),
+        streamUrlForm: document.getElementById('streamUrlForm'),
+        streamUrlInput: document.getElementById('streamUrlInput'),
+        detectUsbBtn: document.getElementById('detectUsbBtn'),
+        errorTriggers: Array.from(document.querySelectorAll('[data-error-trigger]')),
+      };
+
+      // ============================================================
+      // DUAL PURPLE THEME SWITCHER (Royal Orchid & Vibranium Night)
+      // ============================================================
+      function syncThemeButtons(isDark) {
+        dom.themeRoyalOrchidBtn.setAttribute('aria-pressed', isDark ? 'false' : 'true');
+        dom.themeVibraniumBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+
+        if (isDark) {
+          dom.themeVibraniumBtn.className = 'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-sm';
+          dom.themeRoyalOrchidBtn.className = 'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer text-purple-950/70 dark:text-purple-200/80 hover:text-purple-950 dark:hover:text-white';
+        } else {
+          dom.themeRoyalOrchidBtn.className = 'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer bg-gradient-to-r from-purple-600 to-violet-600 text-white shadow-sm';
+          dom.themeVibraniumBtn.className = 'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer text-purple-950/70 dark:text-purple-200/80 hover:text-purple-950 dark:hover:text-white';
+        }
+      }
+
+      function applyPurpleTheme(theme, { persist = false } = {}) {
+        const isDark = theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (persist) {
+          if (meta) meta.content = isDark ? 'dark' : 'light';
+          try {
+            localStorage.setItem('ssj_ui_theme', isDark ? 'dark' : 'light');
+          } catch (e) {}
+        }
+        syncThemeButtons(isDark);
+      }
+
+      dom.themeRoyalOrchidBtn.addEventListener('click', () => applyPurpleTheme('light', { persist: true }));
+      dom.themeVibraniumBtn.addEventListener('click', () => applyPurpleTheme('dark', { persist: true }));
+
+      window.addEventListener('storage', (evt) => {
+        if (evt.key === 'ssj_ui_theme' && (evt.newValue === 'light' || evt.newValue === 'dark')) {
+          applyPurpleTheme(evt.newValue, { persist: false });
+          const meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.content = evt.newValue;
+        }
+      });
+
+      if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (evt) => {
+          try {
+            if (!localStorage.getItem('ssj_ui_theme')) {
+              applyPurpleTheme(evt.matches ? 'dark' : 'light', { persist: false });
+            }
+          } catch (e) {}
+        });
+      }
+
+      // ============================================================
+      // CONNECTION SEQUENCE
+      // ============================================================
+      function clearSequenceTimers() {
+        while (state.timers.length > 0) {
+          clearTimeout(state.timers.pop());
+        }
+      }
+
+      function startConnectionSequence(originPoint = null, { skipIntroOverlay = false } = {}) {
+        clearSequenceTimers();
+        state.error = null;
+        state.step = 0;
+        renderUI();
+
+        if (originPoint) {
+          vfxEngine.spawnBurst(originPoint.x, originPoint.y, 1.0);
+        }
+        if (!skipIntroOverlay) {
+          vfxEngine.triggerFullScreenSymbol('SSJ HOLOMOTION · VIBRANIUM SYMBOL ACTIVE', 2700, 'init');
+        }
+
+        const schedule = [
+          { delay: 320, step: 1 },
+          { delay: 1450, step: 2 },
+          { delay: 2750, step: 3 },
+          { delay: 4050, step: 4 },
+        ];
+
+        schedule.forEach(({ delay, step }) => {
+          const timerId = setTimeout(() => {
+            if (state.error) return;
+            state.step = step;
+            renderUI();
+
+            if (step === 2) {
+              const rect = dom.phoneChassis.getBoundingClientRect();
+              vfxEngine.spawnBurst(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5, 0.95);
+            } else if (step === 3) {
+              vfxEngine.spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.45, 0.85);
+            } else if (step === 4) {
+              triggerMonitorUnlockSweep();
+              vfxEngine.triggerFullScreenSymbol('LIVE TRACKING CONNECTED · VIBRANIUM LINK ACTIVE', 2400, 'locked');
+            }
+          }, delay);
+          state.timers.push(timerId);
+        });
+      }
+
+      function triggerMonitorUnlockSweep() {
+        dom.monitorUnlockSweep.classList.remove('monitor-wipe-active');
+        void dom.monitorUnlockSweep.offsetWidth;
+        dom.monitorUnlockSweep.classList.add('monitor-wipe-active');
+      }
+
+      function jumpToStep(targetStep) {
+        clearSequenceTimers();
+        state.error = null;
+        state.step = targetStep;
+        renderUI();
+        if (targetStep === 4) {
+          triggerMonitorUnlockSweep();
+          vfxEngine.triggerFullScreenSymbol('LIVE TRACKING CONNECTED', 2000, 'locked');
+        }
+      }
+
+      function setMode(newMode) {
+        if (state.mode === newMode && !state.error) return;
+        state.mode = newMode;
+        state.error = null;
+        startConnectionSequence();
+      }
+
+      function validateStreamUrl(rawValue) {
+        try {
+          const trimmed = (rawValue || '').trim();
+          if (!trimmed) return false;
+          const parsed = new URL(trimmed);
+          const validProtocol = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+          const validHost = parsed.hostname.length >= 3 && (parsed.hostname.includes('.') || parsed.hostname === 'localhost');
+          return validProtocol && validHost;
+        } catch {
+          return false;
+        }
+      }
+
+      function renderUI() {
+        const { step, mode, error } = state;
+        const isWifi = mode === 'wifi';
+        const isConnected = step === 4 && !error;
+
+        if (error !== 'wrong_url') {
+          dom.streamUrlInput.classList.remove('ring-2', 'ring-[#eb8b2d]', 'border-[#eb8b2d]');
+        }
+
+        if (isWifi) {
+          dom.modeWifiBtn.setAttribute('aria-selected', 'true');
+          dom.modeUsbBtn.setAttribute('aria-selected', 'false');
+          dom.modeWifiBtn.className = 'flex items-center gap-2 rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition-all bg-white dark:bg-[#2c1559] text-[#1e0b3b] dark:text-white shadow-sm';
+          dom.modeUsbBtn.className = 'flex items-center gap-2 rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition-all text-purple-950/65 dark:text-[#b4a0dc] hover:text-purple-950 dark:hover:text-white';
+          dom.wifiTabIcon.setAttribute('class', 'h-4 w-4 text-purple-600 dark:text-purple-300');
+          dom.usbTabIcon.setAttribute('class', 'h-4 w-4 text-purple-900/45 dark:text-[#8f78be]');
+
+          dom.wifiSetupPanel.classList.remove('hidden');
+          dom.usbSetupPanel.classList.add('hidden');
+          dom.step2Subtext.textContent = 'Wi‑Fi link';
+          dom.desktopLatencyTag.textContent = '12ms • Wi‑Fi';
+        } else {
+          dom.modeWifiBtn.setAttribute('aria-selected', 'false');
+          dom.modeUsbBtn.setAttribute('aria-selected', 'true');
+          dom.modeUsbBtn.className = 'flex items-center gap-2 rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition-all bg-white dark:bg-[#2c1559] text-[#1e0b3b] dark:text-white shadow-sm';
+          dom.modeWifiBtn.className = 'flex items-center gap-2 rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition-all text-purple-950/65 dark:text-[#b4a0dc] hover:text-purple-950 dark:hover:text-white';
+          dom.usbTabIcon.setAttribute('class', 'h-4 w-4 text-purple-600 dark:text-purple-300');
+          dom.wifiTabIcon.setAttribute('class', 'h-4 w-4 text-purple-900/45 dark:text-[#8f78be]');
+
+          dom.wifiSetupPanel.classList.add('hidden');
+          dom.usbSetupPanel.classList.remove('hidden');
+          dom.step2Subtext.textContent = 'USB cable';
+          dom.desktopLatencyTag.textContent = '4ms • USB Direct';
+        }
+
+        const statusLabels = {
+          0: 'Disconnected',
+          1: 'Phone Ready',
+          2: isWifi ? 'Connecting via Wi‑Fi...' : 'Connecting via USB...',
+          3: 'Camera Found',
+          4: 'Live Tracking Active',
+        };
+
+        if (error) {
+          dom.headerStatusDot.className = 'h-2 w-2 rounded-full bg-[#eb8b2d]';
+          dom.headerStatusText.textContent = ERROR_CATALOG[error].title;
+          dom.primaryConnectLabel.textContent = 'Retry Connect';
+          dom.primaryConnectBtn.className = 'connect-btn-alive inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#eb8b2d] to-[#d6781d] hover:brightness-110 active:scale-[0.98] px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-amber-950/35 transition-all';
+        } else if (isConnected) {
+          dom.headerStatusDot.className = 'live-dot h-2 w-2 rounded-full bg-emerald-400';
+          dom.headerStatusText.textContent = statusLabels[4];
+          dom.primaryConnectLabel.textContent = 'Disconnect';
+          dom.primaryConnectBtn.className = 'inline-flex items-center gap-2 rounded-full bg-[#24104b] dark:bg-white/[0.14] hover:bg-[#321766] dark:hover:bg-white/[0.22] border border-purple-300/25 px-5 py-2 text-xs sm:text-sm font-medium text-white shadow-sm transition-all';
+        } else if (step === 0) {
+          dom.headerStatusDot.className = 'h-2 w-2 rounded-full bg-purple-900/35 dark:bg-[#8f78be]';
+          dom.headerStatusText.textContent = statusLabels[0];
+          dom.primaryConnectLabel.textContent = 'Connect Mobile';
+          dom.primaryConnectBtn.className = 'connect-btn-alive inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 active:scale-[0.98] px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-purple-950/45 transition-all';
+        } else {
+          dom.headerStatusDot.className = 'live-dot h-2 w-2 rounded-full bg-purple-400';
+          dom.headerStatusText.textContent = statusLabels[step];
+          dom.primaryConnectLabel.textContent = 'Connecting...';
+          dom.primaryConnectBtn.className = 'connect-btn-alive inline-flex items-center gap-2 rounded-full border border-purple-400/50 bg-purple-600/25 hover:bg-purple-600/35 px-5 py-2 text-xs sm:text-sm font-semibold text-purple-950 dark:text-purple-100 transition-all';
+        }
+
+        dom.stepButtons.forEach((btn) => {
+          const btnStep = Number(btn.dataset.stepBtn);
+          const badge = btn.querySelector('.step-badge');
+          const title = btn.querySelector('.step-title');
+
+          const isCompleted = !error && step > btnStep;
+          const isCurrent = !error && step === btnStep;
+          const isFinalActive = !error && step === 4 && btnStep === 4;
+          const isErrorStep = Boolean(error) && btnStep === Math.max(1, step);
+
+          btn.className = 'step-pill group flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left transition-all cursor-pointer backdrop-blur-sm';
+
+          if (isErrorStep) {
+            btn.classList.add('border-[#eb8b2d]/50', 'bg-[#eb8b2d]/12');
+            badge.className = 'step-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#eb8b2d] text-[11px] font-semibold text-white';
+            badge.textContent = '!';
+            title.className = 'step-title text-xs sm:text-[13px] font-semibold text-[#6b3607] dark:text-[#ffd9b3] truncate';
+          } else if (isFinalActive) {
+            btn.classList.add('border-purple-400/60', 'bg-purple-500/20', 'shadow-sm');
+            badge.className = 'step-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[11px] font-semibold text-white';
+            badge.innerHTML = '&#10003;';
+            title.className = 'step-title text-xs sm:text-[13px] font-semibold text-purple-950 dark:text-purple-100 truncate';
+          } else if (isCompleted) {
+            btn.classList.add('border-purple-500/30', 'bg-purple-500/[0.10]');
+            badge.className = 'step-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-600 text-[11px] font-semibold text-white';
+            badge.innerHTML = '&#10003;';
+            title.className = 'step-title text-xs sm:text-[13px] font-semibold text-purple-950 dark:text-purple-50 truncate';
+          } else if (isCurrent) {
+            btn.classList.add('border-purple-400/60', 'bg-purple-500/[0.16]', 'shadow-sm');
+            badge.className = 'step-badge live-dot flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-600 text-[11px] font-semibold text-white';
+            badge.textContent = String(btnStep);
+            title.className = 'step-title text-xs sm:text-[13px] font-semibold text-purple-950 dark:text-white truncate';
+          } else {
+            btn.classList.add('border-purple-900/15', 'dark:border-purple-200/15', 'bg-white/60', 'dark:bg-white/[0.04]', 'hover:border-purple-500/35');
+            badge.className = 'step-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-950/10 dark:bg-white/10 text-[11px] font-semibold text-purple-900/70 dark:text-[#b4a0dc]';
+            badge.textContent = String(btnStep);
+            title.className = 'step-title text-xs sm:text-[13px] font-semibold text-purple-900/65 dark:text-[#b4a0dc] truncate';
+          }
+        });
+
+        if (error) {
+          const info = ERROR_CATALOG[error];
+          dom.errorTitle.textContent = info.title;
+          dom.errorDescription.textContent = info.description;
+          dom.errorActions.innerHTML = '';
+
+          info.actions.forEach((act) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = act.label;
+            btn.className = act.primary
+              ? 'rounded-full bg-[#eb8b2d] hover:bg-[#d6781d] px-4 py-1.5 text-xs font-semibold text-white transition-colors'
+              : 'rounded-full border border-[#eb8b2d]/45 bg-white/75 dark:bg-black/30 hover:bg-white dark:hover:bg-black/45 px-3.5 py-1.5 text-xs font-medium text-[#703909] dark:text-[#ffd9b3] transition-colors';
+
+            btn.addEventListener('click', () => handleErrorAction(act.action));
+            dom.errorActions.appendChild(btn);
+          });
+
+          dom.errorBanner.classList.remove('hidden');
+        } else {
+          dom.errorBanner.classList.add('hidden');
+        }
+
+        const phoneAwake = step >= 1 && error !== 'phone_not_found';
+        const isPairingMotion = !error && step >= 1 && step <= 3;
+
+        dom.phoneStageWrap.classList.toggle('radar-active', isPairingMotion);
+        dom.phoneChassis.classList.toggle('phone-floating', isPairingMotion);
+        dom.phoneScanBeam.classList.toggle('opacity-100', isPairingMotion);
+        dom.phoneScanBeam.classList.toggle('opacity-0', !isPairingMotion);
+        dom.bridgeEqH.classList.toggle('opacity-100', !error && step >= 2);
+        dom.bridgeEqH.classList.toggle('opacity-0', Boolean(error) || step < 2);
+
+        if (phoneAwake) {
+          dom.phoneSleepLayer.classList.add('opacity-0', 'pointer-events-none');
+          dom.phoneCameraLayer.classList.remove('opacity-0', 'scale-[0.98]');
+          dom.phoneCameraLayer.classList.add('opacity-100', 'scale-100');
+        } else {
+          dom.phoneSleepLayer.classList.remove('opacity-0', 'pointer-events-none');
+          dom.phoneCameraLayer.classList.add('opacity-0', 'scale-[0.98]');
+          dom.phoneCameraLayer.classList.remove('opacity-100', 'scale-100');
+        }
+
+        if (isConnected) {
+          dom.phoneLiveBadge.classList.remove('opacity-0', 'scale-90');
+          dom.phoneLiveBadge.classList.add('opacity-100', 'scale-100');
+          dom.phoneBottomPill.textContent = 'Streaming to PC';
+        } else {
+          dom.phoneLiveBadge.classList.add('opacity-0', 'scale-90');
+          dom.phoneLiveBadge.classList.remove('opacity-100', 'scale-100');
+          dom.phoneBottomPill.textContent = step === 1 ? 'Phone Ready' : step === 2 ? 'Searching for PC...' : step === 3 ? 'Camera Found' : 'Standby';
+        }
+
+        const showPulse = step >= 2 && !error;
+        const drawLine = step >= 2;
+        const showParticles = step >= 3 && !error;
+        const showReceiverNode = step >= 3 && !error;
+
+        const strokeH = error ? '#eb8b2d' : isWifi ? 'url(#signalGradH)' : 'url(#usbGradH)';
+        const strokeV = error ? '#eb8b2d' : 'url(#signalGradV)';
+
+        dom.primaryLineH.setAttribute('stroke', strokeH);
+        dom.primaryLineV.setAttribute('stroke', strokeV);
+        dom.primaryLineH.setAttribute('stroke-width', isWifi ? '2.75' : '3.5');
+        dom.primaryLineV.setAttribute('stroke-width', isWifi ? '2.5' : '3.2');
+
+        dom.primaryLineH.classList.toggle('is-drawn', drawLine);
+        dom.primaryLineV.classList.toggle('is-drawn', drawLine);
+        dom.wifiSecondaryLineH.classList.toggle('is-drawn', drawLine && isWifi && !error);
+        dom.wifiSecondaryLineH.style.opacity = isWifi && !error ? '0.32' : '0';
+
+        dom.phonePulseGroupH.classList.toggle('opacity-100', showPulse);
+        dom.phonePulseGroupH.classList.toggle('opacity-0', !showPulse);
+        dom.phonePulseGroupV.classList.toggle('opacity-100', showPulse);
+        dom.phonePulseGroupV.classList.toggle('opacity-0', !showPulse);
+
+        dom.desktopNodeGroupH.classList.toggle('opacity-100', showReceiverNode);
+        dom.desktopNodeGroupH.classList.toggle('opacity-0', !showReceiverNode);
+        dom.desktopNodeGroupV.classList.toggle('opacity-100', showReceiverNode);
+        dom.desktopNodeGroupV.classList.toggle('opacity-0', !showReceiverNode);
+
+        dom.particlesGroupH.classList.toggle('opacity-100', showParticles);
+        dom.particlesGroupH.classList.toggle('opacity-0', !showParticles);
+        dom.particlesGroupV.classList.toggle('opacity-100', showParticles);
+        dom.particlesGroupV.classList.toggle('opacity-0', !showParticles);
+
+        const bridgeIcon = error ? ICONS.alert : isWifi ? ICONS.wifi : ICONS.usb;
+        const bridgeText = error
+          ? 'Connection Paused'
+          : step === 4
+            ? isWifi ? 'Wi‑Fi Live' : 'USB Live'
+            : step === 3
+              ? 'Camera Found'
+              : step === 2
+                ? isWifi ? 'Linking Wi‑Fi...' : 'Linking USB...'
+                : isWifi ? 'Wi‑Fi Ready' : 'USB Ready';
+
+        dom.bridgeIconH.innerHTML = bridgeIcon;
+        dom.bridgeIconV.innerHTML = bridgeIcon;
+        dom.bridgeTextH.textContent = bridgeText;
+        dom.bridgeTextV.textContent = bridgeText;
+
+        const iconColorClass = error ? 'text-[#eb8b2d]' : isConnected ? 'text-purple-400' : 'text-purple-300';
+        dom.bridgeIconH.className = iconColorClass;
+        dom.bridgeIconV.className = iconColorClass;
+
+        if (isConnected) {
+          dom.desktopStandbyLayer.classList.add('opacity-0', 'pointer-events-none');
+          dom.desktopLiveLayer.classList.remove('opacity-0', 'scale-[0.985]');
+          dom.desktopLiveLayer.classList.add('opacity-100', 'scale-100');
+          dom.desktopLiveBadge.classList.remove('opacity-0', 'scale-90');
+          dom.desktopLiveBadge.classList.add('opacity-100', 'scale-100');
+        } else {
+          dom.desktopStandbyLayer.classList.remove('opacity-0', 'pointer-events-none');
+          dom.desktopLiveLayer.classList.add('opacity-0', 'scale-[0.985]');
+          dom.desktopLiveLayer.classList.remove('opacity-100', 'scale-100');
+          dom.desktopLiveBadge.classList.add('opacity-0', 'scale-90');
+          dom.desktopLiveBadge.classList.remove('opacity-100', 'scale-100');
+
+          if (error) {
+            dom.desktopStandbyTitle.textContent = ERROR_CATALOG[error].title;
+            dom.desktopStandbySub.textContent = 'Check the guidance above to reconnect';
+            dom.desktopStandbyRing.className = 'mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#eb8b2d]/45 bg-[#eb8b2d]/15 text-[#f7ad61] transition-all duration-500';
+          } else if (step === 3) {
+            dom.desktopStandbyTitle.textContent = 'Camera Found — Syncing stream...';
+            dom.desktopStandbySub.textContent = 'Preparing hand tracking overlay';
+            dom.desktopStandbyRing.className = 'mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-purple-400/50 bg-purple-500/20 text-purple-300 transition-all duration-500';
+          } else if (step === 2) {
+            dom.desktopStandbyTitle.textContent = isWifi ? 'Connecting over Wi‑Fi...' : 'Connecting over USB...';
+            dom.desktopStandbySub.textContent = 'Listening for SSJ HoloMotion signal';
+            dom.desktopStandbyRing.className = 'mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-purple-300/40 bg-purple-500/15 text-purple-300 transition-all duration-500';
+          } else {
+            dom.desktopStandbyTitle.textContent = 'Waiting for mobile camera...';
+            dom.desktopStandbySub.textContent = 'Point your phone at your hand to begin';
+            dom.desktopStandbyRing.className = 'mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-purple-300/20 bg-purple-500/10 text-[#bfaee8] transition-all duration-500';
+          }
+        }
+      }
+
+      function handleErrorAction(actionName) {
+        if (actionName === 'retry') {
+          startConnectionSequence();
+        } else if (actionName === 'switch_usb') {
+          setMode('usb');
+        } else if (actionName === 'fix_url') {
+          dom.streamUrlInput.value = VALID_DEMO_URL;
+          startConnectionSequence();
+        } else if (actionName === 'dismiss') {
+          state.error = null;
+          state.step = 1;
+          renderUI();
+        }
+      }
+
+      function disconnectCamera() {
+        clearSequenceTimers();
+        state.error = null;
+        state.step = 0;
+        renderUI();
+      }
+
+      function triggerError(errorKey) {
+        if (!ERROR_CATALOG[errorKey]) return;
+        clearSequenceTimers();
+        if (errorKey === 'wrong_url' || errorKey === 'different_wifi') {
+          state.mode = 'wifi';
+        }
+        state.error = errorKey;
+        state.step = errorKey === 'phone_not_found' ? 1 : 2;
+        renderUI();
+
+        if (errorKey === 'wrong_url') {
+          dom.streamUrlInput.classList.add('ring-2', 'ring-[#eb8b2d]', 'border-[#eb8b2d]');
+          dom.streamUrlInput.focus();
+        }
+      }
+
+      // ============================================================
+      // SYNCHRONIZED HAND & PC CURSOR MOTION ENGINE
+      // ============================================================
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function updatePointerTarget(clientX, clientY) {
+        const rect = dom.phoneCameraLayer.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const normX = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const normY = ((clientY - rect.top) / rect.height) * 2 - 1;
+        state.pointerControl.active = true;
+        state.pointerControl.targetX = Math.max(-1, Math.min(1, normX));
+        state.pointerControl.targetY = Math.max(-1, Math.min(1, normY));
+      }
+
+      dom.phoneCameraLayer.addEventListener('mousemove', (e) => {
+        if (state.step === 4 && !state.error) updatePointerTarget(e.clientX, e.clientY);
+      });
+      dom.phoneCameraLayer.addEventListener('mouseleave', () => { state.pointerControl.active = false; });
+      dom.phoneCameraLayer.addEventListener('touchstart', (e) => {
+        if (state.step === 4 && !state.error && e.touches[0]) updatePointerTarget(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      dom.phoneCameraLayer.addEventListener('touchmove', (e) => {
+        if (state.step === 4 && !state.error && e.touches[0]) updatePointerTarget(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      dom.phoneCameraLayer.addEventListener('touchend', () => { state.pointerControl.active = false; });
+
+      function updateSyncedHandMotion(now) {
+        if (!document.hidden && !prefersReducedMotion && state.step >= 1 && !state.error) {
+          let desiredX = Math.sin(now * 0.0011) * 0.72;
+          let desiredY = Math.sin(now * 0.0022) * 0.42;
+
+          if (state.pointerControl.active && state.step === 4) {
+            desiredX = state.pointerControl.targetX;
+            desiredY = state.pointerControl.targetY;
+          }
+
+          state.pointerControl.currentX += (desiredX - state.pointerControl.currentX) * 0.1;
+          state.pointerControl.currentY += (desiredY - state.pointerControl.currentY) * 0.1;
+
+          const nx = state.pointerControl.currentX;
+          const ny = state.pointerControl.currentY;
+
+          const phoneDx = nx * 16;
+          const phoneDy = ny * 18;
+          const deskHandDx = nx * 15;
+          const deskHandDy = ny * 14;
+          const cursorDx = nx * 42;
+          const cursorDy = ny * 34;
+
+          dom.phoneHandGroup.setAttribute('transform', `translate(${phoneDx.toFixed(2)}, ${phoneDy.toFixed(2)})`);
+          dom.desktopHandGroup.setAttribute('transform', `translate(${deskHandDx.toFixed(2)}, ${deskHandDy.toFixed(2)})`);
+          dom.desktopCursorGroup.setAttribute('transform', `translate(${cursorDx.toFixed(2)}, ${cursorDy.toFixed(2)})`);
+
+          dom.fingerToCursorLine.setAttribute('x1', (156 + deskHandDx).toFixed(2));
+          dom.fingerToCursorLine.setAttribute('y1', (111 + deskHandDy).toFixed(2));
+          dom.fingerToCursorLine.setAttribute('x2', (332 + cursorDx).toFixed(2));
+          dom.fingerToCursorLine.setAttribute('y2', (132 + cursorDy).toFixed(2));
+        }
+        requestAnimationFrame(updateSyncedHandMotion);
+      }
+
+      // ============================================================
+      // FULL-SCREEN VIBRANT BLACK PANTHER SYMBOL SHINE ENGINE
+      // ============================================================
+      const vfxEngine = (() => {
+        const canvas = dom.vfxScreenCanvas;
+        const core = window.SSJPantherVfx;
+        let showcase = null;
+        let running = false;
+
+        function triggerFullScreenSymbol(labelText = 'SSJ HOLOMOTION · VIBRANIUM SYMBOL ACTIVE', duration = 2600, mode = 'init') {
+          if (!core || !canvas) return;
+          const now = performance.now();
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          showcase = { startTime: now, duration: core.reducedMotion ? 550 : duration, mode };
+          if (!core.reducedMotion) {
+            core.spawnBurst(w * 0.5, h * 0.46, Math.min(w, h) / 480);
+            core.spawnSparks(w * 0.5, h * 0.46, 60);
+          }
+
+          dom.screenEdgeGlow.classList.remove('opacity-0');
+          dom.screenEdgeGlow.classList.add('opacity-100');
+          dom.initSymbolBannerText.textContent = labelText;
+          dom.initSymbolBanner.classList.remove('opacity-0', 'translate-y-3');
+          dom.initSymbolBanner.classList.add('opacity-100', 'translate-y-0');
+
+          ensureLoop();
+        }
+
+        function spawnBurst(x, y, scale = 1) {
+          if (!core) return;
+          core.spawnBurst(x, y, scale);
+          ensureLoop();
+        }
+
+        function ensureLoop() {
+          if (running) return;
+          running = true;
+          requestAnimationFrame(tick);
+        }
+
+        function tick(now) {
+          if (!canvas || !core) { running = false; return; }
+          const { ctx, w, h } = core.sizeCanvas(canvas);
+          if (!ctx) { running = false; return; }
+          ctx.clearRect(0, 0, w, h);
+          let hasActiveWork = false;
+
+          if (showcase) {
+            const elapsed = now - showcase.startTime;
+            const prog = elapsed / showcase.duration;
+            if (prog < 1) {
+              hasActiveWork = true;
+              let alpha = 1;
+              let scale = 1;
+              if (!core.reducedMotion) {
+                if (prog < 0.18) {
+                  const p = prog / 0.18;
+                  alpha = p;
+                  scale = 0.65 + 0.35 * (1 - Math.pow(1 - p, 3));
+                } else if (prog > 0.72) {
+                  const p = (prog - 0.72) / 0.28;
+                  alpha = 1 - p * p;
+                  scale = 1 + p * 0.16;
+                }
+              }
+
+              const animT = core.reducedMotion ? 0.5 : elapsed * 0.001;
+              const cx = w * 0.5;
+              const cy = h * 0.46;
+              const baseR = Math.min(w, h) * (w < 640 ? 0.20 : 0.16) * scale;
+
+              core.drawBackdrop(ctx, w, h, animT, alpha * 0.88);
+              core.drawSymbol(ctx, cx, cy, baseR, animT, alpha * 0.98, showcase.mode === 'locked');
+            } else {
+              showcase = null;
+              dom.screenEdgeGlow.classList.add('opacity-0');
+              dom.screenEdgeGlow.classList.remove('opacity-100');
+              dom.initSymbolBanner.classList.add('opacity-0', 'translate-y-3');
+              dom.initSymbolBanner.classList.remove('opacity-100', 'translate-y-0');
+            }
+          }
+
+          if (core.bursts.length > 0 || core.sparks.length > 0) {
+            hasActiveWork = true;
+            core.drawBurstAndSparks(ctx, now);
+          }
+
+          if (hasActiveWork && !document.hidden) {
+            requestAnimationFrame(tick);
+          } else {
+            ctx.clearRect(0, 0, w, h);
+            running = false;
+          }
+        }
+
+        return { triggerFullScreenSymbol, spawnBurst };
+      })();
+
+      // ============================================================
+      // EVENT LISTENERS & INITIALIZATION
+      // ============================================================
+      dom.modeWifiBtn.addEventListener('click', () => setMode('wifi'));
+      dom.modeUsbBtn.addEventListener('click', () => setMode('usb'));
+
+      dom.shineVfxBtn.addEventListener('click', (e) => {
+        vfxEngine.spawnBurst(e.clientX, e.clientY, 0.9);
+        vfxEngine.triggerFullScreenSymbol('SSJ HOLOMOTION · BLACK PANTHER VIBRANIUM CORE', 2700, 'locked');
+      });
+
+      dom.replayBtn.addEventListener('click', (e) => {
+        startConnectionSequence({ x: e.clientX, y: e.clientY });
+      });
+
+      dom.primaryConnectBtn.addEventListener('click', (e) => {
+        if (state.error || state.step === 0) startConnectionSequence({ x: e.clientX, y: e.clientY });
+        else disconnectCamera();
+      });
+
+      dom.stepButtons.forEach((btn) => {
+        btn.addEventListener('click', () => jumpToStep(Number(btn.dataset.stepBtn)));
+      });
+
+      dom.streamUrlForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const urlVal = dom.streamUrlInput.value;
+        if (!validateStreamUrl(urlVal)) {
+          triggerError('wrong_url');
+          return;
+        }
+        // Attempt optional backend sync when served by HoloMotion Studio
+        fetch(`${API_BASE}/api/set_camera?url=${encodeURIComponent(urlVal.trim())}`).catch(() => {});
+        startConnectionSequence();
+      });
+
+      async function detectUsbPhoneConnection() {
+        setMode('usb');
+        dom.detectUsbBtn.disabled = true;
+        const originalLabel = dom.detectUsbBtn.textContent;
+        dom.detectUsbBtn.textContent = 'Detecting USB...';
+        try {
+          const [usbRes, camRes] = await Promise.all([
+            fetch(`${API_BASE}/api/usb_phones?reverse=1`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`${API_BASE}/api/cameras?refresh=1`).then(r => r.ok ? r.json() : null).catch(() => null),
+          ]);
+          const readyUsb = usbRes && Array.isArray(usbRes.devices) ? usbRes.devices.filter(d => d.ready) : [];
+          const virtualCam = camRes && Array.isArray(camRes.cameras)
+            ? camRes.cameras.find(c => c.is_mobile_virtual || /droidcam|iriun|camo|epoccam|ivcam/i.test(c.raw_name || ''))
+            : null;
+          if (readyUsb.length > 0) {
+            dom.step2Subtext.textContent = `USB (${readyUsb[0].model})`;
+            startConnectionSequence();
+          } else if (virtualCam) {
+            fetch(`${API_BASE}/api/set_camera?idx=${encodeURIComponent(virtualCam.idx)}`).catch(() => {});
+            dom.step2Subtext.textContent = virtualCam.raw_name || 'USB Virtual Cam';
+            startConnectionSequence();
+          } else if (usbRes || camRes) {
+            triggerError('phone_not_found');
+          } else {
+            startConnectionSequence();
+          }
+        } finally {
+          dom.detectUsbBtn.disabled = false;
+          dom.detectUsbBtn.textContent = originalLabel;
+        }
+      }
+
+      dom.detectUsbBtn.addEventListener('click', detectUsbPhoneConnection);
+
+      dom.errorTriggers.forEach((btn) => {
+        btn.addEventListener('click', () => triggerError(btn.dataset.errorTrigger));
+      });
+
+      window.addEventListener('load', () => {
+        syncThemeButtons(document.documentElement.classList.contains('dark'));
+        renderUI();
+        startConnectionSequence(null, { skipIntroOverlay: true });
+        requestAnimationFrame(updateSyncedHandMotion);
+      });
+    })();
+  </script>
+</body>
+</html>

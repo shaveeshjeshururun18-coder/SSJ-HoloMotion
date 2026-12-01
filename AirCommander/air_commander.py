@@ -26,38 +26,18 @@ from input_controller import InputController, ensure_desktop_attached
 from gesture_detector import HandGestureDetector
 from hud_renderer import ModernHUDRenderer
 from gesture_config import gesture_config
+from camera_devices import discover_video_cameras, resolve_dshow_camera_index
 
 
 def get_windows_camera_names():
-    names = {}
-    try:
-        import winreg
-        base = r'SYSTEM\CurrentControlSet\Control\DeviceClasses\{65e8773d-8f56-11d0-a3b9-00a0c9223196}'
-        k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, base)
-        cams = []
-        for i in range(winreg.QueryInfoKey(k)[0]):
-            sub = winreg.EnumKey(k, i)
-            if 'mi_00' in sub.lower() or ('#' in sub and 'mi_' not in sub.lower()):
-                sub_k = winreg.OpenKey(k, sub)
-                try:
-                    dp = winreg.OpenKey(sub_k, r'#GLOBAL\Device Parameters')
-                    name, _ = winreg.QueryValueEx(dp, 'FriendlyName')
-                    if name and name not in cams:
-                        cams.append(name)
-                except Exception:
-                    pass
-        for i, n in enumerate(cams):
-            names[i] = n
-    except Exception:
-        pass
-    if not names:
-        names = {0: "HP Wide Vision HD Camera", 1: "Logi C310 HD WebCam"}
-    return names
+    return {c["idx"]: c["raw_name"] for c in discover_video_cameras(cv2_module=cv2)}
 
 
 class AirCommanderApp:
     CURSOR_TICK_HZ = 120.0
-    MAX_INFER_WIDTH = 640
+    # Match the Studio pipeline: 480px maintains dependable fingertip landmarks
+    # while avoiding frame drops when another application is in the foreground.
+    MAX_INFER_WIDTH = 480
     HAND_HOLDOVER_S = 0.14
 
     def __init__(self, camera_idx=0, model_path=None):
@@ -173,13 +153,15 @@ class AirCommanderApp:
 
         # Try MSMF first (HW_TRANSFORMS=0 set at module level): read a frame BEFORE
         # any cap.set() to avoid ReadSample() error -1072875772 on Windows.
-        # Fall back to DSHOW with MJPG/1280x720 if MSMF fails.
-        for backend, use_msmf in (
-            (cv2.CAP_MSMF, True),
-            (cv2.CAP_DSHOW, False),
-            (None, False),
-        ):
-            cap = cv2.VideoCapture(idx) if backend is None else cv2.VideoCapture(idx, backend)
+        # Fall back to DSHOW using the name-matched DirectShow index if MSMF fails.
+        dshow_idx = resolve_dshow_camera_index(cam_name)
+        attempts = [(idx, cv2.CAP_MSMF, True)]
+        if dshow_idx is not None:
+            attempts.append((dshow_idx, cv2.CAP_DSHOW, False))
+        attempts.append((idx, None, False))
+
+        for open_idx, backend, use_msmf in attempts:
+            cap = cv2.VideoCapture(open_idx) if backend is None else cv2.VideoCapture(open_idx, backend)
             if cap is None or not cap.isOpened():
                 continue
             ret, _ = cap.read()
@@ -217,7 +199,9 @@ class AirCommanderApp:
         self.status_notify_until = time.perf_counter() + duration
 
     def switch_camera(self):
-        new_idx = 1 if self.camera_idx == 0 else 0
+        self.camera_names = get_windows_camera_names()
+        total = max(2, len(self.camera_names))
+        new_idx = (self.camera_idx + 1) % total
         self.camera_idx = new_idx
         self._init_camera(self.camera_idx)
 
@@ -368,7 +352,7 @@ class AirCommanderApp:
                 w, h, self.margin_x, self.margin_y, self.sensitivity
             )
 
-            # Cap MediaPipe input at 640px wide (aspect-preserving: 640x360 on 720p)
+            # Cap MediaPipe input at 480px wide to reserve CPU for smooth cursor updates.
             if w > self.MAX_INFER_WIDTH:
                 scale = self.MAX_INFER_WIDTH / float(w)
                 infer_frame = cv2.resize(frame, (self.MAX_INFER_WIDTH, max(1, int(round(h * scale)))), interpolation=cv2.INTER_AREA)

@@ -1246,17 +1246,14 @@
                 box-shadow: 0 0 0 0 rgba(200, 255, 0, 0.72), 0 0 18px rgba(168, 85, 247, 0.52), inset 0 0 14px rgba(200, 255, 0, 0.26);
                 border-color: var(--sw-accent-soft, #c8ff00);
                 filter: brightness(1.2);
-                transform: scale(1.045);
             }
             45% {
                 box-shadow: 0 0 0 5px rgba(200, 255, 0, 0.16), 0 0 12px rgba(168, 85, 247, 0.24), inset 0 0 6px rgba(200, 255, 0, 0.12);
                 filter: brightness(1.07);
-                transform: scale(1.015);
             }
             100% {
                 box-shadow: 0 0 0 8px rgba(200, 255, 0, 0), 0 0 0 rgba(168, 85, 247, 0), inset 0 0 0 rgba(200, 255, 0, 0);
                 filter: brightness(1);
-                transform: scale(1);
             }
         }
         @keyframes telemetryBadgeFlashWarn {
@@ -1264,17 +1261,14 @@
                 box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.78), 0 0 18px rgba(244, 63, 94, 0.48), inset 0 0 14px rgba(245, 158, 11, 0.28);
                 border-color: #fbbf24;
                 filter: brightness(1.18);
-                transform: scale(1.045);
             }
             45% {
                 box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.16), 0 0 12px rgba(244, 63, 94, 0.22), inset 0 0 6px rgba(245, 158, 11, 0.12);
                 filter: brightness(1.06);
-                transform: scale(1.015);
             }
             100% {
                 box-shadow: 0 0 0 8px rgba(245, 158, 11, 0), 0 0 0 rgba(244, 63, 94, 0), inset 0 0 0 rgba(245, 158, 11, 0);
                 filter: brightness(1);
-                transform: scale(1);
             }
         }
         @keyframes telemetryBadgeGlintSweep {
@@ -1501,6 +1495,18 @@
                     <span id="vfx-theme-text">Doctor Strange</span>
                 </button>
 
+                <!-- Studio / Device Tab Switcher -->
+                <div class="flex items-center bg-cream dark:bg-ink p-0.5 rounded-full border-2 border-ink shadow-brutal shrink-0">
+                    <button id="tab-btn-studio" type="button" onclick="switchMainTab('studio')" class="px-2.5 py-1 rounded-full font-black text-[11px] flex items-center gap-1 cursor-pointer bg-neon text-ink transition-all whitespace-nowrap">
+                        <span>🎛️</span>
+                        <span>Studio</span>
+                    </button>
+                    <button id="tab-btn-device" type="button" onclick="switchMainTab('device')" class="px-2.5 py-1 rounded-full font-black text-[11px] flex items-center gap-1 cursor-pointer text-ink dark:text-white hover:bg-white/40 dark:hover:bg-white/10 transition-all whitespace-nowrap">
+                        <span>📷</span>
+                        <span>Device</span>
+                    </button>
+                </div>
+
                 <!-- 10-Finger Constellation Mesh Scene Redirect Button -->
                 <a id="btn-finger-mesh-scene" data-magnetic href="/finger-mesh" title="Open Full-Screen 10-Finger Simultaneous Constellation Mesh Scene" class="px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-blue-600 hover:bg-blue-500 text-white hover:scale-105 transition-all whitespace-nowrap shrink-0">
                     <span class="motion-icon-pop">🖐️</span>
@@ -1639,15 +1645,54 @@
                 <span id="telemetry-hands" data-telemetry-badge data-motion-enter data-enter-delay="260" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-purple-700 dark:text-purple-300">
                     HANDS: 0 DETECTED
                 </span>
-                <span id="telemetry-pos" data-telemetry-badge data-motion-enter data-enter-delay="300" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal">
+                <span id="telemetry-pos" data-telemetry-badge data-motion-enter data-enter-delay="300" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal whitespace-nowrap tabular-nums inline-block min-w-[172px] text-center">
                     CURSOR: (960, 540)
                 </span>
             </div>
         </div>
     </section>
 
+    <!-- DEVICE TAB PANEL (Real Live Image Sources & Direct Connect) -->
+    <section id="device-tab-panel" class="hidden flex-grow max-w-7xl mx-auto px-4 sm:px-6 py-5 w-full">
+        <div class="bg-white dark:bg-darkCard rounded-2xl border-2 border-ink shadow-brutal p-5 mb-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="font-display font-black text-xl text-ink dark:text-white uppercase flex items-center gap-2">
+                        <span>📷</span> Connected Devices &amp; Live Image Sources
+                    </h2>
+                    <p class="text-xs text-ink/70 dark:text-gray-300 mt-0.5">
+                        Real-time camera previews from all detected webcams, virtual phone cameras, and USB devices. Click any device to connect directly.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="loadDeviceTab(true)" class="px-3.5 py-2 rounded-xl border-2 border-ink shadow-brutal-sm bg-neon hover:bg-yellow-400 text-ink font-black text-xs cursor-pointer flex items-center gap-1.5 transition-transform active:scale-95">
+                        <span>🔄</span>
+                        <span>Rescan Devices</span>
+                    </button>
+                    <button type="button" onclick="openMobileModal()" class="px-3.5 py-2 rounded-xl border-2 border-ink shadow-brutal-sm bg-lilac hover:bg-purple-300 dark:bg-purple-900 dark:text-white text-ink font-black text-xs cursor-pointer flex items-center gap-1.5 transition-transform active:scale-95">
+                        <span>📱</span>
+                        <span>Wi-Fi / IP Stream</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="device-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div class="col-span-full text-center py-10 text-sm font-bold text-ink/60 dark:text-gray-400">
+                    Scanning connected camera devices...
+                </div>
+            </div>
+        </div>
+
+        <div id="device-usb-section" class="hidden bg-white dark:bg-darkCard rounded-2xl border-2 border-ink shadow-brutal p-5">
+            <h3 class="font-display font-black text-sm text-ink dark:text-white uppercase mb-3 flex items-center gap-2">
+                <span>🔌</span> USB Connected Phones (ADB)
+            </h3>
+            <div id="device-usb-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+    </section>
+
     <!-- MAIN STUDIO WORKSPACE -->
-    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 py-5 w-full">
+    <main id="studio-main-workspace" class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 py-5 w-full">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
             <!-- LEFT COLUMN: BIG CAMERA VIEWPORT (8 of 12 cols) -->
@@ -1700,28 +1745,56 @@
                     </div>
                 </div>
 
-                <!-- VFX Theme Switcher Bar (Doctor Strange · Spider-Man · Iron Man · Black Panther · Cyberpunk) -->
-                <div data-motion-enter data-enter-delay="210" class="bg-white dark:bg-darkCard px-3 py-2 rounded-xl border-2 border-ink shadow-brutal flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs">
+                <!-- Smart VFX Theme Switcher Bar (Categorized, Non-Clumsy 10-Theme Selector) -->
+                <div data-motion-enter data-enter-delay="210" class="relative z-30 bg-white dark:bg-darkCard px-3 py-2 rounded-xl border-2 border-ink shadow-brutal flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="font-display font-black uppercase tracking-tight text-ink dark:text-white whitespace-nowrap shrink-0">VFX HUD Theme</span>
                         <span id="vfx-theme-subtitle" class="font-mono text-[11px] text-ink/65 dark:text-gray-300 hidden md:inline truncate">Eldritch Tao Mandala · Mirror Dimension</span>
                     </div>
-                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0" role="group" aria-label="VFX HUD Theme Selector">
-                        <button type="button" data-magnetic id="btn-theme-doctor-strange" data-vfx-theme="DOCTOR_STRANGE" onclick="setVfxTheme('DOCTOR_STRANGE', this)" class="px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-amber-400 text-ink shadow-brutal-sm">
-                            Doctor Strange
+                    <div class="flex items-center gap-1.5 shrink-0" role="group" aria-label="VFX HUD Theme Selector">
+                        <button type="button" data-magnetic id="vfx-active-pill" onclick="toggleVfxThemePopover(event)" class="px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-amber-400 text-ink shadow-brutal-sm flex items-center gap-1.5" aria-haspopup="true" aria-expanded="false">
+                            <span id="vfx-pill-icon">🔥</span>
+                            <span id="vfx-pill-label">Doctor Strange</span>
+                            <span class="opacity-70 text-[10px]">▾</span>
                         </button>
-                        <button type="button" data-magnetic id="btn-theme-spider-man" data-vfx-theme="SPIDER_MAN" onclick="setVfxTheme('SPIDER_MAN', this)" class="px-3 py-1.5 rounded-lg border-2 border-ink font-bold text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-rose-100 dark:hover:bg-rose-950">
-                            Spider-Man
+                        <button type="button" onclick="toggleVfxTheme()" title="Cycle Next VFX Theme" class="px-2.5 py-1.5 rounded-lg border-2 border-ink bg-cream dark:bg-ink text-ink dark:text-white hover:bg-neon hover:text-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0">
+                            ↻ Next
                         </button>
-                        <button type="button" data-magnetic id="btn-theme-iron-man" data-vfx-theme="IRON_MAN" onclick="setVfxTheme('IRON_MAN', this)" class="px-3 py-1.5 rounded-lg border-2 border-ink font-bold text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-sky-100 dark:hover:bg-sky-950">
-                            Iron Man
-                        </button>
-                        <button type="button" data-magnetic id="btn-theme-black-panther" data-vfx-theme="BLACK_PANTHER" onclick="setVfxTheme('BLACK_PANTHER', this)" class="px-3 py-1.5 rounded-lg border-2 border-ink font-bold text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-purple-100 dark:hover:bg-purple-950">
-                            Black Panther
-                        </button>
-                        <button type="button" data-magnetic id="btn-theme-cyberpunk" data-vfx-theme="CYBERPUNK" onclick="setVfxTheme('CYBERPUNK', this)" class="px-3 py-1.5 rounded-lg border-2 border-ink font-bold text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-cyan-100 dark:hover:bg-cyan-950">
-                            Cyberpunk
-                        </button>
+                    </div>
+
+                    <!-- Intelligent Categorized Theme Popover (Marvel · DC · Wizarding & Tech) -->
+                    <div id="vfx-theme-popover" class="hidden absolute right-2 top-full mt-2 w-80 sm:w-96 bg-white dark:bg-darkCard rounded-2xl border-2 border-ink shadow-brutal-lg p-3 z-50">
+                        <div class="flex items-center justify-between pb-2 mb-2 border-b border-ink/15 dark:border-white/15">
+                            <span class="font-display font-black text-[11px] uppercase tracking-wider text-ink dark:text-white">Select VFX HUD Theme (10)</span>
+                            <span class="font-mono text-[10px] text-ink/60 dark:text-gray-400">Live Hand + HUD</span>
+                        </div>
+                        <div class="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
+                            <div>
+                                <div class="text-[10px] font-mono font-black uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-1">Marvel Universe</div>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button type="button" data-vfx-theme="DOCTOR_STRANGE" onclick="setVfxTheme('DOCTOR_STRANGE', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">🔥 Doctor Strange</button>
+                                    <button type="button" data-vfx-theme="SPIDER_MAN" onclick="setVfxTheme('SPIDER_MAN', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">🕸️ Spider-Man</button>
+                                    <button type="button" data-vfx-theme="IRON_MAN" onclick="setVfxTheme('IRON_MAN', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">⚡ Iron Man</button>
+                                    <button type="button" data-vfx-theme="BLACK_PANTHER" onclick="setVfxTheme('BLACK_PANTHER', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">🐾 Black Panther</button>
+                                    <button type="button" data-vfx-theme="THOR" onclick="setVfxTheme('THOR', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">🔨 Thor</button>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-mono font-black uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-1">DC Universe</div>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button type="button" data-vfx-theme="BATMAN" onclick="setVfxTheme('BATMAN', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">🦇 Batman</button>
+                                    <button type="button" data-vfx-theme="FLASH" onclick="setVfxTheme('FLASH', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">⚡ The Flash</button>
+                                    <button type="button" data-vfx-theme="SUPERMAN" onclick="setVfxTheme('SUPERMAN', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">🦸 Superman</button>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-mono font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">Wizarding &amp; Sci-Fi</div>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button type="button" data-vfx-theme="HARRY_POTTER" onclick="setVfxTheme('HARRY_POTTER', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">🪄 Harry Potter</button>
+                                    <button type="button" data-vfx-theme="CYBERPUNK" onclick="setVfxTheme('CYBERPUNK', this); closeVfxThemePopover();" class="px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5">💠 Cyberpunk</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -1801,7 +1874,7 @@
                             <span class="text-neon">⚡</span>
                             <span id="camera-active-gesture">Active: IDLE</span>
                         </div>
-                        <div id="cam-cursor-pill" data-telemetry-badge class="bg-ink/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/20">
+                        <div id="cam-cursor-pill" data-telemetry-badge class="bg-ink/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/20 whitespace-nowrap tabular-nums min-w-[156px] text-center">
                             <span id="cam-cursor-coords">Cursor: (960, 540)</span>
                         </div>
                     </div>
@@ -3992,43 +4065,81 @@
             }
         }
 
-        // Multi-Theme Visual VFX Handlers (Doctor Strange, Spider-Man, Iron Man, Black Panther, Cyberpunk)
-        const VFX_THEME_ORDER = ['DOCTOR_STRANGE', 'SPIDER_MAN', 'IRON_MAN', 'BLACK_PANTHER', 'CYBERPUNK'];
+        // Multi-Theme Visual VFX Handlers (10 Hero & Wizarding Themes)
+        const VFX_THEME_ORDER = [
+            'DOCTOR_STRANGE', 'SPIDER_MAN', 'IRON_MAN', 'BLACK_PANTHER', 'CYBERPUNK',
+            'HARRY_POTTER', 'FLASH', 'BATMAN', 'THOR', 'SUPERMAN'
+        ];
         const VFX_THEME_META = {
             DOCTOR_STRANGE: {
                 icon: '🔥',
                 label: 'Doctor Strange',
                 subtitle: 'Eldritch Tao Mandala · Mirror Dimension',
                 headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-amber-400 hover:bg-amber-300 text-ink hover:scale-105 transition-all whitespace-nowrap shrink-0',
-                activeChipClass: 'px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-amber-400 text-ink shadow-brutal-sm'
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-amber-400 text-ink shadow-brutal-sm'
             },
             SPIDER_MAN: {
                 icon: '🕸️',
                 label: 'Spider-Man',
                 subtitle: 'Web-Slinger Lattice · Spider-Sense',
                 headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-rose-600 hover:bg-rose-500 text-white hover:scale-105 transition-all whitespace-nowrap shrink-0',
-                activeChipClass: 'px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-rose-600 text-white shadow-brutal-sm'
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-rose-600 text-white shadow-brutal-sm'
             },
             IRON_MAN: {
                 icon: '⚡',
                 label: 'Iron Man',
                 subtitle: 'Mark-85 J.A.R.V.I.S. · Arc Reactor HUD',
                 headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-sky-500 hover:bg-sky-400 text-ink hover:scale-105 transition-all whitespace-nowrap shrink-0',
-                activeChipClass: 'px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-sky-500 text-ink shadow-brutal-sm'
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-sky-500 text-ink shadow-brutal-sm'
             },
             BLACK_PANTHER: {
                 icon: '🐾',
                 label: 'Black Panther',
                 subtitle: 'Wakandan Vibranium · Kinetic Claws',
                 headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-purple-600 hover:bg-purple-500 text-white hover:scale-105 transition-all whitespace-nowrap shrink-0',
-                activeChipClass: 'px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-purple-600 text-white shadow-brutal-sm'
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-purple-600 text-white shadow-brutal-sm'
             },
             CYBERPUNK: {
                 icon: '💠',
                 label: 'Cyberpunk',
                 subtitle: 'Precision Neon · Minimal Telemetry',
                 headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-cyan-400 hover:bg-cyan-300 text-ink hover:scale-105 transition-all whitespace-nowrap shrink-0',
-                activeChipClass: 'px-3 py-1.5 rounded-lg border-2 border-ink font-black text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cyan-400 text-ink shadow-brutal-sm'
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-cyan-400 text-ink shadow-brutal-sm'
+            },
+            HARRY_POTTER: {
+                icon: '🪄',
+                label: 'Harry Potter',
+                subtitle: 'Hogwarts Lumos Maxima · Patronus Aura',
+                headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-amber-300 hover:bg-amber-200 text-ink hover:scale-105 transition-all whitespace-nowrap shrink-0',
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-amber-300 text-ink shadow-brutal-sm'
+            },
+            FLASH: {
+                icon: '⚡',
+                label: 'The Flash',
+                subtitle: 'Speed Force Lightning · Velocity Ring',
+                headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-red-600 hover:bg-red-500 text-white hover:scale-105 transition-all whitespace-nowrap shrink-0',
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-red-600 text-white shadow-brutal-sm'
+            },
+            BATMAN: {
+                icon: '🦇',
+                label: 'Batman',
+                subtitle: 'Batcomputer Sonar · Tactical Reticle',
+                headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-slate-700 hover:bg-slate-600 text-amber-300 hover:scale-105 transition-all whitespace-nowrap shrink-0',
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-slate-800 text-amber-300 shadow-brutal-sm'
+            },
+            THOR: {
+                icon: '🔨',
+                label: 'Thor',
+                subtitle: 'Stormbreaker Asgard · Thunder Arcs',
+                headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-sky-400 hover:bg-sky-300 text-ink hover:scale-105 transition-all whitespace-nowrap shrink-0',
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-sky-400 text-ink shadow-brutal-sm'
+            },
+            SUPERMAN: {
+                icon: '🦸',
+                label: 'Superman',
+                subtitle: 'Fortress Solar HUD · House of El',
+                headerClass: 'px-2.5 py-1.5 rounded-full border-2 border-ink shadow-brutal font-black text-[11px] flex items-center gap-1 cursor-pointer bg-blue-600 hover:bg-blue-500 text-white hover:scale-105 transition-all whitespace-nowrap shrink-0',
+                activeChipClass: 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-black cursor-pointer flex items-center gap-1.5 bg-blue-600 text-white shadow-brutal-sm'
             }
         };
 
@@ -4037,8 +4148,38 @@
             SPIDER_MAN: '#F43F5E',
             IRON_MAN: '#38BDF8',
             BLACK_PANTHER: '#A855F7',
-            CYBERPUNK: '#22D3EE'
+            CYBERPUNK: '#22D3EE',
+            HARRY_POTTER: '#FBBF24',
+            FLASH: '#EF4444',
+            BATMAN: '#F59E0B',
+            THOR: '#38BDF8',
+            SUPERMAN: '#2563EB'
         };
+
+        function toggleVfxThemePopover(evt) {
+            if (evt) evt.stopPropagation();
+            const pop = document.getElementById('vfx-theme-popover');
+            const pill = document.getElementById('vfx-active-pill');
+            if (!pop) return;
+            const willOpen = pop.classList.contains('hidden');
+            pop.classList.toggle('hidden', !willOpen);
+            if (pill) pill.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        }
+
+        function closeVfxThemePopover() {
+            const pop = document.getElementById('vfx-theme-popover');
+            const pill = document.getElementById('vfx-active-pill');
+            if (pop) pop.classList.add('hidden');
+            if (pill) pill.setAttribute('aria-expanded', 'false');
+        }
+
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('vfx-theme-popover');
+            const pill = document.getElementById('vfx-active-pill');
+            if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && (!pill || !pill.contains(e.target))) {
+                closeVfxThemePopover();
+            }
+        });
 
         async function setVfxTheme(themeId, originEl, options = {}) {
             const target = VFX_THEME_META[themeId] ? themeId : 'DOCTOR_STRANGE';
@@ -4087,7 +4228,14 @@
             if (txt) txt.textContent = meta.label;
             if (sub) sub.textContent = meta.subtitle;
 
-            const inactiveClass = 'px-3 py-1.5 rounded-lg border-2 border-ink font-bold text-xs cursor-pointer transition-all whitespace-nowrap shrink-0 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-gray-200 dark:hover:bg-gray-800';
+            const activePill = document.getElementById('vfx-active-pill');
+            const pillIcon = document.getElementById('vfx-pill-icon');
+            const pillLabel = document.getElementById('vfx-pill-label');
+            if (activePill) activePill.className = meta.activeChipClass + ' flex items-center gap-1.5 whitespace-nowrap shrink-0';
+            if (pillIcon) pillIcon.textContent = meta.icon;
+            if (pillLabel) pillLabel.textContent = meta.label;
+
+            const inactiveClass = 'px-2.5 py-1.5 rounded-lg border-2 border-ink text-left text-xs font-bold cursor-pointer flex items-center gap-1.5 bg-cream dark:bg-ink text-ink dark:text-white hover:bg-gray-200 dark:hover:bg-gray-800';
             document.querySelectorAll('[data-vfx-theme]').forEach((chip) => {
                 const isSelected = chip.getAttribute('data-vfx-theme') === key;
                 chip.className = isSelected ? meta.activeChipClass : inactiveClass;
@@ -4293,14 +4441,210 @@
 
         async function switchCamera(idx) {
             try {
-                await fetch(API_BASE + `/api/set_camera?idx=${idx}`);
+                const isUrl = typeof idx === 'string' && /^(https?|rtsp):\/\//i.test(idx);
+                const param = isUrl ? `url=${encodeURIComponent(idx)}` : `idx=${encodeURIComponent(idx)}`;
+                await fetch(API_BASE + `/api/set_camera?${param}`);
                 const streamImg = document.getElementById('mjpeg-stream');
                 if (streamImg) {
                     streamImg.src = API_BASE + `/video_feed?t=${Date.now()}`;
                 }
                 const sel = document.getElementById('camera-select');
-                if (sel) sel.value = String(idx);
+                if (sel) sel.value = isUrl ? 'mobile_stream' : String(idx);
             } catch(e) {}
+        }
+
+        let activeMainTab = 'studio';
+
+        function switchMainTab(tab) {
+            activeMainTab = tab === 'device' ? 'device' : 'studio';
+            const studioEl = document.getElementById('studio-main-workspace');
+            const deviceEl = document.getElementById('device-tab-panel');
+            const btnStudio = document.getElementById('tab-btn-studio');
+            const btnDevice = document.getElementById('tab-btn-device');
+
+            if (studioEl) studioEl.classList.toggle('hidden', activeMainTab !== 'studio');
+            if (deviceEl) deviceEl.classList.toggle('hidden', activeMainTab !== 'device');
+
+            if (btnStudio && btnDevice) {
+                const activeCls = ['bg-neon', 'text-ink'];
+                const inactiveCls = ['text-ink', 'dark:text-white', 'hover:bg-white/40', 'dark:hover:bg-white/10'];
+                if (activeMainTab === 'studio') {
+                    btnStudio.classList.add(...activeCls);
+                    btnStudio.classList.remove('dark:text-white', 'hover:bg-white/40', 'dark:hover:bg-white/10');
+                    btnDevice.classList.remove('bg-neon');
+                    btnDevice.classList.add(...inactiveCls);
+                } else {
+                    btnDevice.classList.add(...activeCls);
+                    btnDevice.classList.remove('dark:text-white', 'hover:bg-white/40', 'dark:hover:bg-white/10');
+                    btnStudio.classList.remove('bg-neon');
+                    btnStudio.classList.add(...inactiveCls);
+                }
+            }
+
+            if (activeMainTab === 'device') {
+                loadDeviceTab(false);
+            }
+        }
+
+        async function loadDeviceTab(forceRefresh = false) {
+            const grid = document.getElementById('device-cards-grid');
+            const usbSec = document.getElementById('device-usb-section');
+            const usbList = document.getElementById('device-usb-list');
+            if (!grid) return;
+
+            if (forceRefresh) {
+                grid.innerHTML = `<div class="col-span-full text-center py-10 text-sm font-bold text-ink/60 dark:text-gray-400">Scanning connected devices &amp; capturing live previews...</div>`;
+            }
+
+            try {
+                const res = await fetch(API_BASE + `/api/devices?refresh=${forceRefresh ? '1' : '0'}`);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const devices = data.devices || [];
+                const usbPhones = data.usb_phones || [];
+                const ts = Date.now();
+
+                if (devices.length === 0) {
+                    grid.innerHTML = `<div class="col-span-full p-6 rounded-xl border-2 border-red-500 bg-red-50 dark:bg-red-950/30 text-center text-sm font-bold text-red-700 dark:text-red-300">No camera devices detected. Connect a webcam or phone camera and click Rescan Devices.</div>`;
+                } else {
+                    grid.innerHTML = devices.map(d => {
+                        const isActive = Boolean(d.active);
+                        const imgSrc = isActive
+                            ? `${API_BASE}/video_feed?t=${ts}`
+                            : `${API_BASE}/api/device_snapshot?idx=${encodeURIComponent(d.idx)}&refresh=${forceRefresh ? '1' : '0'}&t=${ts}`;
+                        const typeLabel = d.type === 'mobile'
+                            ? 'MOBILE / IP STREAM'
+                            : (d.type === 'virtual' ? 'VIRTUAL / PHONE CAM' : 'PHYSICAL WEBCAM');
+                        const safeIdxJson = JSON.stringify(d.idx);
+                        const cardId = `device-card-${String(d.id || d.idx).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+                        return `
+                            <div id="${cardId}" class="rounded-2xl border-2 ${isActive ? 'border-neon ring-2 ring-neon/50' : 'border-ink'} bg-cream dark:bg-ink overflow-hidden shadow-brutal flex flex-col">
+                                <div class="relative aspect-video bg-black overflow-hidden border-b-2 border-ink">
+                                    <img data-device-img="${encodeURIComponent(String(d.idx))}" src="${imgSrc}" alt="${d.name}" class="w-full h-full object-cover" loading="eager" onerror="if(!this.dataset.retried){this.dataset.retried='1';setTimeout(()=>{this.src='${API_BASE}/api/device_snapshot?idx=${encodeURIComponent(d.idx)}&refresh=1&t='+Date.now();},1200);}" />
+                                    <div class="absolute top-2 left-2 flex items-center gap-1.5">
+                                        <span class="px-2 py-0.5 rounded-md border border-ink font-mono text-[10px] font-black uppercase ${isActive ? 'bg-emerald-500 text-white' : 'bg-white/90 text-ink'}">
+                                            ${isActive ? '● LIVE' : 'READY'}
+                                        </span>
+                                        <span class="px-2 py-0.5 rounded-md border border-ink bg-black/75 text-white font-mono text-[10px] font-bold">
+                                            ${d.type === 'mobile' ? 'STREAM' : `IDX ${d.idx}`}
+                                        </span>
+                                    </div>
+                                    ${d.fps ? `<span class="absolute top-2 right-2 px-2 py-0.5 rounded-md border border-ink bg-neon text-ink font-mono text-[10px] font-black">${d.fps} FPS</span>` : ''}
+                                </div>
+                                <div class="p-3.5 flex flex-col gap-2.5 flex-grow justify-between">
+                                    <div>
+                                        <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">${typeLabel}</div>
+                                        <h3 class="font-black text-sm text-ink dark:text-white leading-snug mt-0.5 truncate" title="${d.name}">${d.name}</h3>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick='connectDeviceFromTab(${safeIdxJson})' class="flex-1 px-3 py-2 rounded-xl border-2 border-ink font-black text-xs cursor-pointer transition-transform active:scale-95 ${isActive ? 'bg-emerald-500 text-white' : 'bg-neon hover:bg-yellow-400 text-ink shadow-brutal-sm'}">
+                                            ${isActive ? '✓ Connected' : '⚡ Connect'}
+                                        </button>
+                                        <button type="button" onclick='reconnectDeviceFromTab(${safeIdxJson}, this)' title="Reconnect &amp; Refresh Real Image" class="flex-1 px-3 py-2 rounded-xl border-2 border-ink bg-white hover:bg-lilac dark:bg-darkCard dark:hover:bg-purple-900 text-ink dark:text-white font-black text-xs cursor-pointer transition-transform active:scale-95 shadow-brutal-sm">
+                                            🔄 Reconnect
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                if (usbSec && usbList) {
+                    if (usbPhones.length > 0) {
+                        usbSec.classList.remove('hidden');
+                        const usbImgSrc = data.mobile_camera_active
+                            ? `${API_BASE}/video_feed?t=${ts}`
+                            : `${API_BASE}/api/device_snapshot?idx=mobile_stream&refresh=${forceRefresh ? '1' : '0'}&t=${ts}`;
+                        usbList.innerHTML = usbPhones.map(p => `
+                            <div class="rounded-xl border-2 border-ink bg-cream dark:bg-ink overflow-hidden flex flex-col shadow-brutal-sm">
+                                <div class="relative aspect-video bg-black border-b-2 border-ink overflow-hidden">
+                                    <img src="${usbImgSrc}" alt="${p.model || p.serial || 'Android USB Device'}" class="w-full h-full object-cover" loading="eager" />
+                                    <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md border border-ink font-mono text-[10px] font-black uppercase ${data.mobile_camera_active ? 'bg-emerald-500 text-white' : 'bg-white/90 text-ink'}">
+                                        ${data.mobile_camera_active ? '● LIVE USB' : 'USB READY'}
+                                    </span>
+                                </div>
+                                <div class="p-3 flex flex-col gap-2">
+                                    <div class="min-w-0">
+                                        <div class="font-black text-xs text-ink dark:text-white truncate">📱 ${p.model || p.serial || 'Android USB Device'}</div>
+                                        <div class="font-mono text-[10px] text-ink/60 dark:text-gray-400 truncate">${p.serial || ''} · ${p.state || 'device'}</div>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="connectUsbPhone()" class="flex-1 px-2.5 py-1.5 rounded-lg border-2 border-ink bg-neon hover:bg-yellow-400 text-ink font-black text-[11px] cursor-pointer">⚡ Connect</button>
+                                        <button type="button" onclick="reconnectUsbPhone(this)" class="flex-1 px-2.5 py-1.5 rounded-lg border-2 border-ink bg-white dark:bg-darkCard text-ink dark:text-white font-black text-[11px] cursor-pointer">🔄 Reconnect</button>
+                                        <button type="button" onclick="openMobileModal()" class="px-2.5 py-1.5 rounded-lg border border-ink bg-lilac text-ink font-black text-[11px] cursor-pointer shrink-0">Setup</button>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('');
+                    } else {
+                        usbSec.classList.add('hidden');
+                    }
+                }
+            } catch (e) {
+                grid.innerHTML = `<div class="col-span-full p-4 rounded-xl border-2 border-red-500 bg-red-50 text-xs font-bold text-red-700">Failed to load devices: ${e.message}</div>`;
+            }
+        }
+
+        async function connectDeviceFromTab(idx) {
+            await switchCamera(idx);
+            await loadAvailableCameras(false);
+            await loadDeviceTab(false);
+        }
+
+        async function reconnectDeviceFromTab(idx, btnEl) {
+            const origText = btnEl ? btnEl.textContent : '';
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = '⏳ Reconnecting...';
+            }
+            try {
+                const isUrl = typeof idx === 'string' && /^(https?|rtsp):\/\//i.test(idx);
+                const param = isUrl ? `url=${encodeURIComponent(idx)}` : `idx=${encodeURIComponent(idx)}`;
+                await fetch(API_BASE + `/api/reconnect_camera?${param}&force=1`);
+                const streamImg = document.getElementById('mjpeg-stream');
+                if (streamImg) {
+                    streamImg.src = API_BASE + `/video_feed?t=${Date.now()}`;
+                }
+                await new Promise(r => setTimeout(r, 450));
+                await loadAvailableCameras(true);
+                await loadDeviceTab(true);
+            } catch (e) {
+                console.warn('Reconnect failed:', e);
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.textContent = origText || '🔄 Reconnect';
+                }
+            }
+        }
+
+        async function connectUsbPhone() {
+            try {
+                await fetch(API_BASE + '/api/usb_phones?reverse=1');
+                openMobileModal();
+            } catch (e) {
+                openMobileModal();
+            }
+        }
+
+        async function reconnectUsbPhone(btnEl) {
+            const origText = btnEl ? btnEl.textContent : '';
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = '⏳ Reconnecting...';
+            }
+            try {
+                await fetch(API_BASE + '/api/usb_phones?reverse=1');
+                await loadDeviceTab(true);
+            } catch (e) {
+                console.warn('USB reconnect failed:', e);
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.textContent = origText || '🔄 Reconnect';
+                }
+            }
         }
 
         async function toggleMouseControl() {

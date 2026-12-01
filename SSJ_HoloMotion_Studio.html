@@ -730,15 +730,34 @@
             transition: background-color 0.35s var(--ease-expo), box-shadow 0.35s var(--ease-expo), border-color 0.35s ease;
         }
         header .motion-header-inner {
-            transition: padding 0.32s var(--ease-expo);
+            min-height: 3.5rem;
+            flex-wrap: nowrap !important;
+            overflow-x: auto;
+            overflow-y: hidden;
         }
         header.is-scrolled {
             box-shadow: 0 12px 32px rgba(4, 1, 14, 0.52);
         }
-        header.is-scrolled .motion-header-inner {
-            padding-top: 0.45rem;
-            padding-bottom: 0.45rem;
+        header button,
+        header a {
+            transition-property: background-color, border-color, color, box-shadow !important;
         }
+        header button:hover,
+        header a:hover,
+        header button:active,
+        header a:active {
+            transform: none !important;
+        }
+        #telemetry-pos,
+        #cam-cursor-coords {
+            display: inline-block;
+            font-variant-numeric: tabular-nums;
+            font-feature-settings: "tnum" 1;
+            white-space: pre;
+            text-align: right;
+        }
+        #telemetry-pos { min-width: 16ch; }
+        #cam-cursor-coords { min-width: 16ch; }
 
         /* 1. Page Entrance Choreography */
         html.motion-awaiting-entrance [data-motion-enter] {
@@ -1462,7 +1481,7 @@
     <!-- STICKY HEADER -->
     <header class="sticky top-0 z-40 bg-cream/95 dark:bg-[#0e0824]/95 backdrop-blur-md border-b-2 border-ink transition-colors relative">
         <div id="motion-scroll-progress" aria-hidden="true"></div>
-        <div class="motion-header-inner max-w-[1440px] mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 flex-wrap xl:flex-nowrap">
+        <div class="motion-header-inner max-w-[1440px] mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 flex-nowrap">
             
             <!-- Brand Logo -->
             <a href="#" data-motion-enter data-enter-delay="0" class="flex items-center gap-2.5 group focus:outline-none shrink-0">
@@ -1639,9 +1658,7 @@
                 <span id="telemetry-hands" data-telemetry-badge data-motion-enter data-enter-delay="260" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal text-purple-700 dark:text-purple-300">
                     HANDS: 0 DETECTED
                 </span>
-                <span id="telemetry-pos" data-telemetry-badge data-motion-enter data-enter-delay="300" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal">
-                    CURSOR: (960, 540)
-                </span>
+                <span id="telemetry-pos" data-telemetry-badge data-motion-enter data-enter-delay="300" class="bg-white dark:bg-ink dark:text-white px-3 py-1.5 rounded border-2 border-ink shadow-brutal">CURSOR: ( 960,  540)</span>
             </div>
         </div>
     </section>
@@ -3241,9 +3258,14 @@
             const browserHands = s.hand_count || 0;
             document.getElementById('telemetry-hands').textContent = `HANDS: ${browserHands} DETECTED`;
             evaluateTelemetryFlash('hands', 'hands', browserHands, ['telemetry-hands']);
-            document.getElementById('telemetry-pos').textContent = `CURSOR: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
-            document.getElementById('cam-cursor-coords').textContent = `Cursor: (${s.cursor_pos[0]}, ${s.cursor_pos[1]})`;
-            evaluateTelemetryFlash('cursor', 'cursor', [s.cursor_pos[0], s.cursor_pos[1]], ['telemetry-pos', 'cam-cursor-pill']);
+            // Update cursor telemetry or smooth out jumping
+            if (s.cursor_pos && Array.isArray(s.cursor_pos) && s.cursor_pos.length >= 2) {
+                const smoothX = Math.round(s.cursor_pos[0]);
+                const smoothY = Math.round(s.cursor_pos[1]);
+                document.getElementById('telemetry-pos').textContent = `CURSOR: (${smoothX}, ${smoothY})`;
+                document.getElementById('cam-cursor-coords').textContent = `Cursor: (${smoothX}, ${smoothY})`;
+                evaluateTelemetryFlash('cursor', 'cursor', [smoothX, smoothY], ['telemetry-pos', 'cam-cursor-pill']);
+            }
             const activeGestureLabel = s.active_gesture || 'IDLE';
             document.getElementById('camera-active-gesture').textContent = `Active: ${activeGestureLabel}`;
             evaluateTelemetryFlash('gesture', 'state', activeGestureLabel, ['cam-gesture-pill']);

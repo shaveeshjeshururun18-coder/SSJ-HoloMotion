@@ -30,6 +30,7 @@ const HOST = '0.0.0.0';
 
 const STUDIO_HTML_PATH = path.join(__dirname, 'SSJ_HoloMotion_Studio.html');
 const FINGER_MESH_HTML_PATH = path.join(__dirname, 'finger_mesh_scene.html');
+const MOBILE_HTML_PATH = path.join(__dirname, 'SSJ_HoloMotion_Mobile.html');
 const GESTURE_CONFIG_PATH = path.join(__dirname, 'AirCommander', 'gesture_config.json');
 const CAMERA_CONFIG_PATH = path.join(__dirname, 'AirCommander', 'camera_config.json');
 
@@ -261,6 +262,14 @@ const server = http.createServer((req, res) => {
     return res.end('mobile_build/assets/index.html not found');
   }
 
+  if (pathname === '/SSJ_HoloMotion_Mobile.html') {
+    if (fs.existsSync(MOBILE_HTML_PATH)) {
+      return sendFile(res, MOBILE_HTML_PATH);
+    }
+    res.writeHead(404);
+    return res.end('SSJ_HoloMotion_Mobile.html not found');
+  }
+
   if (pathname === '/video_feed') {
     res.writeHead(200, {
       'Content-Type': 'image/svg+xml; charset=utf-8',
@@ -444,6 +453,27 @@ const server = http.createServer((req, res) => {
       model: LIVE_HELP_MODEL,
       voice: LIVE_HELP_VOICE,
       configured,
+    });
+  }
+
+  if (pathname === '/api/active_app') {
+    return sendJson(res, {
+      success: true,
+      process: '',
+      title: 'SSJ HoloMotion Studio (Preview)',
+      pid: 0,
+      category: 'browser',
+    });
+  }
+
+  if (pathname === '/api/usb_phones') {
+    return sendJson(res, {
+      success: true,
+      adb_available: false,
+      devices: [],
+      ready_count: 0,
+      reversed: false,
+      error: 'Preview server (run AirCommander/server_app.py for live USB/ADB detection)',
     });
   }
 
