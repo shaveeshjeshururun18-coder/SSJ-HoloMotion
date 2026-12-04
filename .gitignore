@@ -21,7 +21,9 @@ build_temp/
 **/build_temp/
 *.exe
 *.apk
+!SSJ_HoloMotion.apk
 *.idsig
+!SSJ_HoloMotion.apk.idsig
 *.lnk
 mobile_build/bin_classes/
 mobile_build/dex/
