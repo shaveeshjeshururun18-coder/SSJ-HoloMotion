@@ -128,7 +128,9 @@
   <!-- Connection Bar -->
   <div class="topbar">
     <span class="brand">SSJ</span>
-    <input id="hostInput" class="ip-input" placeholder="Laptop IP:8766 (e.g. 192.168.1.5:8766)" />
+    <input id="hostInput" class="ip-input" placeholder="Laptop IP:8766 (e.g. 192.168.1.7:8766)" />
+    <input id="pairCodeInput" class="ip-input" style="max-width:86px;text-align:center;" maxlength="6" placeholder="Code" inputmode="numeric" />
+    <button class="btn" onclick="verifyAndConnect()">Pair</button>
     <button class="btn" onclick="useUsb()">USB</button>
     <button class="btn primary" onclick="connectServer()">Connect</button>
     <div style="display:flex;align-items:center;">
@@ -264,6 +266,33 @@
   function useUsb() {
     hostInput.value = '127.0.0.1:8766';
     connectServer();
+  }
+
+  async function verifyAndConnect() {
+    const code = (document.getElementById('pairCodeInput').value || '').trim();
+    if (!code) {
+      return connectServer();
+    }
+    const candidates = [];
+    const typed = normalizeBaseUrl(hostInput.value);
+    if (typed) candidates.push(typed);
+    if (!candidates.includes('http://127.0.0.1:8766')) candidates.push('http://127.0.0.1:8766');
+    statusText.textContent = 'Verifying code...';
+    statusDot.classList.remove('ok');
+    for (const url of candidates) {
+      try {
+        const r = await fetchWithTimeout(`${url}/api/verify_pair?code=${encodeURIComponent(code)}&name=SSJ-APK`, {}, 2500);
+        const d = await r.json();
+        if (d && d.success) {
+          if (d.host) hostInput.value = d.host;
+          await connectServer();
+          return;
+        }
+        statusText.textContent = d && d.error ? d.error : 'Invalid code';
+        return;
+      } catch (_) {}
+    }
+    statusText.textContent = 'Host unreachable';
   }
 
   async function connectServer() {

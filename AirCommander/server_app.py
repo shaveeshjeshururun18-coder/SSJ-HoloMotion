@@ -10,6 +10,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import json
 import math
 import os
+import secrets
 import socket
 import sys
 
@@ -89,6 +90,50 @@ def _get_local_ips():
     except Exception:
         pass
     return ips
+
+
+_pair_lock = threading.Lock()
+_pair_state = {
+    "code": f"{secrets.randbelow(900000) + 100000}",
+    "devices": [],
+}
+
+
+def _get_pair_payload(regenerate=False):
+    with _pair_lock:
+        if regenerate:
+            _pair_state["code"] = f"{secrets.randbelow(900000) + 100000}"
+        code = _pair_state["code"]
+        devices = list(_pair_state["devices"])
+    ips = _get_local_ips()
+    primary_ip = ips[0] if ips else "127.0.0.1"
+    host = f"{primary_ip}:{PORT}"
+    return {
+        "success": True,
+        "code": code,
+        "host": host,
+        "ips": ips,
+        "port": PORT,
+        "pair_url": f"http://{host}/pair?code={code}",
+        "mobile_url": f"http://{host}/mobile?code={code}",
+        "paired_devices": devices,
+    }
+
+
+def _verify_pair_code(req_code, client_ip="", device_name="Mobile Device"):
+    cleaned = str(req_code or "").strip()
+    with _pair_lock:
+        if cleaned != _pair_state["code"]:
+            return False, None
+        entry = {
+            "ip": client_ip or "unknown",
+            "name": (device_name or "Mobile Device")[:40],
+            "paired_at": time.strftime("%H:%M:%S"),
+        }
+        _pair_state["devices"] = [
+            d for d in _pair_state["devices"] if d.get("ip") != entry["ip"]
+        ][-9:] + [entry]
+        return True, entry
 
 if getattr(sys, 'frozen', False):
     BASE_DIR = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
@@ -1666,6 +1711,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             ctrl = _get_input_ctrl()
             sw, sh = ctrl.get_screen_size()
             vx, vy, vw, vh = ctrl.get_virtual_screen_bounds()
+            pair_info = _get_pair_payload(regenerate=False)
             self._serve_json({
                 "width": vw,
                 "height": vh,
@@ -1673,13 +1719,52 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 "primary_height": sh,
                 "virtual_bounds": {"x": vx, "y": vy, "width": vw, "height": vh},
                 "port": PORT,
-                "ips": _get_local_ips(),
+                "ips": pair_info["ips"],
+                "pair_code": pair_info["code"],
+                "pair_url": pair_info["pair_url"],
+                "paired_devices": pair_info["paired_devices"],
                 "active_app": ctrl.get_foreground_app(),
                 "mobile_camera_active": bool(
                     camera_engine is not None
                     and (time.perf_counter() - getattr(camera_engine, "last_mobile_push_time", 0.0)) < 1.5
                 ),
             })
+        elif path == "/api/pair_code":
+            regen = query.get("new", ["0"])[0] in ("1", "true", "yes")
+            self._serve_json(_get_pair_payload(regenerate=regen))
+        elif path == "/api/verify_pair":
+            req_code = query.get("code", [""])[0]
+            dev_name = query.get("name", ["Mobile Device"])[0]
+            client_ip = self.client_address[0] if self.client_address else ""
+            ok, entry = _verify_pair_code(req_code, client_ip=client_ip, device_name=dev_name)
+            if ok:
+                info = _get_pair_payload(regenerate=False)
+                self._serve_json({"success": True, "device": entry, **info})
+            else:
+                self._serve_json({"success": False, "error": "Invalid pair code"})
+        elif path == "/pair":
+            req_code = query.get("code", [""])[0]
+            client_ip = self.client_address[0] if self.client_address else ""
+            ok, _ = _verify_pair_code(req_code, client_ip=client_ip, device_name="Mobile Browser")
+            if ok:
+                info = _get_pair_payload(regenerate=False)
+                self.send_response(302)
+                self.send_header("Location", f"/mobile?code={info['code']}&paired=1")
+                self.end_headers()
+            else:
+                html = (
+                    "<!doctype html><html><body style='font-family:sans-serif;background:#111;color:#fff;padding:32px;text-align:center'>"
+                    "<h2>SSJ HoloMotion Pair</h2><p>Enter the 6-digit code shown on your laptop:</p>"
+                    "<form action='/pair' method='get'>"
+                    "<input name='code' maxlength='6' placeholder='6-digit code' style='font-size:20px;padding:10px;border-radius:8px;text-align:center'/>"
+                    "<br><br><button type='submit' style='font-size:16px;padding:10px 24px;border-radius:8px;background:#c8ff00;font-weight:bold'>Connect</button>"
+                    "</form></body></html>"
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html)))
+                self.end_headers()
+                self.wfile.write(html)
         elif path == "/api/active_app":
             ctrl = _get_input_ctrl()
             self._serve_json({"success": True, **ctrl.get_foreground_app()})
