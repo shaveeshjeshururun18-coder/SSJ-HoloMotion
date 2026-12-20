@@ -7,20 +7,90 @@ Optimized for ultra-high FPS (>1000 FPS draw time) with vectorized OpenCV.
 
 import math
 import random
+import threading
 import time
-import cv2
-import numpy as np
+try:
+    import cv2
+except ImportError:
+    cv2 = None
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+
+def compute_hud_layout(w, h, title_w=160, sub_w=140, status_w=136, metrics_w=210, compact_metrics_w=110):
+    """
+    Computes non-overlapping rectangles for the top HUD bar, bottom action pill,
+    Holo-Draw badge, and 10-Finger counter across 640x480, 1280x720, and 1920x1080.
+    """
+    # Top HUD layout
+    show_sub = w >= 920
+    title_x = 24
+    sub_x = title_x + title_w + 18
+    bx1 = (sub_x + sub_w + 16) if show_sub else max(188, title_x + title_w + 14)
+    pill_w = min(204, max(124, status_w + 30))
+    bx2 = min(w - 24, bx1 + pill_w)
+
+    # Metrics placement (fall back to compact metrics string if tight)
+    use_compact_metrics = False
+    mx = max(bx2 + 12, w - metrics_w - 22)
+    show_metrics = (mx + metrics_w) <= (w - 16)
+    if not show_metrics:
+        mx = max(bx2 + 10, w - compact_metrics_w - 22)
+        if (mx + compact_metrics_w) <= (w - 16):
+            show_metrics = True
+            use_compact_metrics = True
+
+    # Bottom pill & corner badges (zero overlap guaranteed)
+    cy1, cy2 = h - 60, h - 14
+    holo_w, holo_h = 182, 26
+    finger_w, finger_h = 132, 26
+
+    if w >= 960:
+        # Wide viewport: badges sit on bottom corners, pill fits strictly between them
+        max_pill_w = max(260, w - (holo_w + finger_w + 60))
+        card_w = min(580, max_pill_w)
+        cx1 = (w - card_w) // 2
+        cx2 = cx1 + card_w
+        holo_rect = (14, h - holo_h - 14, 14 + holo_w, h - 14)
+        finger_rect = (w - finger_w - 14, h - finger_h - 14, w - 14, h - 14)
+    else:
+        # Compact viewport (e.g. 640x480): stack badges cleanly ABOVE the bottom pill
+        card_w = min(580, max(240, w - 28))
+        cx1 = (w - card_w) // 2
+        cx2 = cx1 + card_w
+        badge_y2 = cy1 - 8
+        badge_y1 = badge_y2 - holo_h
+        holo_rect = (14, badge_y1, 14 + holo_w, badge_y2)
+        finger_rect = (w - finger_w - 14, badge_y1, w - 14, badge_y2)
+
+    return {
+        "show_sub": show_sub,
+        "title_x": title_x,
+        "sub_x": sub_x,
+        "status_rect": (bx1, 20, bx2, 48),
+        "show_metrics": show_metrics,
+        "use_compact_metrics": use_compact_metrics,
+        "metrics_x": mx,
+        "bottom_pill_rect": (cx1, cy1, cx2, cy2),
+        "holo_badge_rect": holo_rect,
+        "finger_badge_rect": finger_rect,
+    }
 
 
 class ModernHUDRenderer:
     """
     High-Performance Visual Overlay Engine.
-    Supports Doctor Strange Eldritch Tao Mandalas and Cyberpunk Neon telemetry.
+    Supports all 10 Hero/Wizarding VFX themes and Cyberpunk Neon telemetry.
     """
     def __init__(self):
-        # Active Visual Theme: "DOCTOR_STRANGE" | "SPIDER_MAN" | "IRON_MAN" | "BLACK_PANTHER" | "CYBERPUNK"
+        # Active Visual Theme (all 10 Hero/Wizarding VFX themes supported)
         self.visual_theme = "DOCTOR_STRANGE"
+        self.theme_mode = "dark"
+        self.theme_accent = ""
         self.holo_draw_enabled = False
+        self._holo_lock = threading.Lock()
         self.holo_strokes = []       # List of completed strokes [(nx, ny), ...]
         self._active_holo_stroke = []
         self._holo_wipe_start = 0.0
@@ -626,71 +696,85 @@ class ModernHUDRenderer:
                 else:
                     cv2.circle(img, (px, py), 5, (120, 125, 140), 1, cv2.LINE_AA)
 
-        # Compact bottom-right X/10 Fingers badge
+        # Compact X/10 Fingers badge positioned using non-overlapping HUD layout
         badge_txt = f"FINGERS: {total_up}/10"
         col = (80, 255, 160) if total_up == 10 else ((30, 205, 255) if total_up > 0 else (150, 155, 170))
-        bw, bh = 132, 28
-        bx1, by1 = w - bw - 14, h - bh - 14
-        self._draw_glass_rect(img, (bx1, by1), (bx1 + bw, by1 + bh), color=(14, 16, 22), alpha=0.84, border_color=col)
-        cv2.putText(img, badge_txt, (bx1 + 12, by1 + 19), cv2.FONT_HERSHEY_SIMPLEX, 0.44, col, 1, cv2.LINE_AA)
+        layout = compute_hud_layout(w, h)
+        bx1, by1, bx2, by2 = layout["finger_badge_rect"]
+        self._draw_glass_rect(img, (bx1, by1), (bx2, by2), color=(14, 16, 22), alpha=0.84, border_color=col)
+        cv2.putText(img, badge_txt, (bx1 + 12, by1 + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.43, col, 1, cv2.LINE_AA)
 
     def clear_holo_strokes(self):
-        self.holo_strokes.clear()
-        self._active_holo_stroke.clear()
+        with self._holo_lock:
+            self.holo_strokes.clear()
+            self._active_holo_stroke.clear()
 
-    def update_and_draw_holo_annotation(self, img, primary_hand=None):
+    def update_holo_annotation(self, primary_hand=None, now_t=None):
         """
-        In-Air Laser & Screen Drawing (Holo-Annotation):
-        - PINCH_INDEX draws glowing hero-themed strokes.
-        - POINT shows a live laser pointer dot.
+        Thread-safe Holo-Draw state ingestion (runs inside the vision loop at full FPS):
+        - PINCH_INDEX appends glowing strokes.
         - OPEN_PALM held for 0.65s wipes the canvas clean.
         """
         if not self.holo_draw_enabled:
             return
-        h, w = img.shape[:2]
-        accent_col, sec_col, _, _, _ = self._theme_accent_and_titles()
-        now_t = time.perf_counter()
+        now_t = time.perf_counter() if now_t is None else float(now_t)
+        with self._holo_lock:
+            if primary_hand and primary_hand.get("landmarks"):
+                lms = primary_hand["landmarks"]
+                gesture = primary_hand.get("gesture", "IDLE")
+                idx_lm = lms[8]
+                nx = max(0.0, min(1.0, float(idx_lm.x)))
+                ny = max(0.0, min(1.0, float(idx_lm.y)))
 
-        if primary_hand and primary_hand.get("landmarks"):
-            lms = primary_hand["landmarks"]
-            gesture = primary_hand.get("gesture", "IDLE")
-            idx_lm = lms[8]
-            nx = max(0.0, min(1.0, float(idx_lm.x)))
-            ny = max(0.0, min(1.0, float(idx_lm.y)))
-            px, py = int(nx * w), int(ny * h)
+                if gesture == "PINCH_INDEX":
+                    self._holo_wipe_start = 0.0
+                    if (
+                        not self._active_holo_stroke
+                        or math.hypot(nx - self._active_holo_stroke[-1][0], ny - self._active_holo_stroke[-1][1]) > 0.004
+                    ):
+                        self._active_holo_stroke.append((nx, ny))
+                        if len(self._active_holo_stroke) > 600:
+                            self._active_holo_stroke = self._active_holo_stroke[-600:]
+                else:
+                    if len(self._active_holo_stroke) >= 2:
+                        self.holo_strokes.append(list(self._active_holo_stroke))
+                        if len(self.holo_strokes) > 40:
+                            self.holo_strokes = self.holo_strokes[-40:]
+                    self._active_holo_stroke.clear()
 
-            if gesture == "PINCH_INDEX":
-                self._holo_wipe_start = 0.0
-                if not self._active_holo_stroke or math.hypot(nx - self._active_holo_stroke[-1][0], ny - self._active_holo_stroke[-1][1]) > 0.004:
-                    self._active_holo_stroke.append((nx, ny))
-                    if len(self._active_holo_stroke) > 600:
-                        self._active_holo_stroke = self._active_holo_stroke[-600:]
+                    if gesture == "OPEN_PALM":
+                        if self._holo_wipe_start == 0.0:
+                            self._holo_wipe_start = now_t
+                        elif (now_t - self._holo_wipe_start) > 0.65:
+                            self.holo_strokes.clear()
+                            self._active_holo_stroke.clear()
+                            self._holo_wipe_start = 0.0
+                    else:
+                        self._holo_wipe_start = 0.0
             else:
                 if len(self._active_holo_stroke) >= 2:
                     self.holo_strokes.append(list(self._active_holo_stroke))
-                    if len(self.holo_strokes) > 40:
-                        self.holo_strokes = self.holo_strokes[-40:]
                 self._active_holo_stroke.clear()
 
-                if gesture == "OPEN_PALM":
-                    if self._holo_wipe_start == 0.0:
-                        self._holo_wipe_start = now_t
-                    elif (now_t - self._holo_wipe_start) > 0.65:
-                        self.clear_holo_strokes()
-                        self._holo_wipe_start = 0.0
-                else:
-                    self._holo_wipe_start = 0.0
+    def draw_holo_annotation(self, img, primary_hand=None):
+        """Renders completed + active Holo-Draw strokes, laser reticle, and non-overlapping badge."""
+        if not self.holo_draw_enabled:
+            return
+        h, w = img.shape[:2]
+        accent_col, sec_col, _, _, _ = self._theme_accent_and_titles()
 
-            # Laser pointer reticle at index tip
+        if primary_hand and primary_hand.get("landmarks"):
+            idx_lm = primary_hand["landmarks"][8]
+            px = int(max(0.0, min(1.0, float(idx_lm.x))) * w)
+            py = int(max(0.0, min(1.0, float(idx_lm.y))) * h)
             cv2.circle(img, (px, py), 9, accent_col, 2, cv2.LINE_AA)
             cv2.circle(img, (px, py), 4, (255, 255, 255), -1, cv2.LINE_AA)
-        else:
-            if len(self._active_holo_stroke) >= 2:
-                self.holo_strokes.append(list(self._active_holo_stroke))
-            self._active_holo_stroke.clear()
 
-        # Render all completed + active strokes with hero glow
-        all_strokes = self.holo_strokes + ([self._active_holo_stroke] if len(self._active_holo_stroke) >= 2 else [])
+        with self._holo_lock:
+            all_strokes = [list(s) for s in self.holo_strokes]
+            if len(self._active_holo_stroke) >= 2:
+                all_strokes.append(list(self._active_holo_stroke))
+
         for stroke in all_strokes:
             pts = np.array([[int(sx * w), int(sy * h)] for sx, sy in stroke], dtype=np.int32)
             if len(pts) >= 2:
@@ -698,9 +782,16 @@ class ModernHUDRenderer:
                 cv2.polylines(img, [pts], False, accent_col, 3, cv2.LINE_AA)
                 cv2.polylines(img, [pts], False, (255, 255, 255), 1, cv2.LINE_AA)
 
-        # Compact HOLO-DRAW badge at bottom-left
-        self._draw_glass_rect(img, (14, h - 42), (195, h - 14), color=(14, 16, 22), alpha=0.84, border_color=accent_col)
-        cv2.putText(img, "HOLO-DRAW: PINCH=INK", (24, h - 23), cv2.FONT_HERSHEY_SIMPLEX, 0.38, accent_col, 1, cv2.LINE_AA)
+        # Compact HOLO-DRAW badge positioned cleanly without overlapping the bottom pill
+        layout = compute_hud_layout(w, h)
+        hx1, hy1, hx2, hy2 = layout["holo_badge_rect"]
+        self._draw_glass_rect(img, (hx1, hy1), (hx2, hy2), color=(14, 16, 22), alpha=0.84, border_color=accent_col)
+        cv2.putText(img, "HOLO-DRAW: PINCH=INK", (hx1 + 10, hy1 + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.37, accent_col, 1, cv2.LINE_AA)
+
+    def update_and_draw_holo_annotation(self, img, primary_hand=None):
+        """Backwards-compatible wrapper that updates state and draws Holo-Draw annotations."""
+        self.update_holo_annotation(primary_hand=primary_hand)
+        self.draw_holo_annotation(img, primary_hand=primary_hand)
 
     def draw_skeleton(self, img, landmarks, active_gesture="IDLE", hand_type="RIGHT"):
         """Draws hand effects based on active visual theme."""
@@ -790,16 +881,15 @@ class ModernHUDRenderer:
         cv2.putText(img, label, (zx1 + 8, zy1 + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.38, col, 1, cv2.LINE_AA)
 
     def draw_top_hud(self, img, fps, is_paused, sensitivity, active_gesture, cursor_coords):
-        """Draws the glassmorphism header status bar."""
+        """Draws the glassmorphism header status bar with dynamic collision-free anchors."""
         h, w, _ = img.shape
         accent_col, border_col, brand_title, brand_sub, _ = self._theme_accent_and_titles()
         self._draw_glass_rect(img, (14, 12), (w - 14, 56), color=(14, 16, 22), alpha=0.85, border_color=border_col)
 
-        cv2.putText(img, brand_title, (24, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.56 if w < 820 else 0.62, accent_col, 2, cv2.LINE_AA)
-        if w >= 860:
-            cv2.putText(img, brand_sub, (220, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.44, self.COLOR_WHITE, 1, cv2.LINE_AA)
+        title_scale = 0.52 if w < 820 else 0.62
+        (title_w, _), _ = cv2.getTextSize(brand_title, cv2.FONT_HERSHEY_SIMPLEX, title_scale, 2)
+        (sub_w, _), _ = cv2.getTextSize(brand_sub, cv2.FONT_HERSHEY_SIMPLEX, 0.44, 1)
 
-        # Status Badge (dynamically anchored so text never collides at 640px width)
         status_color = accent_col
         status_text = {
             "DOCTOR_STRANGE": "MYSTIC SPELL ACTIVE",
@@ -818,33 +908,42 @@ class ModernHUDRenderer:
             status_text = "CURSOR TRACKING"
             status_color = self.COLOR_WHITE
 
+        cur_x, cur_y = cursor_coords
+        metrics_str = f"FPS {int(fps)} | SENS {sensitivity:.1f}x | POS ({cur_x}, {cur_y})"
+        compact_metrics_str = f"FPS {int(fps)} | {sensitivity:.1f}x"
         (st_w, _), _ = cv2.getTextSize(status_text, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
-        pill_w = min(200, max(128, st_w + 34))
-        bx1 = 196 if w < 860 else 410
-        bx2 = min(w - 24, bx1 + pill_w)
-        by1, by2 = 20, 48
+        (m_w, _), _ = cv2.getTextSize(metrics_str, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
+        (cm_w, _), _ = cv2.getTextSize(compact_metrics_str, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
+
+        layout = compute_hud_layout(
+            w, h,
+            title_w=title_w,
+            sub_w=sub_w,
+            status_w=st_w,
+            metrics_w=m_w,
+            compact_metrics_w=cm_w,
+        )
+
+        cv2.putText(img, brand_title, (layout["title_x"], 38), cv2.FONT_HERSHEY_SIMPLEX, title_scale, accent_col, 2, cv2.LINE_AA)
+        if layout["show_sub"]:
+            cv2.putText(img, brand_sub, (layout["sub_x"], 38), cv2.FONT_HERSHEY_SIMPLEX, 0.44, self.COLOR_WHITE, 1, cv2.LINE_AA)
+
+        bx1, by1, bx2, by2 = layout["status_rect"]
         if bx2 - bx1 > 60:
             self._draw_glass_rect(img, (bx1, by1), (bx2, by2), color=(25, 30, 40), alpha=0.9, border_color=status_color)
             cv2.circle(img, (bx1 + 12, (by1 + by2) // 2), 4, status_color, -1, cv2.LINE_AA)
             cv2.putText(img, status_text, (bx1 + 22, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.38, status_color, 1, cv2.LINE_AA)
 
-        # Telemetry metrics (right-aligned inside header card)
-        cur_x, cur_y = cursor_coords
-        metrics_str = f"FPS {int(fps)} | SENS {sensitivity:.1f}x | POS ({cur_x}, {cur_y})"
-        (m_w, _), _ = cv2.getTextSize(metrics_str, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
-        mx = max(bx2 + 12, w - m_w - 24)
-        if mx + m_w <= w - 18:
-            cv2.putText(img, metrics_str, (mx, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (180, 190, 200), 1, cv2.LINE_AA)
+        if layout["show_metrics"]:
+            text_out = compact_metrics_str if layout["use_compact_metrics"] else metrics_str
+            cv2.putText(img, text_out, (layout["metrics_x"], 38), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (180, 190, 200), 1, cv2.LINE_AA)
 
     def draw_bottom_pill(self, img, active_gesture, action_info=""):
-        """Draws the dynamic floating gesture action bar at the bottom."""
+        """Draws the dynamic floating gesture action bar at the bottom without overlapping badges."""
         h, w, _ = img.shape
         accent_col, border_col, _, _, _ = self._theme_accent_and_titles()
-        card_w = min(580, w - 28)
-        cx1 = (w - card_w) // 2
-        cx2 = cx1 + card_w
-        cy1 = h - 60
-        cy2 = h - 14
+        layout = compute_hud_layout(w, h)
+        cx1, cy1, cx2, cy2 = layout["bottom_pill_rect"]
 
         self._draw_glass_rect(img, (cx1, cy1), (cx2, cy2), color=(14, 16, 22), alpha=0.88, border_color=border_col)
 
@@ -863,6 +962,14 @@ class ModernHUDRenderer:
         hint = gesture_hints.get(active_gesture, "Point to steer cursor")
         if action_info:
             hint = f"[{action_info}]  {hint}"
+
+        # Truncate hint cleanly if it exceeds the dynamic pill width
+        max_text_w = max(80, (cx2 - cx1) - 56)
+        while len(hint) > 12:
+            (hw, _), _ = cv2.getTextSize(hint, cv2.FONT_HERSHEY_SIMPLEX, 0.40, 1)
+            if hw <= max_text_w:
+                break
+            hint = hint[:-4] + "..."
 
         cv2.putText(img, "*", (cx1 + 18, cy1 + 32), cv2.FONT_HERSHEY_SIMPLEX, 0.70, accent_col, 2, cv2.LINE_AA)
         cv2.putText(img, hint, (cx1 + 42, cy1 + 29), cv2.FONT_HERSHEY_SIMPLEX, 0.40, self.COLOR_WHITE, 1, cv2.LINE_AA)

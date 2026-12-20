@@ -308,6 +308,8 @@ class TestFilterAndCursorPipeline(unittest.TestCase):
         # Bottom-right corner of HUD zone maps to (1.0, 1.0)
         self.assertEqual(CursorPipeline.normalize_in_zone(zx2, zy2, zone), (1.0, 1.0))
         # Higher sensitivity shrinks active zone box symmetrically
+        zone_hi = CursorPipeline.compute_zone_box(640, 480, margin_x=0.14, margin_y=0.16, sensitivity=2.0)
+        self.assertLess(zone_hi[2] - zone_hi[0], zx2 - zx1)
 
     def test_cursor_pipeline_suppresses_vertical_jitter(self):
         pipe = CursorPipeline()
@@ -323,8 +325,32 @@ class TestFilterAndCursorPipeline(unittest.TestCase):
         tail_y = ys[-20:]
         p2p_px = (max(tail_y) - min(tail_y)) * 1080.0
         self.assertLess(p2p_px, 4.0, f"Expected vertical jitter < 4 px on 1080p, got {p2p_px:.2f} px")
-        zone_hi = CursorPipeline.compute_zone_box(640, 480, margin_x=0.14, margin_y=0.16, sensitivity=2.0)
-        self.assertLess(zone_hi[2] - zone_hi[0], zx2 - zx1)
+
+    def test_calibration_set_params_propagates_to_inner_filters(self):
+        pipe = CursorPipeline(min_cutoff=0.95, beta=10.5, deadzone=0.0024)
+        pipe.filter_2d.set_params(min_cutoff=1.8, beta=6.2)
+        pipe.deadzone = 0.004
+        pipe.velocity_curve.deadzone = 0.004
+        self.assertAlmostEqual(pipe.filter_2d.filter_x.min_cutoff, 1.8)
+        self.assertAlmostEqual(pipe.filter_2d.filter_y.min_cutoff, 1.8)
+        self.assertAlmostEqual(pipe.filter_2d.filter_x.beta, 6.2)
+        self.assertAlmostEqual(pipe.filter_2d.filter_y.beta, 6.2)
+        self.assertAlmostEqual(pipe.velocity_curve.deadzone, 0.004)
+
+    def test_hud_layout_never_overlaps_across_resolutions(self):
+        from hud_renderer import compute_hud_layout
+
+        def rects_overlap(a, b):
+            return not (a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1])
+
+        for w, h in ((640, 480), (800, 600), (1280, 720), (1920, 1080)):
+            layout = compute_hud_layout(w, h)
+            pill = layout["bottom_pill_rect"]
+            holo = layout["holo_badge_rect"]
+            finger = layout["finger_badge_rect"]
+            self.assertFalse(rects_overlap(pill, holo), f"Pill overlaps Holo badge at {w}x{h}")
+            self.assertFalse(rects_overlap(pill, finger), f"Pill overlaps Finger badge at {w}x{h}")
+            self.assertFalse(rects_overlap(holo, finger), f"Holo badge overlaps Finger badge at {w}x{h}")
 
 
 class TestGestureDetectorHCI(unittest.TestCase):
@@ -641,7 +667,10 @@ class TestCameraDiscoveryAndStandby(unittest.TestCase):
         self.assertIn("📷", format_camera_display_name(0, "Logi C310 HD WebCam"))
 
     def test_standby_frame_detector_flags_flat_green_and_allows_real_frames(self):
-        import numpy as np
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy is not installed in this environment")
         from camera_devices import is_virtual_camera_standby_frame
 
         # DroidCam unstarted virtual output emits uniform YUV-zero green BGR=[0,136,0]

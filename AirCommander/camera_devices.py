@@ -15,7 +15,10 @@ import subprocess
 import sys
 import urllib.request
 import uuid
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
 VIRTUAL_CAMERA_KEYWORDS = (
     "droidcam",

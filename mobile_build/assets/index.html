@@ -213,16 +213,128 @@
       white-space: nowrap;
     }
 
-    /* Live Connection Pill */
+    /* Live Connection Pill (Interactive Bottom-Sheet Switcher Trigger) */
     .header-status {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
       flex: 1;
       min-width: 0;
+      max-width: 210px;
+      min-height: 36px;
       overflow: hidden;
-      padding: 0 2px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-family: inherit;
+      cursor: pointer;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 180ms var(--spring);
+    }
+    .header-status:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .header-status:active { transform: scale(0.95); }
+    .header-status:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .header-status-chevron {
+      width: 12px;
+      height: 12px;
+      opacity: 0.6;
+      flex-shrink: 0;
+      transition: transform 200ms var(--ease-out);
+    }
+    .header-status[aria-expanded="true"] .header-status-chevron {
+      transform: rotate(180deg);
+    }
+
+    /* Material 3 Expressive Bottom-Sheet Device Switcher */
+    .sheet-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(6, 9, 18, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms var(--ease-out);
+    }
+    .sheet-overlay.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .sheet-drawer {
+      width: 100%;
+      max-width: 480px;
+      max-height: 78dvh;
+      display: flex;
+      flex-direction: column;
+      border-radius: 26px 26px 0 0;
+      background: var(--surface-solid);
+      border-top: 1px solid var(--border-strong);
+      box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.36);
+      padding: 10px 16px calc(18px + var(--safe-bottom));
+      transform: translate3d(0, 100%, 0);
+      transition: transform 280ms var(--ease-out);
+    }
+    .sheet-overlay.is-open .sheet-drawer {
+      transform: translate3d(0, 0, 0);
+    }
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      margin: 0 auto 12px;
+      flex-shrink: 0;
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sheet-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+    }
+    .sheet-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin: 2px 0 0;
+    }
+    .sheet-body {
+      overflow-y: auto;
+      padding: 12px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sheet-active-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 16px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+    .sheet-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sheet-overlay, .sheet-drawer { transition: none !important; }
     }
 
     .pulse-mini {
@@ -298,6 +410,88 @@
     .icon-pill-btn:active { transform: scale(0.92); }
     .icon-pill-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .icon-pill-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+    /* Live Mobile Battery Status Indicator (Streaming Power Monitor) */
+    .battery-pill {
+      min-height: 34px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 220ms var(--spring), background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+    }
+    .battery-pill:hover { background: var(--surface-hover); }
+    .battery-pill:active { transform: scale(0.93); }
+    .battery-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .battery-icon {
+      width: 19px;
+      height: 12px;
+      display: block;
+      flex-shrink: 0;
+    }
+    .battery-fill {
+      fill: var(--ok);
+      transition: width 260ms var(--ease-out), fill 220ms ease;
+    }
+    .battery-bolt {
+      opacity: 0;
+      fill: #FFFFFF;
+      stroke: rgba(5, 150, 105, 0.9);
+      stroke-width: 0.45;
+      stroke-linejoin: round;
+      transition: opacity 180ms ease;
+    }
+    .battery-pill[data-battery-state="charging"] {
+      border-color: rgba(5, 150, 105, 0.42);
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+    .battery-pill[data-battery-state="charging"] .battery-fill { fill: var(--ok); }
+    .battery-pill[data-battery-state="charging"] .battery-bolt { opacity: 1; }
+    .battery-pill[data-battery-state="warn"] {
+      border-color: rgba(217, 119, 6, 0.45);
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+    .battery-pill[data-battery-state="warn"] .battery-fill { fill: var(--warn); }
+    .battery-pill[data-battery-state="critical"] {
+      border-color: rgba(225, 29, 72, 0.52);
+      background: var(--err-soft);
+      color: var(--err);
+      animation: batteryLowPulse 1.8s ease-in-out infinite;
+    }
+    .battery-pill[data-battery-state="critical"] .battery-fill { fill: var(--err); }
+    .battery-pill[data-battery-state="unknown"] {
+      color: var(--text-muted);
+    }
+    .battery-pill[data-battery-state="unknown"] .battery-fill { fill: var(--text-dim); }
+    @keyframes batteryLowPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.0); }
+      50% { box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.24); }
+    }
+    @media (max-width: 440px) {
+      .brand-title { font-size: 12px; }
+      .header-status { padding: 0 8px; gap: 5px; }
+      .header-actions { gap: 3px; }
+      #openShareBtn span,
+      #headerThemeLabel { display: none; }
+      #mobileWhatsNewBtn,
+      #openShareBtn,
+      #headerThemeToggle { padding: 0; width: 28px; height: 28px; justify-content: center; }
+      .battery-pill { padding: 0 6px; height: 28px; font-size: 10.5px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .battery-pill[data-battery-state="critical"] { animation: none; }
+    }
 
     .theme-icon-stack {
       position: relative;
@@ -781,7 +975,7 @@
       position: relative;
       z-index: 2;
       text-align: center;
-      padding: 20px;
+      padding: 46px 20px 26px;
       max-width: 280px;
       color: #F4F7FF;
       transition: opacity 240ms ease, transform 260ms var(--ease-out);
@@ -790,10 +984,10 @@
     .cam-stage.is-streaming .cam-standby { opacity: 0; transform: scale(0.92); pointer-events: none; }
 
     .cam-reticle-badge {
-      width: 56px;
-      height: 56px;
-      margin: 0 auto 12px;
-      border-radius: 18px;
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 10px;
+      border-radius: 14px;
       background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(34, 211, 238, 0.20));
       border: 1px solid rgba(129, 140, 248, 0.5);
       display: flex;
@@ -802,8 +996,8 @@
       color: #A5B4FC;
     }
 
-    .cam-standby h2 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
-    .cam-standby p { margin: 0; font-size: 13px; line-height: 1.45; color: #94A3B8; }
+    .cam-standby h2 { margin: 0 0 5px; font-size: 15.5px; font-weight: 700; }
+    .cam-standby p { margin: 0; font-size: 12.5px; line-height: 1.42; color: #94A3B8; }
 
     .hud-bracket { position: absolute; width: 16px; height: 16px; border-color: rgba(129, 140, 248, 0.72); pointer-events: none; z-index: 2; }
     .cam-stage.is-streaming .hud-bracket { border-color: #22D3EE; }
@@ -841,6 +1035,250 @@
       .cam-controls-grid .btn.primary,
       .cam-controls-grid .btn.danger { grid-column: auto; }
     }
+
+    /* Mobile OLED Power-Saver & Screen Wake Lock Strip */
+    .power-saver-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--specular);
+      flex-shrink: 0;
+    }
+    .power-saver-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .power-saver-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+      transition: background 180ms ease, box-shadow 180ms ease;
+    }
+    .power-saver-bar.is-active .power-saver-dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+    }
+    .power-saver-copy {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.25;
+    }
+    .power-saver-copy strong {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .power-saver-copy span {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .power-saver-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .power-chip-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-solid);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+    }
+    .power-chip-btn:active { transform: scale(0.95); }
+    .power-chip-btn.is-active {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: var(--ok);
+    }
+    .power-chip-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+    /* True #000000 AMOLED/OLED Dim Shield Overlay */
+    .oled-dim-shield {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #000000;
+      color: rgba(255, 255, 255, 0.44);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(env(safe-area-inset-top, 16px) + 28px) 24px calc(env(safe-area-inset-bottom, 16px) + 32px);
+      text-align: center;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .oled-dim-shield.is-visible { display: flex; }
+    .oled-dim-status {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(16, 185, 129, 0.7);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .oled-dim-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.78);
+    }
+    .oled-dim-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .oled-dim-clock {
+      font-size: 46px;
+      font-weight: 300;
+      letter-spacing: -0.03em;
+      color: rgba(255, 255, 255, 0.34);
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    .oled-dim-metrics {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.42);
+      font-variant-numeric: tabular-nums;
+    }
+    .oled-dim-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .oled-dim-hint {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.32);
+    }
+    .oled-wake-btn {
+      padding: 9px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.65);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .oled-wake-btn:active { transform: scale(0.96); }
+
+    /* Quiet What's New Dot + Lightweight Primer/Update Bottom Sheet */
+    .whats-new-dot {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 0 2px var(--surface-solid);
+    }
+    .whats-new-dot[hidden] { display: none; }
+    .entry-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      background: rgba(2, 6, 23, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px 14px calc(env(safe-area-inset-bottom, 12px) + 14px);
+    }
+    .entry-sheet-backdrop.is-open { display: flex; }
+    .entry-sheet-card {
+      width: 100%;
+      max-width: 420px;
+      border-radius: 22px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      padding: 18px 18px 16px;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .entry-sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .entry-sheet-head h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .entry-sheet-sub {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .entry-sheet-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .entry-sheet-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 12px;
+      line-height: 1.38;
+    }
+    .entry-sheet-bullet {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+    .entry-sheet-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .entry-sheet-actions .btn { flex: 1; }
 
     /* Stealth Mode Banner (Tracks silently while camera is hidden) */
     .stealth-banner {
@@ -2828,6 +3266,252 @@
       100% { opacity: 0; transform: scale(1.18) translateY(-4px); }
     }
 
+    .nearby-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .nearby-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      transition: transform 180ms var(--ease-out), border-color 180ms var(--ease-out);
+      will-change: transform;
+    }
+
+    .nearby-item.is-connected {
+      border-color: var(--success, #10b981);
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.28);
+    }
+
+    .nearby-item-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .nearby-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .nearby-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .nearby-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nearby-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .nearby-empty {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    .nearby-radar-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .nearby-radar-dot.is-scanning {
+      animation: splashRingPulse 1.1s var(--ease-out) infinite;
+    }
+
+    /* Mobile Stream Deck 3x3 Macro Pad & Presentation Timer */
+    .tp-mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .tp-mode-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+    .tp-mode-btn.is-active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .stream-deck-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+    }
+    .stream-deck-panel[hidden] { display: none !important; }
+    .stream-deck-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 2px;
+    }
+    .stream-deck-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+    .stream-deck-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .stream-deck-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .deck-tile {
+      position: relative;
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--text);
+      min-height: 92px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 120ms var(--ease-out), border-color 160ms var(--ease-out), background 160ms var(--ease-out);
+    }
+    .deck-tile:active, .deck-tile.is-firing {
+      transform: scale(0.95);
+      border-color: var(--accent);
+      background: rgba(16, 185, 129, 0.16);
+    }
+    .deck-tile[data-tone="rose"] { border-top: 2px solid rgba(244, 63, 94, 0.65); }
+    .deck-tile[data-tone="sky"] { border-top: 2px solid rgba(56, 189, 248, 0.65); }
+    .deck-tile[data-tone="emerald"] { border-top: 2px solid rgba(16, 185, 129, 0.7); }
+    .deck-tile[data-tone="violet"] { border-top: 2px solid rgba(167, 139, 250, 0.7); }
+    .deck-tile[data-tone="amber"] { border-top: 2px solid rgba(251, 191, 36, 0.7); }
+    .deck-tile[data-tone="cyan"] { border-top: 2px solid rgba(34, 211, 238, 0.7); }
+    .deck-tile.is-timer-running {
+      border-color: #10B981;
+      background: rgba(16, 185, 129, 0.14);
+    }
+    .deck-tile-icon {
+      width: 20px;
+      height: 20px;
+      opacity: 0.92;
+      flex-shrink: 0;
+    }
+    .deck-tile-label {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.15;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .deck-tile-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      line-height: 1.1;
+    }
+    .deck-timer-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 17px;
+      font-weight: 800;
+      color: #34D399;
+      letter-spacing: 0.02em;
+    }
+    .deck-edit-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .deck-edit-card[hidden] { display: none !important; }
+    .deck-edit-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .deck-input, .deck-select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -2881,15 +3565,31 @@
         <span class="brand-title">HoloMotion</span>
       </div>
 
-      <div class="header-status" aria-live="polite">
+      <button type="button" class="header-status" id="headerStatusBtn" aria-live="polite" aria-haspopup="dialog" aria-expanded="false" title="Open Device Switcher">
         <span class="pulse-mini" aria-hidden="true">
           <span class="wave"></span>
           <span class="core"></span>
         </span>
         <span class="status-readout mono" id="headerStatusText"><strong>Not Connected</strong></span>
-      </div>
+        <svg class="header-status-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
 
       <div class="header-actions">
+        <button type="button" class="battery-pill" id="headerBatteryBtn" data-battery-state="unknown" aria-live="polite" aria-label="Checking device battery level" title="Battery status during streaming">
+          <svg class="battery-icon" viewBox="0 0 22 12" fill="none" aria-hidden="true">
+            <rect x="1" y="1.25" width="17" height="9.5" rx="2.2" stroke="currentColor" stroke-width="1.4" opacity="0.88"/>
+            <rect x="19" y="3.8" width="2" height="4.4" rx="0.9" fill="currentColor" opacity="0.72"/>
+            <rect id="headerBatteryFill" class="battery-fill" x="2.8" y="3" width="0" height="6" rx="1"/>
+            <path class="battery-bolt" d="M10.4 2.1 7.4 6.5h2.2l-.8 3.4 3.4-4.5h-2.2l.4-3.3Z"/>
+          </svg>
+          <span class="mono" id="headerBatteryText">--%</span>
+        </button>
+
+        <button type="button" class="icon-pill-btn" id="mobileWhatsNewBtn" data-testid="mobile-whats-new-btn" aria-label="What's New" title="What's New" style="position:relative;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+          <span class="whats-new-dot" id="mobileWhatsNewDot" data-testid="mobile-whats-new-dot" aria-hidden="true"></span>
+        </button>
+
         <button type="button" class="icon-pill-btn" id="openShareBtn" aria-label="Share secure mobile link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
           <span>Share</span>
@@ -3062,6 +3762,27 @@
                 </button>
               </div>
 
+              <!-- Mobile OLED Power-Saver & Screen Wake Lock Strip -->
+              <div class="power-saver-bar anim-card" id="powerSaverBar" data-testid="power-saver-bar">
+                <div class="power-saver-meta">
+                  <span class="power-saver-dot" id="powerSaverDot" aria-hidden="true"></span>
+                  <div class="power-saver-copy">
+                    <strong id="powerSaverTitle">Balanced HD · 30 FPS</strong>
+                    <span id="powerSaverSub">Wake Lock ready · Tap Saver for 480p OLED mode</span>
+                  </div>
+                </div>
+                <div class="power-saver-actions">
+                  <button type="button" class="power-chip-btn" id="powerSaverBtn" data-testid="power-saver-btn" aria-pressed="false" title="Switch to 480p @ 24fps cooler OLED battery-saving stream">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    <span id="powerSaverBtnText">OLED Saver</span>
+                  </button>
+                  <button type="button" class="power-chip-btn" id="oledDimBtn" data-testid="oled-dim-btn" title="Turn screen pure black (#000) while camera keeps streaming">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+                    <span>Dim</span>
+                  </button>
+                </div>
+              </div>
+
               <!-- Live Air-Gesture Control Strip (Move · Tap/Select · Scroll Up · Scroll Down) -->
               <div class="gesture-bar anim-card" id="gestureStrip">
                 <div class="gesture-hud-row">
@@ -3217,10 +3938,61 @@
             </div>
 
             <!-- ====================================================
-                 PANE 2: PRECISION AIR TRACKPAD & GYRO POINTER
+                 PANE 2: PRECISION AIR TRACKPAD & STREAM DECK MACRO PAD
                  ==================================================== -->
-            <div class="tab-pane" id="pane-trackpad" data-pane="trackpad" role="tabpanel" aria-label="Air Trackpad">
-              <div class="control-gate-wrap">
+            <div class="tab-pane" id="pane-trackpad" data-pane="trackpad" role="tabpanel" aria-label="Air Trackpad and Stream Deck">
+              <div class="tp-mode-switch" role="tablist" aria-label="Trackpad or Stream Deck">
+                <button type="button" class="tp-mode-btn is-active" id="tpModeTrackpadBtn" data-testid="tp-mode-trackpad" role="tab" aria-selected="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18"/></svg>
+                  <span>Trackpad</span>
+                </button>
+                <button type="button" class="tp-mode-btn" id="tpModeDeckBtn" data-testid="tp-mode-deck" role="tab" aria-selected="false">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                  <span>Stream Deck</span>
+                </button>
+              </div>
+
+              <div class="stream-deck-panel" id="mobileStreamDeckPanel" data-testid="mobile-stream-deck-panel" hidden>
+                <div class="stream-deck-bar">
+                  <div>
+                    <div class="stream-deck-title">Touch Stream Deck</div>
+                    <div class="stream-deck-sub" id="deckStatusSub">Tap tile to fire PC macro · Tap Timer to start</div>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <button type="button" class="btn compact" id="deckTimerResetBtn" data-testid="deck-timer-reset" style="min-height:30px;padding:4px 9px;font-size:11px;">Reset Timer</button>
+                    <button type="button" class="btn compact" id="deckCustomizeBtn" data-testid="deck-customize-btn" aria-pressed="false" style="min-height:30px;padding:4px 9px;font-size:11px;">Edit</button>
+                  </div>
+                </div>
+
+                <div class="stream-deck-grid" id="mobileStreamDeckGrid" data-testid="mobile-stream-deck-grid"></div>
+
+                <div class="deck-edit-card" id="deckEditCard" hidden>
+                  <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <strong style="font-size:12px;">Customize Tile</strong>
+                    <button type="button" class="btn compact" id="deckResetDefaultsBtn" style="min-height:26px;padding:2px 8px;font-size:10.5px;">Reset Defaults</button>
+                  </div>
+                  <div class="deck-edit-row">
+                    <input type="text" id="deckEditLabel" class="deck-input" maxlength="16" placeholder="Tile label" aria-label="Tile label" />
+                    <select id="deckEditAction" class="deck-select" aria-label="Tile action">
+                      <option value="mute_mic">Mute Mic</option>
+                      <option value="prev_slide">Prev Slide</option>
+                      <option value="next_slide">Next Slide</option>
+                      <option value="play_pause">Play / Pause</option>
+                      <option value="screenshot">Screenshot</option>
+                      <option value="desktop">Show Desktop</option>
+                      <option value="vol_down">Volume -</option>
+                      <option value="vol_up">Volume +</option>
+                      <option value="copy">Copy (Ctrl+C)</option>
+                      <option value="paste">Paste (Ctrl+V)</option>
+                      <option value="win_left">Snap Left</option>
+                      <option value="win_right">Snap Right</option>
+                    </select>
+                  </div>
+                  <button type="button" class="btn primary compact" id="deckEditSaveBtn" style="min-height:34px;font-size:12px;">Save Tile</button>
+                </div>
+              </div>
+
+              <div class="control-gate-wrap" id="trackpadControlGateWrap">
                 <div class="lock-overlay" aria-label="Connect device to unlock Air Trackpad">
                   <div class="lock-card">
                     <div class="pulse-ring-hero" aria-hidden="true">
@@ -3389,6 +4161,17 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                     Find Nearby
                   </button>
+                </div>
+              </div>
+
+              <!-- Nearby Devices Radar & 1-Tap Connect Card -->
+              <div class="glass-card anim-card" id="nearbyDevicesCard">
+                <div class="section-head">
+                  <span><span class="nearby-radar-dot" id="nearbyRadarDot" aria-hidden="true"></span>Nearby Devices</span>
+                  <span class="mono" id="nearbyStatusBadge">Ready</span>
+                </div>
+                <div class="nearby-list" id="nearbyDevicesList" aria-live="polite">
+                  <div class="nearby-empty">Tap <strong>Find Nearby</strong> to discover SSJ HoloMotion Desktop PCs on Wi-Fi LAN or USB ADB.</div>
                 </div>
               </div>
 
@@ -3630,6 +4413,38 @@
     <span class="holo-cursor-tag mono" id="holoCursorTag">POINT</span>
   </div>
 
+  <!-- MATERIAL 3 EXPRESSIVE BOTTOM-SHEET DEVICE SWITCHER (Accessible from any tab) -->
+  <div class="sheet-overlay" id="deviceSwitcherOverlay" role="dialog" aria-modal="true" aria-labelledby="deviceSwitcherTitle">
+    <div class="sheet-drawer" id="deviceSwitcherSheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 class="sheet-title" id="deviceSwitcherTitle">Switch Desktop Device</h2>
+          <p class="sheet-sub" id="deviceSwitcherSub">Tap any nearby PC to connect instantly</p>
+        </div>
+        <button type="button" class="icon-pill-btn" id="closeDeviceSwitcherBtn" aria-label="Close Device Switcher">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="sheet-active-card" id="sheetActiveCard">
+          <div style="min-width:0">
+            <div style="font-size:12.5px;font-weight:700" id="sheetConnName">Not Connected</div>
+            <div class="mono" style="font-size:11px;color:var(--text-muted);margin-top:2px" id="sheetConnMeta">Tap Find Nearby or USB ADB below</div>
+          </div>
+          <button type="button" class="btn compact" id="sheetDisconnectBtn" style="display:none">Disconnect</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px">
+          <span style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-muted)">Nearby Computers</span>
+          <span class="mono" style="font-size:11px;color:var(--accent-text)" id="sheetNearbyCount">Ready</span>
+        </div>
+        <div id="sheetNearbyList" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+      <div class="sheet-actions-row">
+        <button type="button" class="btn primary" id="sheetFindNearbyBtn">Find Nearby</button>
+        <button type="button" class="btn" id="sheetUsbAdbBtn">USB ADB (127.0.0.1)</button>
+      </div>
+    </div>
+  </div>
+
   <!-- FIRST-TIME USER INTRODUCTION & GET STARTED OVERLAY -->
   <div class="onboarding-overlay" id="onboardingOverlay" role="dialog" aria-modal="true" aria-label="Welcome to SSJ HoloMotion">
     <div class="onboarding-card">
@@ -3769,6 +4584,62 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Privacy-First Mobile Camera Permission Priming Sheet -->
+  <div class="entry-sheet-backdrop" id="mobileCamPrimer" data-testid="mobile-cam-primer" role="dialog" aria-modal="true" aria-label="Camera Permission Primer">
+    <div class="entry-sheet-card">
+      <div class="entry-sheet-head">
+        <h3>100% On-Device Hand Tracking</h3>
+      </div>
+      <p class="entry-sheet-sub">
+        SSJ HoloMotion processes your camera feed locally on this phone (or directly to your paired PC over local Wi-Fi). Zero video is uploaded to the cloud.
+      </p>
+      <div class="entry-sheet-actions">
+        <button type="button" class="btn" id="mobileCamPrimerCancel">Not Now</button>
+        <button type="button" class="btn primary" id="mobileCamPrimerAllow" data-testid="mobile-cam-primer-allow">Allow Camera</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiet What's New Bottom Sheet (Linear Style) -->
+  <div class="entry-sheet-backdrop" id="mobileWhatsNewSheet" data-testid="mobile-whats-new-sheet" role="dialog" aria-modal="true" aria-label="What's New">
+    <div class="entry-sheet-card">
+      <div class="entry-sheet-head">
+        <h3>What's New · 2026.05.2</h3>
+        <button type="button" class="icon-pill-btn" id="mobileWhatsNewClose" aria-label="Close What's New">✕</button>
+      </div>
+      <div class="entry-sheet-list">
+        <div class="entry-sheet-item"><span class="entry-sheet-bullet"></span><div><strong>OLED Power Saver &amp; Dim Shield</strong><br><span style="color:var(--text-muted);">480p @ 24fps cooler stream + true #000000 screen dim.</span></div></div>
+        <div class="entry-sheet-item"><span class="entry-sheet-bullet"></span><div><strong>Screen Wake Lock &amp; Live Battery</strong><br><span style="color:var(--text-muted);">Keeps streaming awake with low-battery prompts.</span></div></div>
+        <div class="entry-sheet-item"><span class="entry-sheet-bullet"></span><div><strong>Smart Context Modes on Desktop</strong><br><span style="color:var(--text-muted);">1-click Desktop, Slides, Couch Media &amp; Hands-Free presets.</span></div></div>
+      </div>
+      <div class="entry-sheet-actions">
+        <button type="button" class="btn primary" id="mobileWhatsNewDone">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- True #000000 OLED Dim Shield (Keeps Streaming + Wake Lock Alive With Zero Backlight) -->
+  <div class="oled-dim-shield" id="oledDimShield" data-testid="oled-dim-shield" role="dialog" aria-modal="true" aria-label="OLED Power-Saver Dim Screen">
+    <div class="oled-dim-status mono">
+      <span class="oled-dim-status-dot" aria-hidden="true"></span>
+      <span id="oledShieldStatus">OLED STREAM ACTIVE · WAKE LOCK</span>
+    </div>
+    <div class="oled-dim-center">
+      <div class="oled-dim-clock" id="oledShieldClock">00:00</div>
+      <div class="oled-dim-metrics mono">
+        <span id="oledShieldBattery">Battery --%</span>
+        <span>·</span>
+        <span id="oledShieldFps">0 FPS</span>
+        <span>·</span>
+        <span id="oledShieldProfile">480p 24fps</span>
+      </div>
+    </div>
+    <div class="oled-dim-footer">
+      <button type="button" class="oled-wake-btn" id="oledWakeBtn" data-testid="oled-wake-btn">Wake Screen</button>
+      <span class="oled-dim-hint">Double-tap anywhere to restore display</span>
+    </div>
+  </div>
+
 <script>
 (() => {
   'use strict';
@@ -3823,6 +4694,9 @@
     pairCountdownTimer: null,
     // Camera & Mobile Air Tracking
     camRunning: false,
+    powerSaver: localStorage.getItem('ssj_mobile_power_saver') === '1',
+    oledDimmed: false,
+    wakeLockActive: false,
     camDemoMode: false,
     camFullscreen: false,
     camHidden: false,
@@ -3859,6 +4733,9 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     headerStatusText: $('headerStatusText'),
+    headerBatteryBtn: $('headerBatteryBtn'),
+    headerBatteryFill: $('headerBatteryFill'),
+    headerBatteryText: $('headerBatteryText'),
     headerThemeToggle: $('headerThemeToggle'),
     headerThemeLabel: $('headerThemeLabel'),
     appearanceSyncLabel: $('appearanceSyncLabel'),
@@ -4033,12 +4910,57 @@
     } catch (_) {}
   }
 
+  let webWakeLockSentinel = null;
+  let wantWakeLock = false;
+
+  async function requestWebWakeLock() {
+    if (!wantWakeLock) return;
+    if (typeof navigator === 'undefined' || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') return;
+    if (webWakeLockSentinel && !webWakeLockSentinel.released) return;
+    try {
+      webWakeLockSentinel = await navigator.wakeLock.request('screen');
+      state.wakeLockActive = true;
+      webWakeLockSentinel.addEventListener('release', () => {
+        state.wakeLockActive = false;
+        if (typeof renderPowerSaverUI === 'function') renderPowerSaverUI();
+      });
+      if (typeof renderPowerSaverUI === 'function') renderPowerSaverUI();
+    } catch (_) {
+      state.wakeLockActive = false;
+    }
+  }
+
+  async function releaseWebWakeLock() {
+    if (!webWakeLockSentinel) {
+      state.wakeLockActive = false;
+      return;
+    }
+    try {
+      await webWakeLockSentinel.release();
+    } catch (_) {}
+    webWakeLockSentinel = null;
+    state.wakeLockActive = false;
+    if (typeof renderPowerSaverUI === 'function') renderPowerSaverUI();
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && wantWakeLock) {
+      requestWebWakeLock();
+    }
+  });
+
   function setNativeWakeLock(enabled) {
+    wantWakeLock = Boolean(enabled);
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.setKeepScreenOn === 'function') {
-        window.AndroidBridge.setKeepScreenOn(Boolean(enabled));
+        window.AndroidBridge.setKeepScreenOn(wantWakeLock);
       }
     } catch (_) {}
+    if (wantWakeLock) {
+      requestWebWakeLock();
+    } else {
+      releaseWebWakeLock();
+    }
   }
 
   function spawnRipple(target, clientX, clientY) {
@@ -4456,12 +5378,34 @@
     syncFoldDeviceSpecs();
   }
 
+  function classifyTransport(urlOrHost) {
+    const raw = String(urlOrHost || '').toLowerCase();
+    if (!raw) return 'Wi-Fi LAN';
+    if (raw.includes('127.0.0.1') || raw.includes('localhost') || raw.includes('[::1]')) {
+      return 'USB ADB';
+    }
+    return 'Wi-Fi LAN';
+  }
+
+  function setStatusLabel(strongText, suffixText = '') {
+    if (!el.headerStatusText) return;
+    el.headerStatusText.textContent = '';
+    const strong = document.createElement('strong');
+    strong.textContent = strongText;
+    el.headerStatusText.appendChild(strong);
+    if (suffixText) {
+      el.headerStatusText.appendChild(document.createTextNode(suffixText));
+    }
+  }
+
   function syncFoldDeviceSpecs() {
     if (!el.foldHostVal) return;
+    const transport = state.transportMode || classifyTransport(state.baseUrl || el.hostInput.value);
     el.foldHostVal.textContent = (state.baseUrl || el.hostInput.value || '127.0.0.1:8766').replace(/^https?:\/\//i, '');
     el.foldPinVal.textContent = state.pairPin ? `PIN ${state.pairPin}` : 'PIN Protected';
     el.foldTouchVal.textContent = (state.overlayGranted && state.accessibilityGranted) ? 'Air Touch Active' : 'Setup Needed';
-    el.foldFpsVal.textContent = `${state.fps || 0} FPS · 1€`;
+    const msText = state.latencyMs > 0 ? `${Math.max(1, state.latencyMs)}ms` : '--ms';
+    el.foldFpsVal.textContent = `${transport} · ${msText} · ${state.fps || 0} FPS`;
   }
 
   if (el.deviceFoldBtn && el.deviceFoldDrawer) {
@@ -4480,18 +5424,19 @@
     document.body.dataset.connState = nextState;
 
     if (nextState === 'connected') {
-      const ms = Math.max(1, state.latencyMs);
-      el.headerStatusText.innerHTML = `<strong>${state.connLabel}</strong> · ${ms}ms`;
-      el.camPingText.textContent = `${ms} ms`;
+      const ms = Math.max(1, state.latencyMs || 1);
+      const transport = state.transportMode || classifyTransport(state.baseUrl);
+      const shortTransport = transport === 'USB ADB' ? 'USB' : 'Wi-Fi';
+      const fpsPart = state.fps > 0 ? ` · ${Math.round(state.fps)} FPS` : '';
+      setStatusLabel(shortTransport, ` · ${ms}ms`);
+      el.camPingText.textContent = `${transport} · ${ms}ms${fpsPart}`;
     } else if (nextState === 'connecting') {
-      el.headerStatusText.innerHTML = `<strong>Connecting...</strong>`;
+      setStatusLabel('Connecting...');
     } else if (nextState === 'error') {
-      el.headerStatusText.innerHTML = state.camRunning ? `<strong>Air Tracking</strong>` : `<strong>Disconnected</strong>`;
+      setStatusLabel(state.camRunning ? 'Air Tracking' : 'Disconnected');
       el.camPingText.textContent = '1€ Smooth';
     } else {
-      el.headerStatusText.innerHTML = state.camRunning
-        ? `<strong>${state.camHidden ? 'Stealth' : 'Air On'}</strong>`
-        : `<strong>Ready</strong>`;
+      setStatusLabel(state.camRunning ? (state.camHidden ? 'Stealth' : 'Air On') : 'Ready');
       el.camPingText.textContent = '1€ Smooth';
     }
     updateConnectedDeviceUI();
@@ -4541,13 +5486,26 @@
 
     if (result.ok) {
       state.baseUrl = result.url;
-      state.connLabel = label;
+      state.transportMode = classifyTransport(result.url);
+      state.connLabel = state.transportMode;
       state.latencyMs = result.rtt;
       state.reconnectAttempt = 0;
-      localStorage.setItem('ssj_laptop_host', el.hostInput.value.trim());
+      localStorage.setItem('ssj_laptop_host', result.url.replace(/^https?:\/\//i, ''));
 
       const info = result.data || {};
       const dev = info.device || {};
+      if (typeof info.fps === 'number' && info.fps > 0) {
+        state.fps = Math.round(info.fps);
+      }
+      if (Array.isArray(info.cursor_pos) && info.cursor_pos.length >= 2) {
+        state.cursorX = Math.round(info.cursor_pos[0]);
+        state.cursorY = Math.round(info.cursor_pos[1]);
+        updateCursorReadouts();
+      } else if (info.cursor) {
+        state.cursorX = Math.round(info.cursor.x);
+        state.cursorY = Math.round(info.cursor.y);
+        updateCursorReadouts();
+      }
       state.connectedDevice = {
         name: dev.name || 'Windows Studio PC',
         os: dev.os || 'Windows PC',
@@ -4558,8 +5516,14 @@
       setConnState('connected');
       pushSparkSample(state.fps, result.rtt);
       triggerHaptic(14);
-      showToast(`Connected to ${state.connectedDevice.name}`);
+      showToast(`Connected via ${state.transportMode} (${result.rtt}ms)`);
       syncAppearanceToBackend(APPEARANCE[state.appearance]);
+      if (typeof announceSelfToDesktop === 'function') {
+        announceSelfToDesktop(state.baseUrl, true, result.rtt);
+      }
+      if (typeof renderNearbyDesktopsList === 'function') {
+        renderNearbyDesktopsList();
+      }
       startHeartbeat();
       startDesktopPreviewLoop();
       return true;
@@ -4573,12 +5537,16 @@
 
   function disconnectDevice() {
     clearInterval(state.heartbeatTimer);
-    clearInterval(state.desktopRefreshTimer);
+    clearTimeout(state.desktopRefreshTimer);
     clearTimeout(state.reconnectTimer);
+    state.desktopStreamActive = false;
+    if (el.desktopFeedImg) el.desktopFeedImg.removeAttribute('src');
+    if (el.camDesktopPipImg) el.camDesktopPipImg.removeAttribute('src');
     if (state.camRunning) stopCamera();
     if (state.gyroActive) toggleGyroMode();
     if (state.camFullscreen) setCameraFullscreen(false);
     state.baseUrl = '';
+    state.transportMode = '';
     state.connectedDevice = null;
     state.latencyMs = 0;
     setConnState('idle');
@@ -4594,9 +5562,16 @@
       if (res.ok) {
         state.latencyMs = res.rtt;
         const info = res.data || {};
-        if (info.cursor) {
-          state.cursorX = info.cursor.x;
-          state.cursorY = info.cursor.y;
+        if (typeof info.fps === 'number' && info.fps > 0) {
+          state.fps = Math.round(info.fps);
+        }
+        if (Array.isArray(info.cursor_pos) && info.cursor_pos.length >= 2) {
+          state.cursorX = Math.round(info.cursor_pos[0]);
+          state.cursorY = Math.round(info.cursor_pos[1]);
+          updateCursorReadouts();
+        } else if (info.cursor) {
+          state.cursorX = Math.round(info.cursor.x);
+          state.cursorY = Math.round(info.cursor.y);
           updateCursorReadouts();
         }
         setConnState('connected');
@@ -4619,9 +5594,315 @@
     }, delay);
   }
 
+  function getMobileDeviceId() {
+    try {
+      let id = localStorage.getItem('ssj_mobile_device_id');
+      if (!id) {
+        id = `mob-${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem('ssj_mobile_device_id', id);
+      }
+      return id;
+    } catch (_) {
+      return 'mob-session';
+    }
+  }
+
+  function getMobileDeviceName() {
+    if (window.AndroidBridge && typeof window.AndroidBridge.getDeviceModelName === 'function') {
+      try {
+        const nativeName = String(window.AndroidBridge.getDeviceModelName() || '').trim();
+        if (nativeName) return nativeName;
+      } catch (_) {}
+    }
+    const ua = navigator.userAgent || '';
+    if (/iPhone/i.test(ua)) return 'iPhone Mobile';
+    if (/iPad/i.test(ua)) return 'iPad Controller';
+    if (/Android/i.test(ua)) return 'Android Mobile';
+    return 'Mobile Controller';
+  }
+
+  function getMobilePlatformLabel() {
+    const ua = navigator.userAgent || '';
+    if (window.AndroidBridge) return 'Android APK';
+    if (/iPhone|iPad/i.test(ua)) return 'iOS Safari';
+    if (/Android/i.test(ua)) return 'Android Web';
+    return 'Mobile Web';
+  }
+
+  const nearbyState = {
+    deviceId: getMobileDeviceId(),
+    scanning: false,
+    desktops: [],
+    inviteTimer: null,
+  };
+
+  async function announceSelfToDesktop(baseUrl, connected = false, rttMs = null) {
+    if (!baseUrl) return null;
+    try {
+      const res = await fetchWithTimeout(`${baseUrl}/api/nearby_announce`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device_id: nearbyState.deviceId,
+          name: getMobileDeviceName(),
+          role: 'mobile',
+          platform: getMobilePlatformLabel(),
+          transport: classifyTransport(baseUrl),
+          rtt_ms: typeof rttMs === 'number' ? rttMs : state.latencyMs || null,
+          connected: Boolean(connected),
+          capabilities: ['air_camera', 'trackpad', 'desktop_view'],
+        }),
+      }, 1500);
+      if (res.ok) return await res.json();
+    } catch (_) {}
+    return null;
+  }
+
+  function renderNearbyDesktopsList() {
+    const listEl = document.getElementById('nearbyDevicesList');
+    const badgeEl = document.getElementById('nearbyStatusBadge');
+    const dotEl = document.getElementById('nearbyRadarDot');
+    if (dotEl) dotEl.classList.toggle('is-scanning', nearbyState.scanning);
+    if (badgeEl) {
+      if (nearbyState.scanning) {
+        badgeEl.textContent = 'Scanning...';
+      } else if (nearbyState.desktops.length > 0) {
+        badgeEl.textContent = `${nearbyState.desktops.length} Found`;
+      } else {
+        badgeEl.textContent = 'Ready';
+      }
+    }
+    if (!listEl) return;
+    listEl.replaceChildren();
+
+    if (nearbyState.desktops.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'nearby-empty';
+      empty.textContent = nearbyState.scanning
+        ? 'Scanning Wi-Fi LAN, USB ADB, and local host for SSJ HoloMotion Desktop...'
+        : 'No nearby PCs found yet. Ensure Desktop Studio is running on the same Wi-Fi or USB, then tap Find Nearby.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    for (const dev of nearbyState.desktops) {
+      const isCurrent = state.connState === 'connected' && state.baseUrl === dev.baseUrl;
+      const item = document.createElement('div');
+      item.className = isCurrent ? 'nearby-item is-connected' : 'nearby-item';
+
+      const info = document.createElement('div');
+      info.className = 'nearby-item-info';
+
+      const icon = document.createElement('div');
+      icon.className = 'nearby-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '💻';
+      info.appendChild(icon);
+
+      const meta = document.createElement('div');
+      meta.className = 'nearby-meta';
+
+      const title = document.createElement('div');
+      title.className = 'nearby-title';
+      title.textContent = dev.name || 'SSJ HoloMotion Desktop';
+      meta.appendChild(title);
+
+      const sub = document.createElement('div');
+      sub.className = 'nearby-sub';
+      const hostShort = dev.baseUrl.replace(/^https?:\/\//i, '');
+      const rttLabel = dev.rtt ? `${dev.rtt}ms` : 'LAN';
+      sub.textContent = `${dev.transport} · ${rttLabel} · ${hostShort}`;
+      meta.appendChild(sub);
+
+      info.appendChild(meta);
+      item.appendChild(info);
+
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = isCurrent ? 'btn compact ripple-btn' : 'btn primary compact ripple-btn';
+      actionBtn.textContent = isCurrent ? 'Connected ✓' : 'Connect';
+      actionBtn.disabled = isCurrent;
+      actionBtn.addEventListener('click', async () => {
+        el.hostInput.value = hostShort;
+        await connectToHost(dev.baseUrl, {
+          label: dev.transport,
+          allowLocalPreviewFallback: false,
+        });
+      });
+      item.appendChild(actionBtn);
+      listEl.appendChild(item);
+    }
+    if (typeof renderDeviceSwitcherSheet === 'function') {
+      renderDeviceSwitcherSheet();
+    }
+  }
+
+  async function probeDesktopCandidate(baseUrl, timeoutMs = 900) {
+    const t0 = performance.now();
+    try {
+      const res = await fetchWithTimeout(`${baseUrl}/api/desktop_info`, { cache: 'no-store' }, timeoutMs);
+      if (!res.ok) return null;
+      const info = await res.json();
+      if (!info || (!info.port && !info.width && !info.pair_code)) return null;
+      const rtt = Math.max(1, Math.round(performance.now() - t0));
+      return {
+        baseUrl,
+        name: info.name || 'SSJ HoloMotion Desktop',
+        os: info.os || 'Windows PC',
+        resolution: info.width && info.height ? `${info.width} x ${info.height}` : '1920 x 1080',
+        transport: classifyTransport(baseUrl),
+        rtt,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function scanNearbyDesktops({ scanLan = true, silent = false } = {}) {
+    if (nearbyState.scanning) return nearbyState.desktops;
+    nearbyState.scanning = true;
+    if (el.autoDetectBtn) el.autoDetectBtn.disabled = true;
+    renderNearbyDesktopsList();
+
+    const foundMap = new Map();
+    const registerFound = (item) => {
+      if (!item || !item.baseUrl) return;
+      const prev = foundMap.get(item.baseUrl);
+      if (!prev || item.rtt < prev.rtt) {
+        foundMap.set(item.baseUrl, item);
+      }
+      nearbyState.desktops = Array.from(foundMap.values()).sort((a, b) => a.rtt - b.rtt);
+      renderNearbyDesktopsList();
+    };
+
+    try {
+      // 1. Native Android UDP broadcast discovery (instant LAN discovery inside APK)
+      const nativeHosts = [];
+      if (window.AndroidBridge && typeof window.AndroidBridge.discoverNearbyDesktops === 'function') {
+        try {
+          const parsed = JSON.parse(window.AndroidBridge.discoverNearbyDesktops() || '[]');
+          if (Array.isArray(parsed)) {
+            for (const item of parsed) {
+              if (item && item.host) nativeHosts.push(normalizeBaseUrl(item.host));
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 2. Fast high-priority candidates: check current HTTP origin first so hosted/local previews connect cleanly with zero noise
+      const currentOrigin = window.location.protocol.startsWith('http') ? window.location.origin : '';
+      if (currentOrigin) {
+        const originHit = await probeDesktopCandidate(currentOrigin, 1000);
+        if (originHit) {
+          registerFound(originHit);
+          const ann = await announceSelfToDesktop(originHit.baseUrl, state.connState === 'connected' && state.baseUrl === originHit.baseUrl, originHit.rtt);
+          if (ann && ann.approved && state.connState !== 'connected') {
+            el.hostInput.value = originHit.baseUrl.replace(/^https?:\/\//i, '');
+            await connectToHost(originHit.baseUrl, { label: originHit.transport, allowLocalPreviewFallback: false });
+          }
+        }
+      }
+
+      const shouldProbeUsbLoopback = !currentOrigin || !silent || foundMap.size === 0;
+      const fastRaw = [
+        normalizeBaseUrl(el.hostInput.value || ''),
+        normalizeBaseUrl(localStorage.getItem('ssj_laptop_host') || ''),
+        ...nativeHosts,
+        shouldProbeUsbLoopback ? 'http://127.0.0.1:8766' : '',
+      ].filter((u) => u && !foundMap.has(u));
+      const fastUnique = [...new Set(fastRaw)];
+
+      if (fastUnique.length > 0) {
+        const fastHits = await Promise.all(fastUnique.map((u) => probeDesktopCandidate(u, 1000)));
+        for (const hit of fastHits) {
+          if (hit) {
+            registerFound(hit);
+            const ann = await announceSelfToDesktop(hit.baseUrl, state.connState === 'connected' && state.baseUrl === hit.baseUrl, hit.rtt);
+            if (ann && ann.approved && state.connState !== 'connected') {
+              el.hostInput.value = hit.baseUrl.replace(/^https?:\/\//i, '');
+              await connectToHost(hit.baseUrl, { label: hit.transport, allowLocalPreviewFallback: false });
+            }
+          }
+        }
+      }
+
+      // 3. Bounded Wi-Fi LAN /24 subnet scan if requested and nothing found on LAN yet
+      if (scanLan && foundMap.size === 0) {
+        const prefixes = [];
+        const addPrefix = (p) => { if (p && !prefixes.includes(p)) prefixes.push(p); };
+        addPrefix(extractSubnetPrefix(el.hostInput.value));
+        addPrefix(extractSubnetPrefix(localStorage.getItem('ssj_laptop_host')));
+        addPrefix(extractSubnetPrefix(window.location.hostname));
+        ['192.168.1', '192.168.0', '192.168.137', '10.0.0'].forEach(addPrefix);
+
+        const octets = [];
+        for (let i = 2; i <= 35; i++) octets.push(i);
+        for (let i = 100; i <= 135; i++) octets.push(i);
+        const targets = [];
+        for (const p of prefixes.slice(0, 2)) {
+          for (const o of octets) targets.push(`http://${p}.${o}:8766`);
+        }
+        const batchSize = 18;
+        for (let i = 0; i < targets.length; i += batchSize) {
+          const batch = targets.slice(i, i + batchSize);
+          const hits = await Promise.all(batch.map((u) => probeDesktopCandidate(u, 420)));
+          let gotAny = false;
+          for (const h of hits) {
+            if (h) {
+              gotAny = true;
+              registerFound(h);
+              announceSelfToDesktop(h.baseUrl, false, h.rtt);
+            }
+          }
+          if (gotAny) break;
+        }
+      }
+
+      if (!silent) {
+        if (nearbyState.desktops.length > 0) {
+          showToast(`Found ${nearbyState.desktops.length} nearby PC${nearbyState.desktops.length === 1 ? '' : 's'} — tap Connect`);
+        } else {
+          showToast('No nearby PCs found — verify Wi-Fi or USB ADB');
+        }
+      }
+    } finally {
+      nearbyState.scanning = false;
+      if (el.autoDetectBtn) el.autoDetectBtn.disabled = false;
+      renderNearbyDesktopsList();
+    }
+    return nearbyState.desktops;
+  }
+
+  function startNearbyInviteListener() {
+    clearInterval(nearbyState.inviteTimer);
+    nearbyState.inviteTimer = setInterval(async () => {
+      if (document.hidden || state.connState === 'connected') return;
+      const targetBase = nearbyState.desktops[0]?.baseUrl || (window.location.protocol.startsWith('http') ? window.location.origin : '');
+      if (!targetBase) return;
+      try {
+        const res = await fetchWithTimeout(
+          `${targetBase}/api/nearby_invite?device_id=${encodeURIComponent(nearbyState.deviceId)}`,
+          { cache: 'no-store' },
+          1200
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.approved) {
+          if (data.code && pairCodeInputEl) pairCodeInputEl.value = data.code;
+          el.hostInput.value = targetBase.replace(/^https?:\/\//i, '');
+          showToast('Desktop Studio approved connection!');
+          await connectToHost(targetBase, {
+            label: classifyTransport(targetBase),
+            allowLocalPreviewFallback: false,
+          });
+        }
+      } catch (_) {}
+    }, 3000);
+  }
+
   async function handleConnectUsb() {
     el.hostInput.value = '127.0.0.1:8766';
-    await connectToHost('127.0.0.1:8766', { label: 'USB', allowLocalPreviewFallback: true });
+    await connectToHost('127.0.0.1:8766', { label: 'USB ADB', allowLocalPreviewFallback: true });
   }
 
   document.querySelectorAll('[data-quick-connect]').forEach((btn) => {
@@ -4629,7 +5910,7 @@
   });
   el.connectUsbBtn.addEventListener('click', handleConnectUsb);
   el.dockConnectUsbBtn.addEventListener('click', handleConnectUsb);
-  el.autoDetectBtn.addEventListener('click', handleConnectUsb);
+  el.autoDetectBtn.addEventListener('click', () => scanNearbyDesktops({ scanLan: true, silent: false }));
   el.disconnectBtn.addEventListener('click', disconnectDevice);
   el.dockDisconnectBtn.addEventListener('click', disconnectDevice);
   el.openDesktopFromDeviceBtn.addEventListener('click', () => switchTab('desktop'));
@@ -4637,33 +5918,148 @@
   el.connectWifiBtn.addEventListener('click', () => {
     const val = el.hostInput.value.trim();
     if (!val) { showToast('Enter desktop IP address'); el.hostInput.focus(); return; }
-    connectToHost(val, { label: 'Wi-Fi', allowLocalPreviewFallback: false });
+    connectToHost(val, { label: 'Wi-Fi LAN', allowLocalPreviewFallback: false });
   });
+
+  function extractSubnetPrefix(hostStr) {
+    const clean = String(hostStr || '').replace(/^https?:\/\//i, '').split(':')[0].trim();
+    const m = clean.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/);
+    if (!m) return null;
+    if (clean.startsWith('127.')) return null;
+    return m[1];
+  }
+
+  async function tryVerifyPairOnBase(baseUrl, code, timeoutMs = 950) {
+    const t0 = performance.now();
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/api/verify_pair?code=${encodeURIComponent(code)}&name=${encodeURIComponent('SSJ-APK')}`,
+        { cache: 'no-store' },
+        timeoutMs
+      );
+      const data = await res.json().catch(() => null);
+      const rtt = Math.max(1, Math.round(performance.now() - t0));
+      if (data && data.success) {
+        return { matched: true, reachable: true, rtt, baseUrl, data };
+      }
+      if (res.status === 401 || res.status === 429 || (data && data.error)) {
+        return { matched: false, reachable: true, rtt, baseUrl, error: (data && data.error) || 'Invalid pair code' };
+      }
+    } catch (_) {}
+    return { matched: false, reachable: false, rtt: 0, baseUrl };
+  }
+
+  async function probeLanSubnetForPair(code) {
+    const prefixes = [];
+    const addPrefix = (p) => { if (p && !prefixes.includes(p)) prefixes.push(p); };
+    addPrefix(extractSubnetPrefix(el.hostInput.value));
+    addPrefix(extractSubnetPrefix(localStorage.getItem('ssj_laptop_host')));
+    addPrefix(extractSubnetPrefix(window.location.hostname));
+    ['192.168.1', '192.168.0', '192.168.137', '10.0.0'].forEach(addPrefix);
+
+    // Prioritize high-probability DHCP host octets first for fast LAN discovery
+    const priorityOctets = [];
+    for (let i = 2; i <= 35; i++) priorityOctets.push(i);
+    for (let i = 100; i <= 135; i++) priorityOctets.push(i);
+    for (let i = 150; i <= 185; i++) priorityOctets.push(i);
+    for (let i = 200; i <= 254; i++) priorityOctets.push(i);
+
+    const targets = [];
+    for (const prefix of prefixes.slice(0, 2)) {
+      for (const oct of priorityOctets) {
+        targets.push(`http://${prefix}.${oct}:8766`);
+      }
+    }
+
+    const batchSize = 18;
+    for (let i = 0; i < targets.length; i += batchSize) {
+      const batch = targets.slice(i, i + batchSize);
+      const probes = await Promise.all(batch.map(async (url) => {
+        try {
+          const res = await fetchWithTimeout(`${url}/api/desktop_info`, { cache: 'no-store' }, 420);
+          if (res.ok) return url;
+        } catch (_) {}
+        return null;
+      }));
+      const found = probes.find(Boolean);
+      if (found) {
+        return await tryVerifyPairOnBase(found, code, 1500);
+      }
+    }
+    return { matched: false, reachable: false };
+  }
 
   const pairCodeBtnEl = document.getElementById('pairCodeBtn');
   const pairCodeInputEl = document.getElementById('pairCodeInput');
   if (pairCodeBtnEl && pairCodeInputEl) {
     pairCodeBtnEl.addEventListener('click', async () => {
       const code = pairCodeInputEl.value.trim();
-      if (!code) { showToast('Enter 6-digit pair code'); pairCodeInputEl.focus(); return; }
-      const typed = (el.hostInput.value || '').trim() || '127.0.0.1:8766';
-      const candidates = [typed, '127.0.0.1:8766'].filter((v, i, a) => v && a.indexOf(v) === i);
-      for (const host of candidates) {
-        const base = host.startsWith('http') ? host : `http://${host}`;
-        try {
-          const res = await fetch(`${base}/api/verify_pair?code=${encodeURIComponent(code)}&name=SSJ-APK`);
-          const data = await res.json();
-          if (data && data.success) {
-            if (data.host) el.hostInput.value = data.host;
-            showToast('Paired! Connecting...');
-            await connectToHost(el.hostInput.value, { label: 'Paired', allowLocalPreviewFallback: false });
+      if (!/^\d{6}$/.test(code)) {
+        showToast('Enter the 6-digit pair code');
+        pairCodeInputEl.focus();
+        return;
+      }
+      pairCodeBtnEl.disabled = true;
+      const origLabel = pairCodeBtnEl.textContent;
+      pairCodeBtnEl.textContent = 'Pairing...';
+
+      try {
+        const rawCandidates = [
+          (el.hostInput.value || '').trim(),
+          window.location.protocol.startsWith('http') ? window.location.host : '',
+          localStorage.getItem('ssj_laptop_host') || '',
+          '127.0.0.1:8766',
+        ].map((v) => normalizeBaseUrl(v)).filter(Boolean);
+        const candidates = [...new Set(rawCandidates)];
+
+        let lastError = '';
+        for (const base of candidates) {
+          const attempt = await tryVerifyPairOnBase(base, code, 1200);
+          if (attempt.matched) {
+            const resolvedHost = attempt.baseUrl.replace(/^https?:\/\//i, '');
+            el.hostInput.value = resolvedHost;
+            state.pairPin = code;
+            showToast(`Paired via ${classifyTransport(attempt.baseUrl)} (${attempt.rtt}ms)`);
+            await connectToHost(attempt.baseUrl, {
+              label: classifyTransport(attempt.baseUrl),
+              allowLocalPreviewFallback: false,
+            });
             return;
           }
-          showToast((data && data.error) || 'Invalid pair code');
+          if (attempt.reachable && attempt.error) {
+            lastError = attempt.error;
+            break;
+          }
+        }
+
+        if (lastError) {
+          showToast(lastError);
           return;
-        } catch (_) {}
+        }
+
+        // Automatic LAN subnet probe fallback when desktop IP wasn't typed
+        showToast('Scanning Wi-Fi LAN for Desktop Studio...');
+        const lanAttempt = await probeLanSubnetForPair(code);
+        if (lanAttempt.matched) {
+          const resolvedHost = lanAttempt.baseUrl.replace(/^https?:\/\//i, '');
+          el.hostInput.value = resolvedHost;
+          state.pairPin = code;
+          showToast(`Found PC on Wi-Fi LAN (${lanAttempt.rtt}ms)`);
+          await connectToHost(lanAttempt.baseUrl, {
+            label: 'Wi-Fi LAN',
+            allowLocalPreviewFallback: false,
+          });
+          return;
+        }
+        if (lanAttempt.reachable && lanAttempt.error) {
+          showToast(lanAttempt.error);
+          return;
+        }
+        showToast('Desktop unreachable — verify Wi-Fi or USB ADB');
+      } finally {
+        pairCodeBtnEl.disabled = false;
+        pairCodeBtnEl.textContent = origLabel;
       }
-      showToast('Desktop unreachable');
     });
   }
 
@@ -4687,24 +6083,37 @@
     el.desktopCursorChip.textContent = `Cursor (${state.cursorX}, ${state.cursorY})`;
   }
 
-  function refreshDesktopPreviewFrame() {
-    if (state.connState !== 'connected' || !state.baseUrl) return;
-    const feedUrl = `${state.baseUrl}/desktop_feed?t=${Date.now()}`;
-    el.desktopFeedImg.src = feedUrl;
-    if (state.camDesktopPipEnabled) {
-      el.camDesktopPipImg.src = feedUrl;
+  function refreshDesktopPreviewFrame(forceReconnect = false) {
+    if (state.connState !== 'connected' || !state.baseUrl || document.hidden) return;
+    const feedUrl = `${state.baseUrl}/desktop_feed?stream=${forceReconnect ? Date.now() : (state.desktopStreamToken || 1)}`;
+    if (el.desktopFeedImg && (forceReconnect || el.desktopFeedImg.dataset.streamUrl !== feedUrl)) {
+      el.desktopFeedImg.dataset.streamUrl = feedUrl;
+      el.desktopFeedImg.src = feedUrl;
+    }
+    if (el.camDesktopPipImg) {
+      if (state.camDesktopPipEnabled && (forceReconnect || el.camDesktopPipImg.dataset.streamUrl !== feedUrl)) {
+        el.camDesktopPipImg.dataset.streamUrl = feedUrl;
+        el.camDesktopPipImg.src = feedUrl;
+      } else if (!state.camDesktopPipEnabled && el.camDesktopPipImg.getAttribute('src')) {
+        el.camDesktopPipImg.removeAttribute('src');
+        delete el.camDesktopPipImg.dataset.streamUrl;
+      }
     }
   }
 
   function startDesktopPreviewLoop() {
-    clearInterval(state.desktopRefreshTimer);
-    refreshDesktopPreviewFrame();
-    state.desktopRefreshTimer = setInterval(() => {
-      if (state.connState !== 'connected' || document.hidden) return;
-      if (state.activeTab === 'desktop' || (state.activeTab === 'cam' && state.camRunning && state.camDesktopPipEnabled)) {
-        refreshDesktopPreviewFrame();
-      }
-    }, 320);
+    clearTimeout(state.desktopRefreshTimer);
+    state.desktopStreamToken = Date.now();
+    state.desktopStreamActive = true;
+    refreshDesktopPreviewFrame(true);
+  }
+
+  if (el.desktopFeedImg) {
+    el.desktopFeedImg.addEventListener('error', () => {
+      if (state.connState !== 'connected' || document.hidden || !state.desktopStreamActive) return;
+      clearTimeout(state.desktopRefreshTimer);
+      state.desktopRefreshTimer = setTimeout(() => refreshDesktopPreviewFrame(true), 1500);
+    });
   }
 
   function updatePipVisibility() {
@@ -5502,14 +6911,14 @@
       const srcH = state.camDemoMode ? source.height : source.videoHeight;
 
       if (srcW > 0 && srcH > 0) {
-        const targetW = 480;
+        const targetW = state.powerSaver ? 480 : 640;
         const targetH = Math.max(1, Math.round(srcH * (targetW / srcW)));
         if (work.width !== targetW || work.height !== targetH) { work.width = targetW; work.height = targetH; }
         ctx.filter = state.lowLightBoost ? 'brightness(1.38) contrast(1.1)' : 'none';
         ctx.drawImage(source, 0, 0, targetW, targetH);
         ctx.filter = 'none';
 
-        // Real webcam optical hand centroid tracking (continues silently even in Stealth Hide mode!)
+        // Real webcam optical hand centroid tracking (continues silently even in Stealth Hide or OLED Dim mode!)
         if (!state.camDemoMode) {
           const hand = analyzeOpticalHandCentroid(work);
           if (hand && performance.now() > state.airPointerOverrideUntil) {
@@ -5517,7 +6926,7 @@
             updateAirCursorPosition(hand.nx, hand.ny, true);
           }
 
-          if (state.camMinimized && !state.camHidden) {
+          if (state.camMinimized && !state.camHidden && !state.oledDimmed) {
             const mctx = el.miniCamCanvas.getContext('2d');
             mctx.save();
             if (state.facingMode === 'user') {
@@ -5528,7 +6937,7 @@
             mctx.restore();
           }
 
-          if (state.activeTab === 'desktop' && !state.camHidden && !state.camMinimized) {
+          if (state.activeTab === 'desktop' && !state.camHidden && !state.camMinimized && !state.oledDimmed) {
             const pip = el.desktopCamPipCanvas;
             if (pip.width !== 240) { pip.width = 240; pip.height = 135; }
             pip.getContext('2d').drawImage(work, 0, 0, 240, 135);
@@ -5538,7 +6947,8 @@
         framesInSec += 1;
 
         if (state.baseUrl && state.connState === 'connected') {
-          const blob = await new Promise((resolve) => work.toBlob(resolve, 'image/jpeg', 0.62));
+          const jpegQuality = state.powerSaver ? 0.62 : 0.76;
+          const blob = await new Promise((resolve) => work.toBlob(resolve, 'image/jpeg', jpegQuality));
           if (blob && state.camRunning) {
             const t0 = performance.now();
             try {
@@ -5576,11 +6986,13 @@
         el.camFpsText.textContent = `${state.fps} FPS`;
         el.camPingText.textContent = state.connState === 'connected' && state.latencyMs ? `${state.latencyMs} ms` : '1€ Smooth';
         pushSparkSample(state.fps, state.latencyMs || 10);
+        if (typeof updateOledShieldMetrics === 'function') updateOledShieldMetrics();
         framesInSec = 0;
         secStart = now;
       }
 
-      await new Promise((r) => setTimeout(r, 24));
+      const frameDelayMs = state.powerSaver ? 42 : 30;
+      await new Promise((r) => setTimeout(r, frameDelayMs));
     }
   }
 
@@ -5649,7 +7061,7 @@
     }
   }
 
-  el.camToggleBtn.addEventListener('click', () => (state.camRunning ? stopCamera() : startCamera()));
+  el.camToggleBtn.addEventListener('click', () => (state.camRunning ? stopCamera() : startCameraWithPrimer()));
   el.flipCamBtn.addEventListener('click', flipCameraLens);
   el.fsFlipBtn.addEventListener('click', flipCameraLens);
   el.torchBtn.addEventListener('click', () => setTorchState(!state.torchOn, true));
@@ -6026,8 +7438,16 @@
 
   window.__ssjOnAppPause = function () {
     clearInterval(state.heartbeatTimer);
-    clearInterval(state.desktopRefreshTimer);
+    clearTimeout(state.desktopRefreshTimer);
     clearTimeout(state.reconnectTimer);
+    if (el.desktopFeedImg) {
+      el.desktopFeedImg.removeAttribute('src');
+      delete el.desktopFeedImg.dataset.streamUrl;
+    }
+    if (el.camDesktopPipImg) {
+      el.camDesktopPipImg.removeAttribute('src');
+      delete el.camDesktopPipImg.dataset.streamUrl;
+    }
     if (state.camRunning && !(state.targetMode === 'mobile' && window.AndroidBridge && state.accessibilityGranted)) {
       stopCamera();
     }
@@ -6047,17 +7467,536 @@
     else window.__ssjOnAppResume();
   });
 
-  const savedHost = localStorage.getItem('ssj_laptop_host') || '127.0.0.1:8766';
-  el.hostInput.value = savedHost;
+  const urlParams = new URLSearchParams(window.location.search || '');
+  const urlCode = (urlParams.get('code') || '').trim();
+  const urlPaired = urlParams.get('paired') === '1';
+  const defaultOriginHost = window.location.protocol.startsWith('http') ? window.location.host : '127.0.0.1:8766';
+  const savedHost = localStorage.getItem('ssj_laptop_host') || defaultOriginHost;
+  el.hostInput.value = urlPaired && window.location.protocol.startsWith('http') ? window.location.host : savedHost;
   initSparklines();
   generateSecureSession();
+  if (/^\d{6}$/.test(urlCode)) {
+    state.pairPin = urlCode;
+    if (pairCodeInputEl) pairCodeInputEl.value = urlCode;
+  }
   applyAppearance(state.appearance, false);
   setTargetMode('mobile', false);
   setConnState('idle');
+  setTimeout(() => {
+    scanNearbyDesktops({ scanLan: false, silent: true });
+    startNearbyInviteListener();
+  }, 450);
+  if (urlPaired && window.location.protocol.startsWith('http')) {
+    setTimeout(() => {
+      connectToHost(window.location.origin, {
+        label: classifyTransport(window.location.origin),
+        allowLocalPreviewFallback: true,
+      });
+    }, 350);
+  }
 
-  let alreadyOnboarded = false;
-  try { alreadyOnboarded = localStorage.getItem('ssj_onboarded_v1') === '1'; } catch (_) {}
+  /* =====================================================================
+     11. BOTTOM-SHEET DEVICE SWITCHER (1-TAP FROM ANY TAB)
+     ===================================================================== */
+  const headerStatusBtn = $('headerStatusBtn');
+  const deviceSwitcherOverlay = $('deviceSwitcherOverlay');
+  const closeDeviceSwitcherBtn = $('closeDeviceSwitcherBtn');
+  const sheetNearbyList = $('sheetNearbyList');
+  const sheetNearbyCount = $('sheetNearbyCount');
+  const sheetConnName = $('sheetConnName');
+  const sheetConnMeta = $('sheetConnMeta');
+  const sheetDisconnectBtn = $('sheetDisconnectBtn');
+  const sheetFindNearbyBtn = $('sheetFindNearbyBtn');
+  const sheetUsbAdbBtn = $('sheetUsbAdbBtn');
 
+  function renderDeviceSwitcherSheet() {
+    if (!sheetNearbyList) return;
+    if (sheetConnName && sheetConnMeta) {
+      if (state.connState === 'connected' && state.baseUrl) {
+        sheetConnName.textContent = state.connectedDesktopName || 'SSJ HoloMotion Studio';
+        const rttText = state.rttMs ? `${state.rttMs}ms` : 'Live';
+        sheetConnMeta.textContent = `${state.transportLabel || 'LAN'} · ${rttText} · ${state.baseUrl.replace(/^https?:\/\//i, '')}`;
+        if (sheetDisconnectBtn) sheetDisconnectBtn.style.display = 'inline-flex';
+      } else {
+        sheetConnName.textContent = 'Not Connected';
+        sheetConnMeta.textContent = 'Select a nearby PC below or use USB ADB';
+        if (sheetDisconnectBtn) sheetDisconnectBtn.style.display = 'none';
+      }
+    }
+    if (sheetNearbyCount) {
+      sheetNearbyCount.textContent = nearbyState.scanning
+        ? 'Scanning...'
+        : nearbyState.desktops.length > 0
+          ? `${nearbyState.desktops.length} Found`
+          : 'Ready';
+    }
+    sheetNearbyList.replaceChildren();
+    if (!nearbyState.desktops.length) {
+      const empty = document.createElement('div');
+      empty.className = 'nearby-empty';
+      empty.textContent = nearbyState.scanning
+        ? 'Searching Wi-Fi LAN and USB ADB for SSJ HoloMotion Desktop...'
+        : 'No nearby PCs detected yet. Tap Find Nearby to scan.';
+      sheetNearbyList.appendChild(empty);
+      return;
+    }
+    for (const dev of nearbyState.desktops) {
+      const isCurrent = state.connState === 'connected' && state.baseUrl === dev.baseUrl;
+      const item = document.createElement('div');
+      item.className = isCurrent ? 'nearby-item is-connected' : 'nearby-item';
+
+      const info = document.createElement('div');
+      info.className = 'nearby-item-info';
+
+      const meta = document.createElement('div');
+      meta.className = 'nearby-meta';
+
+      const title = document.createElement('div');
+      title.className = 'nearby-title';
+      title.textContent = dev.name || 'SSJ HoloMotion Studio';
+      meta.appendChild(title);
+
+      const sub = document.createElement('div');
+      sub.className = 'nearby-sub';
+      const hostShort = dev.baseUrl.replace(/^https?:\/\//i, '');
+      sub.textContent = `${dev.transport} · ${dev.rtt ? dev.rtt + 'ms' : 'LAN'} · ${hostShort}`;
+      meta.appendChild(sub);
+
+      info.appendChild(meta);
+      item.appendChild(info);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = isCurrent ? 'btn compact' : 'btn primary compact';
+      btn.textContent = isCurrent ? 'Connected' : 'Connect';
+      btn.disabled = isCurrent;
+      btn.addEventListener('click', async () => {
+        el.hostInput.value = hostShort;
+        await connectToHost(dev.baseUrl, { label: dev.transport, allowLocalPreviewFallback: false });
+        renderDeviceSwitcherSheet();
+        closeDeviceSwitcher();
+      });
+      item.appendChild(btn);
+      sheetNearbyList.appendChild(item);
+    }
+  }
+
+  function openDeviceSwitcher() {
+    if (!deviceSwitcherOverlay) return;
+    renderDeviceSwitcherSheet();
+    deviceSwitcherOverlay.classList.add('is-open');
+    if (headerStatusBtn) headerStatusBtn.setAttribute('aria-expanded', 'true');
+    triggerHaptic(10);
+    if (!nearbyState.desktops.length && !nearbyState.scanning) {
+      scanNearbyDesktops({ scanLan: true, silent: true });
+    }
+  }
+
+  function closeDeviceSwitcher() {
+    if (!deviceSwitcherOverlay) return;
+    deviceSwitcherOverlay.classList.remove('is-open');
+    if (headerStatusBtn) headerStatusBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  if (headerStatusBtn) headerStatusBtn.addEventListener('click', openDeviceSwitcher);
+  if (closeDeviceSwitcherBtn) closeDeviceSwitcherBtn.addEventListener('click', closeDeviceSwitcher);
+  if (deviceSwitcherOverlay) {
+    deviceSwitcherOverlay.addEventListener('click', (e) => {
+      if (e.target === deviceSwitcherOverlay) closeDeviceSwitcher();
+    });
+  }
+  if (sheetFindNearbyBtn) {
+    sheetFindNearbyBtn.addEventListener('click', async () => {
+      triggerHaptic(12);
+      await scanNearbyDesktops({ scanLan: true, silent: false });
+      renderDeviceSwitcherSheet();
+    });
+  }
+  if (sheetUsbAdbBtn) {
+    sheetUsbAdbBtn.addEventListener('click', async () => {
+      triggerHaptic(12);
+      el.hostInput.value = '127.0.0.1:8766';
+      await connectToHost('http://127.0.0.1:8766', { label: 'USB ADB', allowLocalPreviewFallback: false });
+      renderDeviceSwitcherSheet();
+      closeDeviceSwitcher();
+    });
+  }
+  if (sheetDisconnectBtn) {
+    sheetDisconnectBtn.addEventListener('click', () => {
+      triggerHaptic(10);
+      if (typeof disconnectFromDesktop === 'function') disconnectFromDesktop();
+      else setConnState('idle');
+      renderDeviceSwitcherSheet();
+    });
+  }
+
+  // Live Mobile Battery Status Indicator (Web Battery API + Streaming Consumption Monitor)
+  const batteryState = {
+    supported: false,
+    levelPct: null,
+    charging: false,
+    dischargingTime: Infinity,
+    chargingTime: Infinity,
+    streamStartPct: null,
+    lowWarned: false,
+  };
+
+  function formatBatteryDuration(seconds) {
+    const s = Number(seconds);
+    if (!Number.isFinite(s) || s <= 0 || s > 7 * 86400) return null;
+    const totalMin = Math.max(1, Math.round(s / 60));
+    const hrs = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
+    if (hrs > 0) return `${hrs}h`;
+    return `${mins}m`;
+  }
+
+  function renderBatteryIndicator() {
+    if (!el.headerBatteryBtn || !el.headerBatteryText || !el.headerBatteryFill) return;
+    if (!batteryState.supported || batteryState.levelPct === null) {
+      el.headerBatteryBtn.dataset.batteryState = 'unknown';
+      el.headerBatteryText.textContent = '--%';
+      el.headerBatteryFill.setAttribute('width', '0');
+      el.headerBatteryBtn.setAttribute('aria-label', 'Battery status unavailable in this browser');
+      el.headerBatteryBtn.title = 'Battery telemetry unavailable in this browser';
+      return;
+    }
+
+    const pct = Math.max(0, Math.min(100, Math.round(batteryState.levelPct)));
+    const mode = batteryState.charging
+      ? 'charging'
+      : (pct <= 15 ? 'critical' : (pct <= 30 ? 'warn' : 'ok'));
+    const fillW = pct === 0 ? 0 : Math.max(1.2, (pct / 100) * 13.4);
+
+    if (state.camRunning && batteryState.streamStartPct === null) {
+      batteryState.streamStartPct = pct;
+    } else if (!state.camRunning) {
+      batteryState.streamStartPct = null;
+    }
+
+    el.headerBatteryBtn.dataset.batteryState = mode;
+    el.headerBatteryText.textContent = `${pct}%`;
+    el.headerBatteryFill.setAttribute('width', fillW.toFixed(2));
+
+    const drainDelta = (state.camRunning && batteryState.streamStartPct !== null)
+      ? Math.max(0, batteryState.streamStartPct - pct)
+      : 0;
+    const label = `Battery ${pct}%${batteryState.charging ? ', charging' : ''}${state.camRunning ? ', streaming active' : ''}`;
+    el.headerBatteryBtn.setAttribute('aria-label', label);
+    el.headerBatteryBtn.title = buildBatteryToastText(pct, drainDelta);
+
+    if (state.camRunning && !batteryState.charging && pct <= 25 && !batteryState.lowWarned) {
+      batteryState.lowWarned = true;
+      showToast(
+        state.powerSaver
+          ? `Low battery (${pct}%) — plug in charger during streaming`
+          : `Battery ${pct}% — tap OLED Saver & Dim to cut battery drain`
+      );
+    } else if (batteryState.charging || pct > 28) {
+      batteryState.lowWarned = false;
+    }
+    if (typeof updateOledShieldMetrics === 'function') updateOledShieldMetrics();
+  }
+
+  function buildBatteryToastText(pct, drainDelta) {
+    if (!batteryState.supported || pct === null) {
+      return 'Battery telemetry is not exposed by this browser';
+    }
+    const parts = [`Battery ${pct}%`];
+    if (batteryState.charging) {
+      const tCharge = formatBatteryDuration(batteryState.chargingTime);
+      parts.push(tCharge ? `Charging (${tCharge} to full)` : 'Charging');
+    } else {
+      const tLeft = formatBatteryDuration(batteryState.dischargingTime);
+      if (tLeft) parts.push(`~${tLeft} left`);
+      else parts.push(state.camRunning ? 'Streaming on battery' : 'On battery');
+    }
+    if (state.camRunning && drainDelta > 0) {
+      parts.push(`-${drainDelta}% this stream`);
+    } else if (!batteryState.charging && pct <= 20) {
+      parts.push('Plug in charger soon');
+    }
+    return parts.join(' · ');
+  }
+
+  function applyBatteryReading(level, charging, dischargingTime, chargingTime) {
+    const n = Number(level);
+    if (!Number.isFinite(n)) return;
+    batteryState.supported = true;
+    batteryState.levelPct = n >= 0 && n <= 1 ? Math.round(n * 100) : Math.max(0, Math.min(100, Math.round(n)));
+    batteryState.charging = Boolean(charging);
+    batteryState.dischargingTime = Number.isFinite(Number(dischargingTime)) ? Number(dischargingTime) : Infinity;
+    batteryState.chargingTime = Number.isFinite(Number(chargingTime)) ? Number(chargingTime) : Infinity;
+    renderBatteryIndicator();
+  }
+
+  function initBatteryMonitor() {
+    if (el.headerBatteryBtn) {
+      el.headerBatteryBtn.addEventListener('click', () => {
+        triggerHaptic(8);
+        const pct = batteryState.levelPct;
+        const drainDelta = (state.camRunning && batteryState.streamStartPct !== null && pct !== null)
+          ? Math.max(0, batteryState.streamStartPct - pct)
+          : 0;
+        showToast(buildBatteryToastText(pct, drainDelta));
+      });
+    }
+
+    if (typeof navigator !== 'undefined' && typeof navigator.getBattery === 'function') {
+      navigator.getBattery().then((mgr) => {
+        const sync = () => applyBatteryReading(mgr.level, mgr.charging, mgr.dischargingTime, mgr.chargingTime);
+        sync();
+        mgr.addEventListener('levelchange', sync);
+        mgr.addEventListener('chargingchange', sync);
+        mgr.addEventListener('dischargingtimechange', sync);
+        mgr.addEventListener('chargingtimechange', sync);
+      }).catch(() => {
+        renderBatteryIndicator();
+      });
+    } else if (window.SSJAndroid && typeof window.SSJAndroid.getBatteryLevel === 'function') {
+      const pollNative = () => {
+        try {
+          const lvl = window.SSJAndroid.getBatteryLevel();
+          const chg = typeof window.SSJAndroid.isBatteryCharging === 'function' ? window.SSJAndroid.isBatteryCharging() : false;
+          applyBatteryReading(lvl, chg, Infinity, Infinity);
+        } catch (_) {
+          renderBatteryIndicator();
+        }
+      };
+      pollNative();
+      setInterval(pollNative, 30000);
+    } else {
+      renderBatteryIndicator();
+    }
+  }
+
+  initBatteryMonitor();
+
+  // Mobile OLED Power-Saver & True #000000 Dim Shield Controller
+  const powerSaverBar = $('powerSaverBar');
+  const powerSaverTitle = $('powerSaverTitle');
+  const powerSaverSub = $('powerSaverSub');
+  const powerSaverBtn = $('powerSaverBtn');
+  const powerSaverBtnText = $('powerSaverBtnText');
+  const oledDimBtn = $('oledDimBtn');
+  const oledDimShield = $('oledDimShield');
+  const oledWakeBtn = $('oledWakeBtn');
+  const oledShieldClock = $('oledShieldClock');
+  const oledShieldBattery = $('oledShieldBattery');
+  const oledShieldFps = $('oledShieldFps');
+  const oledShieldProfile = $('oledShieldProfile');
+  const oledShieldStatus = $('oledShieldStatus');
+  let oledClockTimer = null;
+  let lastShieldTapMs = 0;
+
+  function updateOledShieldMetrics() {
+    if (oledShieldClock) {
+      const now = new Date();
+      oledShieldClock.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    if (oledShieldBattery) {
+      oledShieldBattery.textContent = batteryState.supported && batteryState.levelPct !== null
+        ? `Battery ${Math.round(batteryState.levelPct)}%${batteryState.charging ? ' ⚡' : ''}`
+        : 'Battery --%';
+    }
+    if (oledShieldFps) {
+      oledShieldFps.textContent = `${state.fps || 0} FPS`;
+    }
+    if (oledShieldProfile) {
+      oledShieldProfile.textContent = state.powerSaver ? '480p · 24fps' : '640p · 30fps';
+    }
+    if (oledShieldStatus) {
+      oledShieldStatus.textContent = state.wakeLockActive
+        ? 'OLED STREAM ACTIVE · WAKE LOCK ON'
+        : (state.camRunning ? 'OLED STREAM ACTIVE' : 'OLED STANDBY · SCREEN DIMMED');
+    }
+  }
+
+  function renderPowerSaverUI() {
+    if (!powerSaverBar || !powerSaverBtn) return;
+    powerSaverBar.classList.toggle('is-active', Boolean(state.powerSaver));
+    powerSaverBtn.classList.toggle('is-active', Boolean(state.powerSaver));
+    powerSaverBtn.setAttribute('aria-pressed', String(Boolean(state.powerSaver)));
+    if (powerSaverBtnText) {
+      powerSaverBtnText.textContent = state.powerSaver ? 'Saver ON' : 'OLED Saver';
+    }
+    if (powerSaverTitle) {
+      powerSaverTitle.textContent = state.powerSaver ? 'OLED Saver · 480p 24fps' : 'Balanced HD · 30 FPS';
+    }
+    if (powerSaverSub) {
+      const wl = state.wakeLockActive ? 'Wake Lock ON' : 'Wake Lock';
+      powerSaverSub.textContent = state.powerSaver
+        ? `${wl} · Cooler stream`
+        : `${wl} · 480p OLED ready`;
+    }
+    updateOledShieldMetrics();
+  }
+
+  function setOledDimShield(visible) {
+    state.oledDimmed = Boolean(visible);
+    if (oledDimShield) {
+      oledDimShield.classList.toggle('is-visible', state.oledDimmed);
+    }
+    if (state.oledDimmed) {
+      setNativeWakeLock(true);
+      updateOledShieldMetrics();
+      clearInterval(oledClockTimer);
+      oledClockTimer = setInterval(updateOledShieldMetrics, 15000);
+    } else {
+      clearInterval(oledClockTimer);
+      oledClockTimer = null;
+      if (!state.camRunning && !state.powerSaver) {
+        setNativeWakeLock(false);
+      }
+    }
+  }
+
+  if (powerSaverBtn) {
+    powerSaverBtn.addEventListener('click', () => {
+      state.powerSaver = !state.powerSaver;
+      try { localStorage.setItem('ssj_mobile_power_saver', state.powerSaver ? '1' : '0'); } catch (_) {}
+      setNativeWakeLock(state.powerSaver || state.camRunning);
+      renderPowerSaverUI();
+      triggerHaptic(10);
+      showToast(
+        state.powerSaver
+          ? 'OLED Power Saver ON (480p @ 24 FPS · cooler battery stream)'
+          : 'Balanced HD Mode restored (30 FPS)'
+      );
+    });
+  }
+
+  if (oledDimBtn) {
+    oledDimBtn.addEventListener('click', () => {
+      if (!state.powerSaver) {
+        state.powerSaver = true;
+        try { localStorage.setItem('ssj_mobile_power_saver', '1'); } catch (_) {}
+        renderPowerSaverUI();
+      }
+      triggerHaptic(12);
+      setOledDimShield(true);
+    });
+  }
+
+  if (oledWakeBtn) {
+    oledWakeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerHaptic(10);
+      setOledDimShield(false);
+      showToast('Screen restored');
+    });
+  }
+
+  if (oledDimShield) {
+    oledDimShield.addEventListener('click', () => {
+      const now = Date.now();
+      if (now - lastShieldTapMs <= 360) {
+        lastShieldTapMs = 0;
+        triggerHaptic(10);
+        setOledDimShield(false);
+        showToast('Screen restored');
+      } else {
+        lastShieldTapMs = now;
+      }
+    });
+  }
+
+  renderPowerSaverUI();
+
+  // Smart Entry Greeting, Privacy-First Camera Permission Primer & Quiet What's New Sheet
+  const MOBILE_RELEASE_VERSION = '2026.05.2';
+  const MOBILE_VISITED_KEY = 'ssj_mobile_visited_v1';
+  const MOBILE_CAM_PRIMED_KEY = 'ssj_mobile_cam_primed_v1';
+  const MOBILE_WHATS_NEW_KEY = 'ssj_mobile_whats_new_seen';
+
+  const mobileCamPrimer = $('mobileCamPrimer');
+  const mobileCamPrimerAllow = $('mobileCamPrimerAllow');
+  const mobileCamPrimerCancel = $('mobileCamPrimerCancel');
+  const mobileWhatsNewBtn = $('mobileWhatsNewBtn');
+  const mobileWhatsNewDot = $('mobileWhatsNewDot');
+  const mobileWhatsNewSheet = $('mobileWhatsNewSheet');
+  const mobileWhatsNewClose = $('mobileWhatsNewClose');
+  const mobileWhatsNewDone = $('mobileWhatsNewDone');
+
+  async function startCameraWithPrimer() {
+    let alreadyPrimed = false;
+    try { alreadyPrimed = localStorage.getItem(MOBILE_CAM_PRIMED_KEY) === '1'; } catch (_) {}
+    let permState = 'prompt';
+    try {
+      if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+        const st = await navigator.permissions.query({ name: 'camera' });
+        permState = st.state || 'prompt';
+      }
+    } catch (_) {}
+    if (!alreadyPrimed && permState !== 'granted' && mobileCamPrimer) {
+      mobileCamPrimer.classList.add('is-open');
+      return;
+    }
+    await startCamera();
+  }
+
+  if (mobileCamPrimerAllow) {
+    mobileCamPrimerAllow.addEventListener('click', async () => {
+      try { localStorage.setItem(MOBILE_CAM_PRIMED_KEY, '1'); } catch (_) {}
+      if (mobileCamPrimer) mobileCamPrimer.classList.remove('is-open');
+      await startCamera();
+    });
+  }
+  if (mobileCamPrimerCancel) {
+    mobileCamPrimerCancel.addEventListener('click', () => {
+      if (mobileCamPrimer) mobileCamPrimer.classList.remove('is-open');
+    });
+  }
+
+  function syncMobileWhatsNewDot() {
+    if (!mobileWhatsNewDot) return;
+    let seen = '';
+    try { seen = localStorage.getItem(MOBILE_WHATS_NEW_KEY) || ''; } catch (_) {}
+    mobileWhatsNewDot.hidden = seen === MOBILE_RELEASE_VERSION;
+  }
+
+  function closeMobileWhatsNew() {
+    if (mobileWhatsNewSheet) mobileWhatsNewSheet.classList.remove('is-open');
+  }
+
+  if (mobileWhatsNewBtn && mobileWhatsNewSheet) {
+    mobileWhatsNewBtn.addEventListener('click', () => {
+      triggerHaptic(8);
+      mobileWhatsNewSheet.classList.add('is-open');
+      try { localStorage.setItem(MOBILE_WHATS_NEW_KEY, MOBILE_RELEASE_VERSION); } catch (_) {}
+      syncMobileWhatsNewDot();
+    });
+    mobileWhatsNewSheet.addEventListener('click', (e) => {
+      if (e.target === mobileWhatsNewSheet) closeMobileWhatsNew();
+    });
+  }
+  if (mobileWhatsNewClose) mobileWhatsNewClose.addEventListener('click', closeMobileWhatsNew);
+  if (mobileWhatsNewDone) mobileWhatsNewDone.addEventListener('click', closeMobileWhatsNew);
+  syncMobileWhatsNewDot();
+
+  function showMobileEntryGreeting() {
+    let isFirst = true;
+    try {
+      isFirst = !localStorage.getItem(MOBILE_VISITED_KEY);
+      localStorage.setItem(MOBILE_VISITED_KEY, '1');
+    } catch (_) {}
+
+    if (isFirst) {
+      showToast('Welcome to HoloMotion · Tap Start Air Tracking or Desktop Cam');
+      return;
+    }
+    const h = new Date().getHours();
+    const greet = h >= 5 && h < 12 ? 'Good morning' : (h >= 12 && h < 17 ? 'Good afternoon' : (h >= 17 && h < 22 ? 'Good evening' : 'Welcome back'));
+    const parts = [greet, state.powerSaver ? 'OLED Saver ON' : 'Air Touch ready'];
+    if (batteryState.supported && batteryState.levelPct !== null) {
+      parts.push(`${Math.round(batteryState.levelPct)}% battery`);
+    }
+    showToast(parts.join(' · '));
+  }
+
+  // Instant Startup: open Mobile Controller immediately without blocking splash/onboarding arrival popups
+  const wantSplash = urlParams.get('splash') === '1';
   const splashScreen = $('splashScreen');
   let splashDismissed = false;
   let splashTimer = null;
@@ -6070,21 +8009,227 @@
       splashScreen.classList.add('is-dismissed');
       splashScreen.setAttribute('aria-hidden', 'true');
     }
-    if (!alreadyOnboarded) {
-      openOnboarding(0);
-    }
   }
 
   if (splashScreen) {
-    splashScreen.addEventListener('click', () => {
-      triggerHaptic(8);
+    if (!wantSplash) {
       dismissSplash();
-    });
-    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    splashTimer = setTimeout(dismissSplash, reducedMotion ? 450 : 1650);
-  } else if (!alreadyOnboarded) {
-    openOnboarding(0);
+    } else {
+      splashScreen.addEventListener('click', () => {
+        triggerHaptic(8);
+        dismissSplash();
+      });
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      splashTimer = setTimeout(dismissSplash, reducedMotion ? 450 : 1200);
+    }
   }
+
+  /* =====================================================================
+     MOBILE STREAM DECK 3x3 MACRO PAD & LIVE PRESENTATION TIMER
+     ===================================================================== */
+  const STREAM_DECK_STORAGE_KEY = 'ssj_mobile_stream_deck_v1';
+  const DEFAULT_DECK_TILES = [
+    { id: 'tile_mute', label: 'Mute Mic', sub: 'Ctrl+M', action: 'mute_mic', tone: 'rose' },
+    { id: 'tile_prev', label: 'Prev Slide', sub: 'Left', action: 'prev_slide', tone: 'sky' },
+    { id: 'tile_next', label: 'Next Slide', sub: 'Right', action: 'next_slide', tone: 'emerald' },
+    { id: 'tile_play', label: 'Play / Pause', sub: 'Media', action: 'play_pause', tone: 'violet' },
+    { id: 'tile_shot', label: 'Screenshot', sub: 'Win+Shift+S', action: 'screenshot', tone: 'amber' },
+    { id: 'tile_desk', label: 'Show Desk', sub: 'Win+D', action: 'desktop', tone: 'cyan' },
+    { id: 'tile_voldn', label: 'Vol -', sub: 'Audio', action: 'vol_down', tone: 'slate' },
+    { id: 'tile_volup', label: 'Vol +', sub: 'Audio', action: 'vol_up', tone: 'slate' },
+    { id: 'tile_timer', label: 'Slide Timer', sub: 'Tap Start', action: 'presentation_timer', tone: 'emerald' },
+  ];
+
+  const DECK_ICONS = {
+    mute_mic: '<svg class="deck-tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+    prev_slide: '<svg class="deck-tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+    next_slide: '<svg class="deck-tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+    play_pause: '<svg class="deck-tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 14 12 6 20 6 4"/><line x1="17" y1="5" x2="17" y2="19"/><line x1="21" y1="5" x2="21" y2="19"/></svg>',
+    screenshot: '<svg class="deck-tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+    desktop: '<svg class="deck-tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+    vol_down: '<svg class="deck-tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+    vol_up: '<svg class="deck-tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+    default: '<svg class="deck-tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  };
+
+  function loadDeckTiles() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STREAM_DECK_STORAGE_KEY) || 'null');
+      if (Array.isArray(saved) && saved.length === 9) return saved;
+    } catch (_) {}
+    return DEFAULT_DECK_TILES.map((t) => ({ ...t }));
+  }
+
+  const deckState = {
+    mode: 'trackpad',
+    tiles: loadDeckTiles(),
+    editMode: false,
+    editingIndex: -1,
+    timerRunning: false,
+    timerSeconds: 0,
+    timerHandle: null,
+  };
+
+  function formatDeckTimer(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function saveDeckTiles() {
+    try { localStorage.setItem(STREAM_DECK_STORAGE_KEY, JSON.stringify(deckState.tiles)); } catch (_) {}
+  }
+
+  const tpModeTrackpadBtn = $('tpModeTrackpadBtn');
+  const tpModeDeckBtn = $('tpModeDeckBtn');
+  const trackpadGateWrap = $('trackpadControlGateWrap');
+  const mobileStreamDeckPanel = $('mobileStreamDeckPanel');
+  const mobileStreamDeckGrid = $('mobileStreamDeckGrid');
+  const deckCustomizeBtn = $('deckCustomizeBtn');
+  const deckTimerResetBtn = $('deckTimerResetBtn');
+  const deckEditCard = $('deckEditCard');
+  const deckEditLabel = $('deckEditLabel');
+  const deckEditAction = $('deckEditAction');
+  const deckEditSaveBtn = $('deckEditSaveBtn');
+  const deckResetDefaultsBtn = $('deckResetDefaultsBtn');
+  const deckStatusSub = $('deckStatusSub');
+
+  function setTrackpadSubMode(mode) {
+    deckState.mode = mode === 'deck' ? 'deck' : 'trackpad';
+    const isDeck = deckState.mode === 'deck';
+    if (tpModeTrackpadBtn) {
+      tpModeTrackpadBtn.classList.toggle('is-active', !isDeck);
+      tpModeTrackpadBtn.setAttribute('aria-selected', String(!isDeck));
+    }
+    if (tpModeDeckBtn) {
+      tpModeDeckBtn.classList.toggle('is-active', isDeck);
+      tpModeDeckBtn.setAttribute('aria-selected', String(isDeck));
+    }
+    if (trackpadGateWrap) trackpadGateWrap.hidden = isDeck;
+    if (mobileStreamDeckPanel) mobileStreamDeckPanel.hidden = !isDeck;
+    if (isDeck) renderStreamDeckGrid();
+  }
+
+  function renderStreamDeckGrid() {
+    if (!mobileStreamDeckGrid) return;
+    mobileStreamDeckGrid.innerHTML = deckState.tiles.map((tile, idx) => {
+      const isTimer = tile.action === 'presentation_timer';
+      const iconHtml = isTimer
+        ? `<span class="deck-timer-readout" data-deck-timer-val>${formatDeckTimer(deckState.timerSeconds)}</span>`
+        : (DECK_ICONS[tile.action] || DECK_ICONS.default);
+      const subText = isTimer ? (deckState.timerRunning ? 'Tap Pause' : 'Tap Start') : (deckState.editMode ? 'Tap to Edit' : (tile.sub || tile.action));
+      return `
+        <button type="button" class="deck-tile ${isTimer && deckState.timerRunning ? 'is-timer-running' : ''}" data-deck-idx="${idx}" data-testid="deck-tile-${tile.id}" data-tone="${tile.tone || 'slate'}">
+          ${iconHtml}
+          <span class="deck-tile-label">${tile.label}</span>
+          <span class="deck-tile-sub">${subText}</span>
+        </button>
+      `;
+    }).join('');
+
+    mobileStreamDeckGrid.querySelectorAll('.deck-tile').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.deckIdx);
+        const tile = deckState.tiles[idx];
+        if (!tile) return;
+        triggerHaptic(12);
+
+        if (tile.action === 'presentation_timer') {
+          deckState.timerRunning = !deckState.timerRunning;
+          clearInterval(deckState.timerHandle);
+          if (deckState.timerRunning) {
+            deckState.timerHandle = setInterval(() => {
+              deckState.timerSeconds += 1;
+              const valEl = mobileStreamDeckGrid.querySelector('[data-deck-timer-val]');
+              if (valEl) valEl.textContent = formatDeckTimer(deckState.timerSeconds);
+            }, 1000);
+          }
+          renderStreamDeckGrid();
+          showToast(deckState.timerRunning ? 'Presentation timer started' : `Timer paused at ${formatDeckTimer(deckState.timerSeconds)}`);
+          return;
+        }
+
+        if (deckState.editMode) {
+          deckState.editingIndex = idx;
+          if (deckEditLabel) deckEditLabel.value = tile.label;
+          if (deckEditAction) deckEditAction.value = tile.action;
+          if (deckEditCard) deckEditCard.hidden = false;
+          return;
+        }
+
+        btn.classList.add('is-firing');
+        setTimeout(() => btn.classList.remove('is-firing'), 180);
+        dispatchStreamDeckMacro(tile);
+      });
+    });
+  }
+
+  async function dispatchStreamDeckMacro(tile) {
+    const base = state.baseUrl || (window.location.origin.startsWith('http') ? window.location.origin : '');
+    if (deckStatusSub) deckStatusSub.textContent = `Sent: ${tile.label}`;
+    showToast(`Stream Deck · ${tile.label}`);
+    if (!base) return;
+    try {
+      await fetch(`${base}/api/macro_action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: tile.action, label: tile.label, source: 'mobile_deck' }),
+      });
+    } catch (_) {}
+  }
+
+  if (tpModeTrackpadBtn) tpModeTrackpadBtn.addEventListener('click', () => { triggerHaptic(8); setTrackpadSubMode('trackpad'); });
+  if (tpModeDeckBtn) tpModeDeckBtn.addEventListener('click', () => { triggerHaptic(8); setTrackpadSubMode('deck'); });
+  if (deckTimerResetBtn) {
+    deckTimerResetBtn.addEventListener('click', () => {
+      triggerHaptic(8);
+      clearInterval(deckState.timerHandle);
+      deckState.timerRunning = false;
+      deckState.timerSeconds = 0;
+      renderStreamDeckGrid();
+      showToast('Presentation timer reset to 00:00');
+    });
+  }
+  if (deckCustomizeBtn) {
+    deckCustomizeBtn.addEventListener('click', () => {
+      triggerHaptic(8);
+      deckState.editMode = !deckState.editMode;
+      deckCustomizeBtn.setAttribute('aria-pressed', String(deckState.editMode));
+      deckCustomizeBtn.textContent = deckState.editMode ? 'Done' : 'Edit';
+      if (!deckState.editMode && deckEditCard) deckEditCard.hidden = true;
+      renderStreamDeckGrid();
+    });
+  }
+  if (deckEditSaveBtn) {
+    deckEditSaveBtn.addEventListener('click', () => {
+      if (deckState.editingIndex < 0 || !deckState.tiles[deckState.editingIndex]) return;
+      const nextLabel = (deckEditLabel?.value || '').trim().slice(0, 16) || deckState.tiles[deckState.editingIndex].label;
+      const nextAction = deckEditAction?.value || deckState.tiles[deckState.editingIndex].action;
+      deckState.tiles[deckState.editingIndex] = {
+        ...deckState.tiles[deckState.editingIndex],
+        label: nextLabel,
+        action: nextAction,
+        sub: nextAction.replace(/_/g, ' '),
+      };
+      saveDeckTiles();
+      if (deckEditCard) deckEditCard.hidden = true;
+      renderStreamDeckGrid();
+      showToast(`Saved tile "${nextLabel}"`);
+    });
+  }
+  if (deckResetDefaultsBtn) {
+    deckResetDefaultsBtn.addEventListener('click', () => {
+      deckState.tiles = DEFAULT_DECK_TILES.map((t) => ({ ...t }));
+      saveDeckTiles();
+      if (deckEditCard) deckEditCard.hidden = true;
+      renderStreamDeckGrid();
+      showToast('Stream Deck reset to defaults');
+    });
+  }
+
+  // Non-blocking adaptive entry greeting toast (fires quietly after layout settles)
+  setTimeout(showMobileEntryGreeting, wantSplash ? 1400 : 650);
 })();
 </script>
 </body>

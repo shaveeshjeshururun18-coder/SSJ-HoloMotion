@@ -6,11 +6,16 @@
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
-    "build": "node --check server.mjs",
+    "build": "esbuild src/components/LatencyMonitorChart.jsx --bundle --format=esm --minify --define:process.env.NODE_ENV=\\\"production\\\" --outfile=assets/latency-monitor-chart.bundle.js && esbuild src/components/CreatorShortsLab.jsx --bundle --format=esm --minify --define:process.env.NODE_ENV=\\\"production\\\" --outfile=assets/creator-shorts-lab.bundle.js && node -e \"const fs=require('fs');if(fs.existsSync('AirCommander/SSJ_HoloMotion_Studio.html'))fs.copyFileSync('AirCommander/SSJ_HoloMotion_Studio.html','SSJ_HoloMotion_Studio.html')\" && node --check server.mjs",
     "lint": "node --check server.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "three": "^0.187.0",
     "ws": "^8.23.1"
   }
 }

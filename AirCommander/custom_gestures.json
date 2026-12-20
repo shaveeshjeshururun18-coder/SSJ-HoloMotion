@@ -1,0 +1,40 @@
+[
+  {
+    "id": "cg_1797081981409",
+    "name": "Victory Burst",
+    "action": "explode",
+    "hotkey": "Custom Hold",
+    "signature": [
+      1.57,
+      2.14,
+      2.16,
+      0.78,
+      0.76,
+      0.9,
+      1.25,
+      0.24,
+      1,
+      0.22
+    ],
+    "createdAt": 1797081981409
+  },
+  {
+    "id": "cg_1797082199736",
+    "name": "Victory Burst",
+    "action": "explode",
+    "hotkey": "Custom Hold",
+    "signature": [
+      1.57,
+      2.14,
+      2.16,
+      0.78,
+      0.76,
+      0.9,
+      1.25,
+      0.24,
+      1,
+      0.22
+    ],
+    "createdAt": 1797082199736
+  }
+]

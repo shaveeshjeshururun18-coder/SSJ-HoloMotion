@@ -24,9 +24,13 @@ if hasattr(sys.stdout, 'reconfigure'):
 import os
 os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
 
+import hashlib
+import re
+import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 import cv2
 import numpy as np
 try:
@@ -92,11 +96,26 @@ def _get_local_ips():
     return ips
 
 
+VISUAL_THEMES = (
+    "DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "BLACK_PANTHER", "CYBERPUNK",
+    "HARRY_POTTER", "FLASH", "BATMAN", "THOR", "SUPERMAN",
+)
+
 _pair_lock = threading.Lock()
 _pair_state = {
     "code": f"{secrets.randbelow(900000) + 100000}",
     "devices": [],
+    "attempts": {},  # client_ip -> list of failed monotonic timestamps
 }
+PAIR_MAX_FAILED_ATTEMPTS = 6
+PAIR_RATE_WINDOW_S = 60.0
+
+
+def _classify_transport(client_ip):
+    ip = str(client_ip or "").strip()
+    if ip in ("127.0.0.1", "::1", "localhost"):
+        return "USB ADB"
+    return "Wi-Fi LAN"
 
 
 def _get_pair_payload(regenerate=False):
@@ -120,20 +139,238 @@ def _get_pair_payload(regenerate=False):
     }
 
 
-def _verify_pair_code(req_code, client_ip="", device_name="Mobile Device"):
+def _verify_pair_code(req_code, client_ip="", device_name="Mobile Device", rtt_ms=None):
     cleaned = str(req_code or "").strip()
+    ip_key = str(client_ip or "unknown")
+    now_mono = time.monotonic()
     with _pair_lock:
-        if cleaned != _pair_state["code"]:
-            return False, None
+        recent_fails = [
+            ts for ts in _pair_state["attempts"].get(ip_key, [])
+            if (now_mono - ts) < PAIR_RATE_WINDOW_S
+        ]
+        if len(recent_fails) >= PAIR_MAX_FAILED_ATTEMPTS:
+            _pair_state["attempts"][ip_key] = recent_fails
+            return False, None, "RATE_LIMITED"
+
+        if not secrets.compare_digest(cleaned, str(_pair_state["code"])):
+            recent_fails.append(now_mono)
+            _pair_state["attempts"][ip_key] = recent_fails
+            return False, None, "INVALID_CODE"
+
+        _pair_state["attempts"].pop(ip_key, None)
         entry = {
-            "ip": client_ip or "unknown",
+            "ip": ip_key,
             "name": (device_name or "Mobile Device")[:40],
+            "transport": _classify_transport(ip_key),
+            "rtt_ms": rtt_ms,
             "paired_at": time.strftime("%H:%M:%S"),
         }
         _pair_state["devices"] = [
             d for d in _pair_state["devices"] if d.get("ip") != entry["ip"]
         ][-9:] + [entry]
-        return True, entry
+        _upsert_nearby_device({
+            "id": f"paired-{ip_key}",
+            "name": entry["name"],
+            "role": "mobile",
+            "platform": "Mobile Controller",
+            "ip": ip_key,
+            "host": ip_key,
+            "transport": entry["transport"],
+            "rtt_ms": rtt_ms,
+            "connected": True,
+            "approved": True,
+            "capabilities": ["air_camera", "trackpad", "desktop_view"],
+        }, client_ip=ip_key)
+        return True, entry, "OK"
+
+
+NEARBY_UDP_PORT = 8767
+NEARBY_TTL_MS = 50000
+_nearby_lock = threading.Lock()
+_nearby_devices = {}
+
+
+def _prune_nearby_locked(now_ms):
+    stale = [
+        k for k, v in _nearby_devices.items()
+        if not v.get("connected") and (now_ms - int(v.get("last_seen_ms", 0))) > NEARBY_TTL_MS
+    ]
+    for k in stale:
+        _nearby_devices.pop(k, None)
+
+
+def _upsert_nearby_device(payload, client_ip=""):
+    now_ms = int(time.time() * 1000)
+    ip_key = str(payload.get("ip") or client_ip or "127.0.0.1").strip()
+    dev_id = str(payload.get("device_id") or payload.get("id") or f"{payload.get('role', 'mobile')}-{ip_key}")[:64]
+    with _nearby_lock:
+        _prune_nearby_locked(now_ms)
+        prev = _nearby_devices.get(dev_id, {})
+        entry = {
+            "id": dev_id,
+            "name": str(payload.get("name") or prev.get("name") or "Nearby Mobile")[:64],
+            "role": "desktop" if payload.get("role") == "desktop" else "mobile",
+            "platform": str(payload.get("platform") or payload.get("os") or prev.get("platform") or "Mobile")[:48],
+            "ip": ip_key,
+            "host": str(payload.get("host") or prev.get("host") or ip_key)[:96],
+            "transport": str(payload.get("transport") or prev.get("transport") or _classify_transport(ip_key)),
+            "rtt_ms": payload.get("rtt_ms") if payload.get("rtt_ms") is not None else prev.get("rtt_ms"),
+            "resolution": str(payload.get("resolution") or prev.get("resolution") or "")[:32],
+            "capabilities": list(payload.get("capabilities") or prev.get("capabilities") or ["air_camera", "trackpad"])[:6],
+            "connected": bool(payload["connected"]) if "connected" in payload and payload["connected"] is not None else bool(prev.get("connected", False)),
+            "approved": bool(payload["approved"]) if "approved" in payload and payload["approved"] is not None else bool(prev.get("approved", False)),
+            "last_seen_ms": now_ms,
+        }
+        _nearby_devices[dev_id] = entry
+        return dict(entry)
+
+
+def _get_nearby_payload(include_adb=False):
+    now_ms = int(time.time() * 1000)
+    pair_info = _get_pair_payload(regenerate=False)
+    if include_adb:
+        try:
+            adb_res = discover_adb_usb_devices(auto_reverse=False, port=PORT)
+            for dev in adb_res.get("devices", []) or []:
+                serial = str(dev.get("serial") or "").strip()
+                if serial:
+                    _upsert_nearby_device({
+                        "id": f"adb-{serial}",
+                        "name": dev.get("model") or f"Android USB ({serial[:8]})",
+                        "role": "mobile",
+                        "platform": "Android USB ADB",
+                        "ip": "127.0.0.1",
+                        "host": f"127.0.0.1:{PORT}",
+                        "transport": "USB ADB",
+                        "capabilities": ["air_camera", "trackpad", "desktop_view"],
+                    }, client_ip="127.0.0.1")
+        except Exception:
+            pass
+    with _nearby_lock:
+        _prune_nearby_locked(now_ms)
+        devices = sorted(
+            [dict(v) for v in _nearby_devices.values()],
+            key=lambda d: (
+                0 if d.get("connected") else 1,
+                0 if d.get("approved") else 1,
+                d.get("rtt_ms") if isinstance(d.get("rtt_ms"), (int, float)) else 99999,
+                -int(d.get("last_seen_ms", 0)),
+            ),
+        )
+    raw_host = (socket.gethostname() or "").strip()
+    hostname = "SSJ HoloMotion Studio" if (not raw_host or raw_host.lower() == "localhost") else raw_host
+    sw, sh = (1920, 1080)
+    try:
+        sw, sh = _get_input_ctrl().get_screen_size()
+    except Exception:
+        pass
+    return {
+        "success": True,
+        "self_host": {
+            "name": hostname,
+            "os": f"{sys.platform}",
+            "host": pair_info["host"],
+            "ips": pair_info["ips"],
+            "port": PORT,
+            "resolution": f"{sw} x {sh}",
+            "pair_code": pair_info["code"],
+            "pair_url": pair_info["pair_url"],
+            "mobile_url": pair_info["mobile_url"],
+        },
+        "devices": devices,
+        "count": len(devices),
+        "pair_code": pair_info["code"],
+        "pair_url": pair_info["pair_url"],
+        "paired_devices": pair_info["paired_devices"],
+    }
+
+
+def _start_nearby_udp_beacon():
+    """Lightweight non-blocking UDP LAN discovery responder (never touches camera/cursor threads)."""
+    def _loop():
+        sock = None
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            except Exception:
+                pass
+            sock.settimeout(1.5)
+            sock.bind(("0.0.0.0", NEARBY_UDP_PORT))
+            while True:
+                try:
+                    raw, addr = sock.recvfrom(2048)
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                msg = raw.decode("utf-8", errors="ignore").strip()
+                if msg.startswith("SSJ_HOLOMOTION_DISCOVER"):
+                    ips = _get_local_ips()
+                    primary_ip = ips[0] if ips else "127.0.0.1"
+                    sw, sh = (1920, 1080)
+                    try:
+                        sw, sh = _get_input_ctrl().get_screen_size()
+                    except Exception:
+                        pass
+                    reply = json.dumps({
+                        "type": "SSJ_HOLOMOTION_HOST",
+                        "name": socket.gethostname() or "SSJ HoloMotion Studio",
+                        "os": "Windows PC" if sys.platform.startswith("win") else sys.platform,
+                        "ip": primary_ip,
+                        "port": PORT,
+                        "host": f"http://{primary_ip}:{PORT}",
+                        "resolution": f"{sw} x {sh}",
+                        "version": "3.3",
+                    }).encode("utf-8")
+                    try:
+                        sock.sendto(reply, addr)
+                    except Exception:
+                        pass
+                elif msg.startswith("SSJ_HOLOMOTION_MOBILE_ANNOUNCE:"):
+                    try:
+                        payload = json.loads(msg.split(":", 1)[1])
+                        if isinstance(payload, dict):
+                            _upsert_nearby_device(payload, client_ip=addr[0])
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+
+    t = threading.Thread(target=_loop, name="SSJNearbyBeacon", daemon=True)
+    t.start()
+    return t
+
+
+def _resolve_cors_origin(origin_header):
+    """Allow localhost, RFC1918 LAN origins, and Android WebView file/null origins."""
+    if not origin_header:
+        return None
+    origin = str(origin_header).strip()
+    if origin == "null" or origin.startswith("file://"):
+        return origin
+    try:
+        parsed = urllib.parse.urlparse(origin)
+        host = (parsed.hostname or "").lower()
+    except Exception:
+        return None
+    if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
+        return origin
+    if host.startswith(("10.", "192.168.", "169.254.")):
+        return origin
+    if host.startswith("172."):
+        parts = host.split(".")
+        if len(parts) == 4 and parts[1].isdigit() and 16 <= int(parts[1]) <= 31:
+            return origin
+    return None
+
 
 if getattr(sys, 'frozen', False):
     BASE_DIR = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
@@ -151,6 +388,8 @@ STUDIO_HTML_PATH = next((p for p in candidate_html_paths if os.path.exists(p)), 
 MOBILE_HTML_PATH = next(
     (
         p for p in (
+            os.path.join(os.path.dirname(BASE_DIR), "mobile_build", "mobile_controller.html"),
+            os.path.join(BASE_DIR, "mobile_controller.html"),
             os.path.join(BASE_DIR, "SSJ_HoloMotion_Mobile.html"),
             os.path.join(os.path.dirname(BASE_DIR), "SSJ_HoloMotion_Mobile.html"),
         )
@@ -167,6 +406,42 @@ candidate_model_paths = [
 MODEL_PATH = next((p for p in candidate_model_paths if os.path.exists(p)), candidate_model_paths[0])
 
 CAMERA_CONFIG_PATH = os.path.join(BASE_DIR, "camera_config.json")
+AIR_PAD_CONFIG_PATH = os.path.join(BASE_DIR, "air_pad_config.json")
+DEFAULT_AIR_PAD_BINDINGS = {
+    "1": "PLAY_PAUSE",
+    "2": "PREV_TRACK",
+    "3": "NEXT_TRACK",
+    "4": "VOL_DOWN",
+    "5": "VOL_UP",
+    "6": "CTRL+C",
+    "7": "CTRL+V",
+    "8": "CTRL+Z",
+    "9": "WIN+SHIFT+S",
+    "10": "WIN+D",
+}
+
+
+def load_air_pad_config():
+    bindings = dict(DEFAULT_AIR_PAD_BINDINGS)
+    if os.path.exists(AIR_PAD_CONFIG_PATH):
+        try:
+            with open(AIR_PAD_CONFIG_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                for k, v in data.items():
+                    if str(k) in bindings and isinstance(v, str) and v.strip():
+                        bindings[str(k)] = v.strip().upper()[:40]
+        except Exception:
+            pass
+    return bindings
+
+
+def save_air_pad_config(bindings):
+    try:
+        with open(AIR_PAD_CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(bindings, f, indent=2)
+    except Exception:
+        pass
 
 
 def load_camera_config():
@@ -390,10 +665,9 @@ class VideoCameraEngine:
     # fingertip tracking accurate while restoring headroom for Chrome and other
     # foreground apps to run without starving the cursor pipeline.
     MAX_INFER_WIDTH = 416
-    # The preview is informational; tracking and native cursor injection take
-    # priority.  Cap expensive HUD/JPEG work so a background preview cannot steal
-    # processing time from MediaPipe.
-    PREVIEW_MAX_FPS = 12.0
+    # The preview is decoupled from camera capture and 120 Hz cursor injection.
+    # Target 30 FPS HUD preview while idling whenever no MJPEG client is attached.
+    PREVIEW_MAX_FPS = 30.0
     HAND_HOLDOVER_S = 0.22
 
     def __init__(self, camera_idx=None):
@@ -488,18 +762,43 @@ class VideoCameraEngine:
         self.air_pad_enabled = False
         self.air_pad_synth = False
         self.air_pad_last_hit = ""
-        self.air_pad_bindings = {
-            "1": "PLAY_PAUSE",
-            "2": "PREV_TRACK",
-            "3": "NEXT_TRACK",
-            "4": "VOL_DOWN",
-            "5": "VOL_UP",
-            "6": "CTRL+C",
-            "7": "CTRL+V",
-            "8": "CTRL+Z",
-            "9": "WIN+SHIFT+S",
-            "10": "WIN+D",
+        self.air_pad_bindings = load_air_pad_config()
+
+        # Ergonomics & Smart-Assist Configuration (Pinch-Freeze, Relative Mode, Dwell, Safety Guard, Lighting Coach)
+        self.ergonomics_config = {
+            "contextMode": "standard",
+            "pinchFreeze": True,
+            "pinchFreezeMs": 130,
+            "trackingMode": "absolute",
+            "monitorTarget": "primary",
+            "dwellClick": False,
+            "dwellMs": 850,
+            "safetyGuard": True,
+            "inputPauseMs": 1500,
+            "wakeHoldMs": 320,
+            "lightingCoach": True,
+            "autoLowLightBoost": True,
         }
+        self.lighting_quality = {
+            "status": "optimal",
+            "severity": "ok",
+            "label": "Lighting Optimal",
+            "tip": "Clean illumination and hand distance for 60fps tracking.",
+            "recommendedGamma": 1.0,
+        }
+        self.custom_gestures = []
+        self.power_features_config = {
+            "twoHandZoom": True,
+            "windowSnap": True,
+            "wellnessEnabled": True,
+            "wellnessIntervalMin": 20,
+        }
+        self.last_macro_event = None
+        self._lighting_frame_counter = 0
+        self._hand_entered_monotonic = 0.0
+        self._dwell_anchor = None
+        self._dwell_started_at = 0.0
+        self._dwell_cooldown_until = 0.0
         self._prev_finger_states = {}
         self._air_pad_cooldowns = {}
         self.last_hotkey_times = {}
@@ -847,10 +1146,25 @@ class VideoCameraEngine:
         if self.is_paused or not self.mouse_control_enabled or not self.tracking_active:
             return ""
 
-        # Pre-pinch / pinch-pending anchor lock always protects click accuracy
+        # Safety Guard: suppress accidental clicks during initial hand-entry wake hold
+        if self.ergonomics_config.get("safetyGuard", True):
+            wake_s = max(0.0, float(self.ergonomics_config.get("wakeHoldMs", 320)) / 1000.0)
+            if wake_s > 0.0 and self._hand_entered_monotonic > 0.0 and (time.perf_counter() - self._hand_entered_monotonic) < wake_s:
+                if raw_action != "ANCHOR_LOCK" and custom_action not in ("NONE", "MOVE_CURSOR"):
+                    return f"{hand_role}: SAFETY GUARD"
+
+        # Pre-pinch / pinch-pending anchor lock protects click accuracy (Heisenberg anti-drift)
         if raw_action == "ANCHOR_LOCK":
-            self.input_ctrl.lock_anchor(0.08)
-            return f"{hand_role}: ANCHOR LOCK"
+            if self.ergonomics_config.get("pinchFreeze", True):
+                freeze_s = max(0.06, min(0.32, float(self.ergonomics_config.get("pinchFreezeMs", 130)) / 1000.0))
+                self.input_ctrl.lock_anchor(freeze_s)
+                return f"{hand_role}: PINCH-FREEZE"
+            return ""
+
+        # When Holo-Draw is active on the primary hand, PINCH_INDEX inks on the HUD
+        # rather than firing OS clicks/drags into background desktop windows.
+        if self.hud.holo_draw_enabled and hand_role == "RIGHT" and gesture in ("PINCH_INDEX", "DRAG"):
+            return "HOLO-DRAW: INKING"
 
         # Handle pinch-and-hold drag seamlessly even when PINCH_INDEX is bound to LEFT_CLICK
         if gesture == "DRAG" and custom_action == "NONE":
@@ -1135,6 +1449,8 @@ class VideoCameraEngine:
             right_up = sum(1 for v in (self.primary_hand_info.get("fingers") or {}).values() if v)
             self.finger_count_total = left_up + right_up
             self._process_air_pad_taps(now)
+            # Ingest Holo-Draw points at full vision FPS (decoupled from preview MJPEG clients)
+            self.hud.update_holo_annotation(primary_hand=primary, now_t=now)
 
             # 3. Dual-Hand Pinch-to-Zoom (Clean Ctrl+Wheel, integer steps)
             if dual_zoom_active:
@@ -1203,6 +1519,69 @@ class VideoCameraEngine:
                         # Holdover elapsed -> clean reset (no premature reset on 1-frame drop!)
                         self.cursor_active = False
                         self.cursor_pipeline.reset()
+
+            # Track hand-entry timestamp for Safety Guard wake-hold & periodic Lighting Coach telemetry
+            if landmarks_list:
+                if self.hand_count == 0:
+                    self._hand_entered_monotonic = now
+            else:
+                self._hand_entered_monotonic = 0.0
+
+            # Periodic Lighting & Distance Coach (every 15 frames — lightweight downsampled luma)
+            self._lighting_frame_counter += 1
+            if self.ergonomics_config.get("lightingCoach", True) and (self._lighting_frame_counter % 15 == 0) and frame is not None:
+                try:
+                    small = cv2.resize(frame, (64, 48), interpolation=cv2.INTER_AREA)
+                    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+                    avg_luma = float(np.mean(gray))
+                    std_luma = float(np.std(gray))
+                    clipped_ratio = float(np.mean(gray >= 245))
+                    if avg_luma < 56.0:
+                        rec_gamma = 1.8 if avg_luma < 34.0 else 1.45
+                        self.lighting_quality = {
+                            "status": "too_dark",
+                            "severity": "warn",
+                            "label": "Low Light",
+                            "tip": "Room is dim — Low-Light Boost active for steady hand lock.",
+                            "recommendedGamma": rec_gamma,
+                        }
+                        if self.ergonomics_config.get("autoLowLightBoost", True) and self.brightness_boost < rec_gamma:
+                            self.brightness_boost = min(2.0, rec_gamma)
+                    elif clipped_ratio > 0.34 and avg_luma > 165.0 and std_luma < 52.0:
+                        self.lighting_quality = {
+                            "status": "backlit",
+                            "severity": "warn",
+                            "label": "Backlit",
+                            "tip": "Strong light behind you — face your light source or tilt webcam slightly.",
+                            "recommendedGamma": 1.0,
+                        }
+                    else:
+                        self.lighting_quality = {
+                            "status": "optimal",
+                            "severity": "ok",
+                            "label": "Lighting Optimal",
+                            "tip": "Clean illumination and hand distance for 60fps tracking.",
+                            "recommendedGamma": 1.0,
+                        }
+                except Exception:
+                    pass
+
+            # Optional Accessibility Dwell-to-Click when hand holds pointer steady
+            if self.ergonomics_config.get("dwellClick", False) and self.cursor_active and not self.is_paused and self.mouse_control_enabled:
+                cx, cy = self.cursor_pos
+                if now >= self._dwell_cooldown_until:
+                    if self._dwell_anchor is None or math.hypot(cx - self._dwell_anchor[0], cy - self._dwell_anchor[1]) > 28.0:
+                        self._dwell_anchor = (cx, cy)
+                        self._dwell_started_at = now
+                    else:
+                        dwell_s = max(0.45, min(2.0, float(self.ergonomics_config.get("dwellMs", 850)) / 1000.0))
+                        if (now - self._dwell_started_at) >= dwell_s:
+                            self.input_ctrl.left_click()
+                            self._dwell_cooldown_until = now + 0.75
+                            self._dwell_anchor = None
+                            action_desc = "DWELL CLICK"
+            else:
+                self._dwell_anchor = None
 
             with self.state_lock:
                 self.latest_dual = dual
@@ -1549,7 +1928,7 @@ class VideoCameraEngine:
                 if self.ten_finger_mode and (secondary is not None or primary is not None):
                     self.hud.draw_ten_finger_overlay(frame, secondary=secondary, primary=primary)
 
-                self.hud.update_and_draw_holo_annotation(frame, primary_hand=primary)
+                self.hud.draw_holo_annotation(frame, primary_hand=primary)
 
                 self.hud.update_and_draw_sparks(frame, dt=max(0.005, min(dt, 0.1)))
 
@@ -1649,10 +2028,17 @@ class VideoCameraEngine:
             "air_pad_bindings": self.air_pad_bindings,
             "margin_x": round(self.margin_x, 3),
             "margin_y": round(self.margin_y, 3),
+            "ergonomics_config": dict(self.ergonomics_config),
+            "lighting_quality": dict(self.lighting_quality),
+            "custom_gestures": list(self.custom_gestures),
+            "power_features_config": dict(self.power_features_config),
+            "last_macro_event": dict(self.last_macro_event) if isinstance(self.last_macro_event, dict) else None,
             "primary_hand": self.primary_hand_info,
             "secondary_hand": self.secondary_hand_info,
             "gesture_mappings": gesture_config.config,
             "visual_theme": self.hud.visual_theme,
+            "theme_mode": getattr(self.hud, "theme_mode", "dark"),
+            "theme_accent": getattr(self.hud, "theme_accent", ""),
             "active_app": active_app,
         }
 
@@ -1713,6 +2099,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             vx, vy, vw, vh = ctrl.get_virtual_screen_bounds()
             pair_info = _get_pair_payload(regenerate=False)
             self._serve_json({
+                "name": socket.gethostname() or "SSJ HoloMotion Studio",
+                "os": "Windows PC" if sys.platform.startswith("win") else sys.platform,
                 "width": vw,
                 "height": vh,
                 "primary_width": sw,
@@ -1729,6 +2117,26 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     and (time.perf_counter() - getattr(camera_engine, "last_mobile_push_time", 0.0)) < 1.5
                 ),
             })
+        elif path == "/api/nearby_devices":
+            inc_adb = query.get("adb", ["1"])[0] in ("1", "true", "yes")
+            self._serve_json(_get_nearby_payload(include_adb=inc_adb))
+        elif path == "/api/nearby_invite":
+            dev_id = query.get("device_id", [""])[0].strip()
+            pair_info = _get_pair_payload(regenerate=False)
+            with _nearby_lock:
+                found = dict(_nearby_devices[dev_id]) if dev_id in _nearby_devices else None
+            if found and (found.get("approved") or found.get("connected")):
+                self._serve_json({
+                    "success": True,
+                    "approved": True,
+                    "connected": bool(found.get("connected")),
+                    "code": pair_info["code"],
+                    "host": pair_info["host"],
+                    "pair_url": pair_info["pair_url"],
+                    "device": found,
+                })
+            else:
+                self._serve_json({"success": True, "approved": False, "connected": False})
         elif path == "/api/pair_code":
             regen = query.get("new", ["0"])[0] in ("1", "true", "yes")
             self._serve_json(_get_pair_payload(regenerate=regen))
@@ -1736,16 +2144,18 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             req_code = query.get("code", [""])[0]
             dev_name = query.get("name", ["Mobile Device"])[0]
             client_ip = self.client_address[0] if self.client_address else ""
-            ok, entry = _verify_pair_code(req_code, client_ip=client_ip, device_name=dev_name)
+            ok, entry, reason = _verify_pair_code(req_code, client_ip=client_ip, device_name=dev_name)
             if ok:
                 info = _get_pair_payload(regenerate=False)
                 self._serve_json({"success": True, "device": entry, **info})
+            elif reason == "RATE_LIMITED":
+                self._serve_json({"success": False, "error": "Too many attempts. Try again in 60 seconds."}, status_code=429)
             else:
-                self._serve_json({"success": False, "error": "Invalid pair code"})
+                self._serve_json({"success": False, "error": "Invalid pair code"}, status_code=401)
         elif path == "/pair":
             req_code = query.get("code", [""])[0]
             client_ip = self.client_address[0] if self.client_address else ""
-            ok, _ = _verify_pair_code(req_code, client_ip=client_ip, device_name="Mobile Browser")
+            ok, _, _ = _verify_pair_code(req_code, client_ip=client_ip, device_name="Mobile Browser")
             if ok:
                 info = _get_pair_payload(regenerate=False)
                 self.send_response(302)
@@ -1796,6 +2206,31 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             else:
                 self._serve_json(camera_engine.get_status())
 
+        elif path == "/api/ergonomics_config":
+            cfg = dict(camera_engine.ergonomics_config) if camera_engine is not None else {}
+            lq = dict(camera_engine.lighting_quality) if camera_engine is not None else {}
+            self._serve_json({"success": True, "ergonomics_config": cfg, "lighting_quality": lq})
+
+        elif path == "/api/custom_gestures":
+            items = list(camera_engine.custom_gestures) if camera_engine is not None else []
+            self._serve_json({"success": True, "custom_gestures": items})
+
+        elif path == "/api/power_features_config":
+            pcfg = dict(camera_engine.power_features_config) if camera_engine is not None else {}
+            self._serve_json({"success": True, "power_features_config": pcfg})
+
+        elif path == "/api/profile_bundle":
+            bundle = {
+                "schemaVersion": 1,
+                "profileName": str(query.get("name", ["SSJ HoloMotion Profile"])[0])[:64],
+                "exportedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "ergonomicsConfig": dict(camera_engine.ergonomics_config) if camera_engine is not None else {},
+                "gestureMappings": gesture_config.config,
+                "customGestures": list(camera_engine.custom_gestures) if camera_engine is not None else [],
+                "wellnessIntervalMin": int(camera_engine.power_features_config.get("wellnessIntervalMin", 20)) if camera_engine is not None else 20,
+            }
+            self._serve_json({"success": True, "bundle": bundle})
+
         elif path == "/api/toggle_tracking":
             if camera_engine is not None:
                 camera_engine.tracking_active = not camera_engine.tracking_active
@@ -1832,28 +2267,31 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 self._serve_json({"success": False, "mirror_feed": True})
 
         elif path == "/api/toggle_visual_theme":
-            themes = (
-                "DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "BLACK_PANTHER", "CYBERPUNK",
-                "HARRY_POTTER", "FLASH", "BATMAN", "THOR", "SUPERMAN",
-            )
             if camera_engine is not None:
                 cur = getattr(camera_engine.hud, "visual_theme", "DOCTOR_STRANGE")
-                idx = themes.index(cur) if cur in themes else 0
-                camera_engine.hud.visual_theme = themes[(idx + 1) % len(themes)]
+                idx = VISUAL_THEMES.index(cur) if cur in VISUAL_THEMES else 0
+                camera_engine.hud.visual_theme = VISUAL_THEMES[(idx + 1) % len(VISUAL_THEMES)]
                 self._serve_json({"success": True, "visual_theme": camera_engine.hud.visual_theme})
             else:
                 self._serve_json({"success": False, "visual_theme": "DOCTOR_STRANGE"})
 
         elif path == "/api/set_visual_theme":
-            themes = (
-                "DOCTOR_STRANGE", "SPIDER_MAN", "IRON_MAN", "BLACK_PANTHER", "CYBERPUNK",
-                "HARRY_POTTER", "FLASH", "BATMAN", "THOR", "SUPERMAN",
-            )
             req_theme = str(query.get("theme", ["DOCTOR_STRANGE"])[0]).upper().strip()
-            resolved = req_theme if req_theme in themes else "DOCTOR_STRANGE"
+            req_mode = str(query.get("mode", [""])[0]).lower().strip()
+            req_accent = str(query.get("accent", [""])[0]).strip()[:24]
+            resolved = req_theme if req_theme in VISUAL_THEMES else "DOCTOR_STRANGE"
             if camera_engine is not None:
                 camera_engine.hud.visual_theme = resolved
-                self._serve_json({"success": True, "visual_theme": camera_engine.hud.visual_theme})
+                if req_mode in ("dark", "light", "oled", "auto"):
+                    camera_engine.hud.theme_mode = req_mode
+                if req_accent:
+                    camera_engine.hud.theme_accent = req_accent
+                self._serve_json({
+                    "success": True,
+                    "visual_theme": camera_engine.hud.visual_theme,
+                    "theme_mode": getattr(camera_engine.hud, "theme_mode", "dark"),
+                    "theme_accent": getattr(camera_engine.hud, "theme_accent", ""),
+                })
             else:
                 self._serve_json({"success": False, "visual_theme": resolved})
 
@@ -1895,22 +2333,41 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             active = camera_engine.camera_idx if camera_engine else load_camera_config().get("camera_idx", 0)
             cfg = load_camera_config()
             usb_info = discover_adb_usb_devices(auto_reverse=False, port=PORT)
+
+            def _product_img_for(dev_name, dev_type):
+                hay = f"{dev_name or ''} {dev_type or ''}".lower()
+                if any(k in hay for k in ("iphone", "ios", "continuity", "epoccam")):
+                    return "/assets/devices/device_iphone_mobile.jpg"
+                if any(k in hay for k in ("canon", "eos", "nikon", "fujifilm", "lumix", "panasonic", "blackmagic", "cam link", "camlink", "capture", "hdmi", "gopro", "dji", "osmo", "dslr", "mirrorless", "cinema", "avermedia", "alpha", "zv-")) or ("sony" in hay and "xperia" not in hay):
+                    return "/assets/devices/device_dslr_cinema.jpg"
+                if dev_type == "virtual" or any(k in hay for k in ("droidcam", "iriun", "obs", "ndi", "camo", "ivcam", "virtual", "ipad", "tablet", "rtsp://", "http://", "https://")):
+                    return "/assets/devices/device_virtual_studio.jpg"
+                if dev_type in ("mobile", "usb_phone", "adb") or any(k in hay for k in ("android", "samsung", "galaxy", "pixel", "oneplus", "xiaomi", "redmi", "poco", "vivo", "oppo", "realme", "motorola", "xperia", "mobile", "phone")):
+                    return "/assets/devices/device_android_phone.jpg"
+                if any(k in hay for k in ("logitech", "brio", "c920", "c922", "c930", "streamcam", "razer", "kiyo", "elgato", "facecam", "insta360", "obsbot", "anker", "lifecam", "jabra", "external", "4k")):
+                    return "/assets/devices/device_usb_webcam.jpg"
+                if any(k in hay for k in ("integrated", "built-in", "builtin", "internal", "facetime", "user facing", "truevision", "hp ", "dell", "lenovo", "thinkpad", "asus", "acer", "surface", "macbook", "camera 0")):
+                    return "/assets/devices/device_laptop_camera.jpg"
+                return "/assets/devices/device_usb_webcam.jpg"
+
             devices = []
             for c in cams:
                 c_idx = c.get("idx")
                 c_name = c.get("name", f"Camera {c_idx}")
                 is_active = str(active) == str(c_idx)
                 is_virtual = bool(c.get("is_virtual") or is_virtual_camera_name(c_name))
+                d_type = "virtual" if is_virtual else "webcam"
                 devices.append({
                     "id": f"cam_{c_idx}",
                     "idx": c_idx,
                     "name": c_name,
-                    "type": "virtual" if is_virtual else "webcam",
+                    "type": d_type,
                     "active": is_active,
                     "status": "LIVE" if is_active else "READY",
                     "fps": round(float(getattr(camera_engine, "fps", 30.0)), 1) if (is_active and camera_engine) else None,
                     "image_url": "/video_feed" if is_active else f"/api/device_snapshot?idx={c_idx}",
                     "snapshot_url": f"/api/device_snapshot?idx={c_idx}",
+                    "product_image": _product_img_for(c_name, d_type),
                 })
             mobile_active = bool(
                 camera_engine is not None
@@ -1919,22 +2376,29 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             is_network_active = isinstance(active, str) and active.lower().startswith(("http://", "https://", "rtsp://"))
             if mobile_active or is_network_active:
                 stream_target = active if is_network_active else "mobile_stream"
+                stream_name = "Mobile / IP Camera Stream" if not is_network_active else f"Mobile Stream ({active})"
                 devices.append({
                     "id": "mobile_stream",
                     "idx": stream_target,
-                    "name": "📱 Mobile / IP Camera Stream" if not is_network_active else f"📱 Mobile Stream ({active})",
+                    "name": stream_name,
                     "type": "mobile",
                     "active": True,
                     "status": "LIVE",
                     "fps": round(float(getattr(camera_engine, "fps", 30.0)), 1) if camera_engine else None,
                     "image_url": "/video_feed",
                     "snapshot_url": f"/api/device_snapshot?idx={urllib.parse.quote(str(stream_target), safe='')}",
+                    "product_image": _product_img_for(stream_name, "mobile"),
                 })
+            usb_devices = []
+            for u in usb_info.get("devices", []):
+                u_copy = dict(u)
+                u_copy["product_image"] = _product_img_for(u_copy.get("model") or u_copy.get("serial"), "usb_phone")
+                usb_devices.append(u_copy)
             self._serve_json({
                 "success": True,
                 "active": active,
                 "devices": devices,
-                "usb_phones": usb_info.get("devices", []),
+                "usb_phones": usb_devices,
                 "adb_available": usb_info.get("adb_available", False),
                 "mobile_camera_active": mobile_active,
                 "config": cfg,
@@ -1947,11 +2411,232 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             try:
                 self.send_response(200)
                 self.send_header("Content-Type", "image/jpeg")
-                self.send_header("Access-Control-Allow-Origin", "*")
+                self._send_cors_headers()
                 self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
                 self.send_header("Content-Length", str(len(jpeg_bytes)))
                 self.end_headers()
                 self.wfile.write(jpeg_bytes)
+            except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, OSError):
+                pass
+
+        elif path == "/api/device_product_photo":
+            raw_model = (query.get("model", [""])[0] or "")[:140]
+            dev_type = (query.get("type", [""])[0] or "")[:32]
+            meta_only = query.get("meta", ["0"])[0] == "1"
+
+            def _studio_fallback_rel(name_s, type_s):
+                hay = f"{name_s} {type_s}".lower()
+                if any(k in hay for k in ("iphone", "ios", "continuity", "epoccam")):
+                    return "assets/devices/device_iphone_mobile.jpg"
+                if any(k in hay for k in ("canon", "eos", "nikon", "fujifilm", "lumix", "panasonic", "blackmagic", "cam link", "camlink", "capture", "hdmi", "gopro", "dji", "osmo", "dslr", "mirrorless", "cinema", "avermedia", "alpha", "zv-")) or ("sony" in hay and "xperia" not in hay):
+                    return "assets/devices/device_dslr_cinema.jpg"
+                if type_s == "virtual" or any(k in hay for k in ("droidcam", "iriun", "obs", "ndi", "camo", "ivcam", "virtual", "ipad", "tablet", "rtsp://", "http://", "https://")):
+                    return "assets/devices/device_virtual_studio.jpg"
+                if type_s in ("mobile", "usb_phone", "adb") or any(k in hay for k in ("android", "samsung", "galaxy", "pixel", "oneplus", "xiaomi", "redmi", "poco", "vivo", "oppo", "realme", "motorola", "xperia", "mobile", "phone")):
+                    return "assets/devices/device_android_phone.jpg"
+                if any(k in hay for k in ("logitech", "brio", "c920", "c922", "c930", "streamcam", "razer", "kiyo", "elgato", "facecam", "insta360", "obsbot", "anker", "lifecam", "jabra", "external", "4k")):
+                    return "assets/devices/device_usb_webcam.jpg"
+                if any(k in hay for k in ("integrated", "built-in", "builtin", "internal", "facetime", "user facing", "truevision", "hp ", "dell", "lenovo", "thinkpad", "asus", "acer", "surface", "macbook", "camera 0")):
+                    return "assets/devices/device_laptop_camera.jpg"
+                return "assets/devices/device_usb_webcam.jpg"
+
+            aliases = [
+                (r"\b046d:082d\b", "Logitech HD Pro Webcam C920"),
+                (r"\b046d:085c\b", "Logitech C922 Pro Stream Webcam"),
+                (r"\b046d:085e\b", "Logitech Brio 4K"),
+                (r"\bsm-s938[a-z0-9]*\b", "Samsung Galaxy S25 Ultra"),
+                (r"\bsm-s928[a-z0-9]*\b", "Samsung Galaxy S24 Ultra"),
+                (r"\bsm-s918[a-z0-9]*\b", "Samsung Galaxy S23 Ultra"),
+                (r"\bcph258[0-9]\b", "OnePlus 12"),
+            ]
+            clean_q = re.sub(r"[\x00-\x1f\x7f<>\"{}|\\^`\[\]]+", " ", raw_model).strip()
+            for pat, repl in aliases:
+                if re.search(pat, clean_q, re.IGNORECASE):
+                    clean_q = repl
+                    break
+            clean_q = re.sub(r"\([0-9a-f]{4}:[0-9a-f]{4}\)", " ", clean_q, flags=re.IGNORECASE)
+            clean_q = re.sub(r"\s+", " ", clean_q).strip()[:120]
+
+            generic_re = re.compile(
+                r"^(camera\s*\d*(\s*\((browser|host|primary|external|default)[^)]*\))?|"
+                r"(integrated|built[\s-]?in|internal|usb|hd|fhd|host|browser)\s*(web)?cam(era)?(\s*\d*)?|"
+                r"usb\s*video(\s*device)?|hd\s*user\s*facing|mobile\s*/?\s*ip\s*camera\s*stream|"
+                r"android\s*usb\s*device|obs\s*virtual\s*camera|droidcam\s*source\s*\d*|iriun\s*webcam)$",
+                re.IGNORECASE,
+            )
+            tokens = [t for t in clean_q.split() if len(t) >= 2]
+            is_specific = bool(clean_q and len(clean_q) >= 3 and not generic_re.match(clean_q) and (len(tokens) >= 2 or re.search(r"[a-z]+\d+|\d+[a-z]+", clean_q, re.I)))
+
+            allowed_hosts = {"upload.wikimedia.org", "thumb.wikimedia.org", "live.staticflickr.com", "farm66.staticflickr.com", "images.pexels.com", "cdn.stocksnap.io"}
+            allowed_mimes = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
+            reject_re = re.compile(r"\.(svg|pdf|ogg|webm|mp4|tif|gif)$|^(list|comparison|history|timeline)\s+of\b|\b(logo|wordmark|icon|flag|map|diagram|screenshot|headquarters|building|box\s*art|teardown)\b", re.I)
+
+            cache_dir = os.path.join(tempfile.gettempdir(), "ssj_holomotion_device_photos")
+            os.makedirs(cache_dir, exist_ok=True)
+            q_hash = hashlib.sha256(clean_q.lower().encode("utf-8")).hexdigest()[:24]
+            bin_path = os.path.abspath(os.path.join(cache_dir, f"{q_hash}.bin"))
+            meta_path = os.path.abspath(os.path.join(cache_dir, f"{q_hash}.json"))
+            safe_prefix = os.path.abspath(cache_dir) + os.sep
+
+            img_bytes = None
+            img_mime = "image/jpeg"
+            photo_source = "studio-fallback"
+            matched_title = clean_q
+
+            if is_specific and bin_path.startswith(safe_prefix) and meta_path.startswith(safe_prefix):
+                if os.path.isfile(bin_path) and os.path.isfile(meta_path):
+                    try:
+                        with open(meta_path, "r", encoding="utf-8") as mf:
+                            m = json.load(mf)
+                        if (time.time() - float(m.get("ts", 0))) < 7 * 86400:
+                            with open(bin_path, "rb") as bf:
+                                img_bytes = bf.read()
+                            img_mime = m.get("mime", "image/jpeg")
+                            photo_source = m.get("source", "exact-model:cache")
+                            matched_title = m.get("title", clean_q)
+                    except Exception:
+                        img_bytes = None
+
+                if img_bytes is None:
+                    enc_q = urllib.parse.quote(clean_q)
+                    headers = {"User-Agent": "SSJ-HoloMotion/1.0 (hardware-device-catalog)"}
+                    candidates = []
+                    for prov, api_url in (
+                        ("wikimedia_commons", f"https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch={enc_q}&gsrlimit=6&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=720&format=json"),
+                        ("wikipedia", f"https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch={enc_q}&gsrlimit=4&prop=pageimages&pithumbsize=720&format=json"),
+                    ):
+                        try:
+                            req = urllib.request.Request(api_url, headers=headers)
+                            with urllib.request.urlopen(req, timeout=4.5) as resp:
+                                payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                            pages = (payload.get("query") or {}).get("pages") or {}
+                            for pg in pages.values():
+                                if prov == "wikimedia_commons":
+                                    info = (pg.get("imageinfo") or [{}])[0]
+                                    u = info.get("thumburl") or info.get("url") or ""
+                                    candidates.append((prov, pg.get("title", ""), u, info.get("mime", "")))
+                                else:
+                                    th = pg.get("thumbnail") or {}
+                                    u = th.get("source") or ""
+                                    if u:
+                                        candidates.append((prov, pg.get("title", ""), u, ""))
+                        except Exception:
+                            pass
+
+                    q_toks = [t.lower() for t in clean_q.split() if len(t) >= 2 or t.isdigit()]
+                    num_toks = [t for t in q_toks if any(ch.isdigit() for ch in t)]
+
+                    def _pick_best(cands):
+                        best_c = None
+                        best_sc = -1
+                        for prov, title, url, mime in cands:
+                            parsed = urllib.parse.urlparse(url)
+                            if parsed.scheme != "https" or (parsed.hostname or "").lower() not in allowed_hosts:
+                                continue
+                            if mime and mime.split(";")[0].strip().lower() not in allowed_mimes:
+                                continue
+                            if reject_re.search(title) or reject_re.search(url):
+                                continue
+                            hay = f"{title} {urllib.parse.unquote(url)}".lower()
+                            hits = sum(1 for t in q_toks if t in hay)
+                            num_hits = sum(1 for t in num_toks if t in hay)
+                            if hits == 0 or (num_toks and num_hits == 0):
+                                continue
+                            if len(q_toks) >= 2 and hits / len(q_toks) < 0.5:
+                                continue
+                            sc = int((hits / max(1, len(q_toks))) * 60) + num_hits * 18 + (14 if prov == "wikipedia" else 10)
+                            if re.search(r"\(\s*[2-9]\d*\s*\)", title) or re.search(r"\(\s*[2-9]\d*\s*\)", urllib.parse.unquote(url)):
+                                sc -= 22
+                            if re.search(r"\b(exposed\s+sensor|memory\s+card\s+slots|rear\s+view|tripod\s+mount|unboxing)\b", hay):
+                                sc -= 12
+                            if re.search(r"\b(front|phone|model|webcam|mark\s+iv)\b", hay):
+                                sc += 10
+                            if sc > best_sc:
+                                best_sc = sc
+                                best_c = (prov, title, url)
+                        return best_c
+
+                    best_cand = _pick_best(candidates)
+                    if not best_cand:
+                        try:
+                            ov_req = urllib.request.Request(
+                                f"https://api.openverse.org/v1/images/?q={enc_q}&page_size=6&mature=false",
+                                headers=headers,
+                            )
+                            with urllib.request.urlopen(ov_req, timeout=4.5) as resp:
+                                ov_payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                            ov_cands = [
+                                ("openverse", str(r.get("title", "")), str(r.get("url") or r.get("thumbnail") or ""), "")
+                                for r in (ov_payload.get("results") or [])
+                                if isinstance(r, dict) and (r.get("url") or r.get("thumbnail"))
+                            ]
+                            best_cand = _pick_best(ov_cands)
+                        except Exception:
+                            pass
+
+                    if best_cand:
+                        class _AllowlistRedirectHandler(urllib.request.HTTPRedirectHandler):
+                            def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+                                p = urllib.parse.urlparse(newurl)
+                                if p.scheme != "https" or (p.hostname or "").lower() not in allowed_hosts:
+                                    raise urllib.error.URLError("Disallowed redirect host")
+                                return super().redirect_request(req, fp, code, msg, hdrs, newurl)
+
+                        try:
+                            opener = urllib.request.build_opener(_AllowlistRedirectHandler())
+                            req = urllib.request.Request(best_cand[2], headers=headers)
+                            with opener.open(req, timeout=6.0) as resp:
+                                final_host = (urllib.parse.urlparse(resp.geturl()).hostname or "").lower()
+                                ct = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                                if final_host in allowed_hosts and ct in allowed_mimes:
+                                    data_b = resp.read(3 * 1024 * 1024 + 1)
+                                    if 1024 <= len(data_b) <= 3 * 1024 * 1024:
+                                        img_bytes = data_b
+                                        img_mime = "image/jpeg" if ct == "image/jpg" else ct
+                                        photo_source = f"exact-model:{best_cand[0]}"
+                                        matched_title = best_cand[1]
+                                        with open(bin_path, "wb") as bf:
+                                            bf.write(img_bytes)
+                                        with open(meta_path, "w", encoding="utf-8") as mf:
+                                            json.dump({"ts": time.time(), "mime": img_mime, "source": photo_source, "title": matched_title}, mf)
+                        except Exception:
+                            img_bytes = None
+
+            fallback_rel = _studio_fallback_rel(raw_model, dev_type)
+            if meta_only:
+                self._serve_json({
+                    "success": True,
+                    "found": img_bytes is not None,
+                    "query": clean_q,
+                    "source": photo_source,
+                    "title": matched_title,
+                    "photo_url": f"/api/device_product_photo?model={urllib.parse.quote(raw_model)}&type={urllib.parse.quote(dev_type)}" if img_bytes is not None else f"/{fallback_rel}",
+                    "fallback_url": f"/{fallback_rel}",
+                })
+                return
+
+            if img_bytes is None:
+                for root in (os.path.dirname(BASE_DIR), BASE_DIR):
+                    fp = os.path.join(root, fallback_rel)
+                    if os.path.isfile(fp):
+                        with open(fp, "rb") as f:
+                            img_bytes = f.read()
+                        img_mime = "image/jpeg"
+                        break
+
+            if img_bytes is None:
+                self.send_error(404, "Product image unavailable")
+                return
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", img_mime)
+                self._send_cors_headers()
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("X-Product-Photo-Source", photo_source)
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("Content-Length", str(len(img_bytes)))
+                self.end_headers()
+                self.wfile.write(img_bytes)
             except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, OSError):
                 pass
 
@@ -2006,9 +2691,10 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
         elif path == "/api/set_air_pad_binding":
             finger = str(query.get("finger", ["1"])[0]).strip()
-            combo = str(query.get("combo", [""])[0]).strip().upper()
+            combo = str(query.get("combo", [""])[0]).strip().upper()[:40]
             if camera_engine is not None and finger in camera_engine.air_pad_bindings and combo:
                 camera_engine.air_pad_bindings[finger] = combo
+                save_air_pad_config(camera_engine.air_pad_bindings)
                 self._serve_json({"success": True, "finger": finger, "combo": combo})
             else:
                 self._serve_json({"success": False})
@@ -2039,24 +2725,37 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                         camera_engine.margin_x = max(0.05, min(0.32, float(query["margin_x"][0])))
                     if "margin_y" in query:
                         camera_engine.margin_y = max(0.05, min(0.32, float(query["margin_y"][0])))
-                    f2d = getattr(camera_engine.cursor_pipeline, "filter_2d", None)
-                    if f2d is not None:
-                        if "min_cutoff" in query and hasattr(f2d, "min_cutoff"):
-                            f2d.min_cutoff = max(0.2, min(4.0, float(query["min_cutoff"][0])))
-                        if "beta" in query and hasattr(f2d, "beta"):
-                            f2d.beta = max(0.0, min(1.5, float(query["beta"][0])))
-                    if "deadzone" in query and hasattr(camera_engine.cursor_pipeline, "deadzone"):
-                        camera_engine.cursor_pipeline.deadzone = max(0.0, min(0.02, float(query["deadzone"][0])))
+                    with camera_engine.cursor_lock:
+                        f2d = getattr(camera_engine.cursor_pipeline, "filter_2d", None)
+                        if f2d is not None:
+                            mc = max(0.2, min(4.0, float(query["min_cutoff"][0]))) if "min_cutoff" in query else None
+                            bt = max(0.0, min(15.0, float(query["beta"][0]))) if "beta" in query else None
+                            if mc is not None or bt is not None:
+                                if hasattr(f2d, "set_params"):
+                                    f2d.set_params(min_cutoff=mc, beta=bt)
+                                else:
+                                    if mc is not None:
+                                        f2d.min_cutoff = mc
+                                    if bt is not None:
+                                        f2d.beta = bt
+                        if "deadzone" in query:
+                            dz = max(0.0, min(0.02, float(query["deadzone"][0])))
+                            camera_engine.cursor_pipeline.deadzone = dz
+                            if hasattr(camera_engine.cursor_pipeline, "velocity_curve"):
+                                camera_engine.cursor_pipeline.velocity_curve.deadzone = dz
                     self._serve_json({
                         "success": True,
                         "sensitivity": round(camera_engine.sensitivity, 2),
                         "margin_x": round(camera_engine.margin_x, 3),
                         "margin_y": round(camera_engine.margin_y, 3),
+                        "min_cutoff": round(getattr(camera_engine.cursor_pipeline.filter_2d, "min_cutoff", 0.95), 3),
+                        "beta": round(getattr(camera_engine.cursor_pipeline.filter_2d, "beta", 10.5), 3),
+                        "deadzone": round(getattr(camera_engine.cursor_pipeline.velocity_curve, "deadzone", 0.0024), 5),
                     })
                 except Exception as exc:
-                    self._serve_json({"success": False, "error": str(exc)})
+                    self._serve_json({"success": False, "error": str(exc)}, status_code=400)
             else:
-                self._serve_json({"success": False, "error": "Camera engine not ready"})
+                self._serve_json({"success": False, "error": "Camera engine not ready"}, status_code=503)
 
         elif path == "/api/get_gesture_mappings":
             self._serve_json(gesture_config.get_schema())
@@ -2120,12 +2819,28 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404, "File Not Found")
 
+    def _send_cors_headers(self):
+        origin = _resolve_cors_origin(self.headers.get("Origin"))
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
     def do_OPTIONS(self):
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self._send_cors_headers()
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
+
+    def do_DELETE(self):
+        parsed = urllib.parse.urlparse(self.path)
+        query = urllib.parse.parse_qs(parsed.query)
+        if parsed.path == "/api/custom_gestures" and camera_engine is not None:
+            target_id = str(query.get("id", [""])[0]).strip()
+            camera_engine.custom_gestures = [g for g in camera_engine.custom_gestures if g.get("id") != target_id]
+            self._serve_json({"success": True, "custom_gestures": list(camera_engine.custom_gestures)})
+            return
+        self._serve_json({"success": False, "error": "Not found"}, status_code=404)
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -2134,7 +2849,277 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except Exception:
             length = 0
-        body = self.rfile.read(length) if length > 0 else b""
+        body = self.rfile.read(min(max(0, length), 4 * 1024 * 1024)) if length > 0 else b""
+
+        if path == "/api/set_visual_theme":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            raw_theme = str(data.get("theme") or data.get("visual_theme") or "DOCTOR_STRANGE").upper().strip()
+            resolved = raw_theme if raw_theme in VISUAL_THEMES else "DOCTOR_STRANGE"
+            req_mode = str(data.get("mode") or "").lower().strip()
+            req_accent = str(data.get("accent") or "").strip()[:24]
+            if camera_engine is not None:
+                camera_engine.hud.visual_theme = resolved
+                if req_mode in ("dark", "light", "oled", "auto"):
+                    camera_engine.hud.theme_mode = req_mode
+                if req_accent:
+                    camera_engine.hud.theme_accent = req_accent
+                self._serve_json({
+                    "success": True,
+                    "visual_theme": camera_engine.hud.visual_theme,
+                    "theme_mode": getattr(camera_engine.hud, "theme_mode", "dark"),
+                    "theme_accent": getattr(camera_engine.hud, "theme_accent", ""),
+                })
+            else:
+                self._serve_json({"success": False, "visual_theme": resolved})
+            return
+
+        if path == "/api/ergonomics_config":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            if camera_engine is not None and isinstance(data, dict):
+                cfg = camera_engine.ergonomics_config
+                if data.get("contextMode") in ("standard", "presentation", "media", "accessibility"):
+                    cfg["contextMode"] = data["contextMode"]
+                if data.get("applyContextMode") in ("standard", "presentation", "media", "accessibility"):
+                    cfg["contextMode"] = data["applyContextMode"]
+                if data.get("trackingMode") in ("absolute", "relative"):
+                    cfg["trackingMode"] = data["trackingMode"]
+                if data.get("monitorTarget") in ("primary", "all", "display_2"):
+                    cfg["monitorTarget"] = data["monitorTarget"]
+                for bkey in ("pinchFreeze", "dwellClick", "safetyGuard", "lightingCoach", "autoLowLightBoost"):
+                    if isinstance(data.get(bkey), bool):
+                        cfg[bkey] = data[bkey]
+                for nkey, lo, hi in (("pinchFreezeMs", 60, 320), ("dwellMs", 450, 2000), ("inputPauseMs", 400, 4000), ("wakeHoldMs", 0, 1200)):
+                    if nkey in data:
+                        try:
+                            cfg[nkey] = int(max(lo, min(hi, float(data[nkey]))))
+                        except Exception:
+                            pass
+                self._serve_json({"success": True, "ergonomics_config": dict(cfg), "lighting_quality": dict(camera_engine.lighting_quality)})
+            else:
+                self._serve_json({"success": False, "ergonomics_config": {}})
+            return
+
+        if path == "/api/custom_gestures":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            if camera_engine is not None and isinstance(data, dict):
+                if data.get("deleteId"):
+                    del_id = str(data.get("deleteId"))
+                    camera_engine.custom_gestures = [g for g in camera_engine.custom_gestures if g.get("id") != del_id]
+                    self._serve_json({"success": True, "custom_gestures": list(camera_engine.custom_gestures)})
+                    return
+                sig = data.get("signature")
+                if not isinstance(sig, list) or len(sig) != 10:
+                    self._serve_json({"success": False, "error": "Signature of 10 numbers required"}, status_code=400)
+                    return
+                rec = {
+                    "id": str(data.get("id") or f"cg_{int(time.time() * 1000)}")[:48],
+                    "name": str(data.get("name") or "Custom Pose")[:40],
+                    "action": str(data.get("action") or "PLAY_PAUSE")[:40],
+                    "hotkey": str(data.get("hotkey") or "")[:24],
+                    "signature": [round(float(v), 4) for v in sig],
+                }
+                camera_engine.custom_gestures = [g for g in camera_engine.custom_gestures if g.get("id") != rec["id"]][-23:] + [rec]
+                self._serve_json({"success": True, "gesture": rec, "custom_gestures": list(camera_engine.custom_gestures)})
+            else:
+                self._serve_json({"success": False, "custom_gestures": []})
+            return
+
+        if path == "/api/macro_action":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            action = str(data.get("action") or "").strip()[:48]
+            if not action:
+                self._serve_json({"success": False, "error": "Missing action"}, status_code=400)
+                return
+            event = {
+                "id": int(time.time() * 1000),
+                "action": action,
+                "label": str(data.get("label") or action)[:48],
+                "source": str(data.get("source") or "studio")[:24],
+                "text": str(data.get("text") or "")[:240],
+                "timestampMs": int(time.time() * 1000),
+            }
+            if camera_engine is not None:
+                camera_engine.last_macro_event = event
+            try:
+                if HAS_PYAUTOGUI:
+                    hotkey_map = {
+                        "copy": ("ctrl", "c"),
+                        "paste": ("ctrl", "v"),
+                        "undo": ("ctrl", "z"),
+                        "screenshot": ("win", "shift", "s"),
+                        "desktop": ("win", "d"),
+                        "alttab": ("alt", "tab"),
+                        "win_left": ("win", "left"),
+                        "win_right": ("win", "right"),
+                        "win_up": ("win", "up"),
+                        "mute_mic": ("volumemute",),
+                        "vol_up": ("volumeup",),
+                        "vol_down": ("volumedown",),
+                        "play_pause": ("playpause",),
+                        "next_slide": ("right",),
+                        "prev_slide": ("left",),
+                    }
+                    if action == "type_text" and event["text"]:
+                        pyautogui.write(event["text"], interval=0.01)
+                    elif action in hotkey_map:
+                        keys = hotkey_map[action]
+                        if len(keys) == 1:
+                            pyautogui.press(keys[0])
+                        else:
+                            pyautogui.hotkey(*keys)
+            except Exception:
+                pass
+            self._serve_json({"success": True, "event": event})
+            return
+
+        if path == "/api/power_features_config":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            if camera_engine is not None and isinstance(data, dict):
+                pcfg = camera_engine.power_features_config
+                for bkey in ("twoHandZoom", "windowSnap", "wellnessEnabled"):
+                    if isinstance(data.get(bkey), bool):
+                        pcfg[bkey] = data[bkey]
+                if "wellnessIntervalMin" in data:
+                    try:
+                        pcfg["wellnessIntervalMin"] = int(max(5, min(60, float(data["wellnessIntervalMin"]))))
+                    except Exception:
+                        pass
+                self._serve_json({"success": True, "power_features_config": dict(pcfg)})
+            else:
+                self._serve_json({"success": False, "power_features_config": {}})
+            return
+
+        if path == "/api/profile_bundle":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            if camera_engine is not None and isinstance(data, dict):
+                erg = data.get("ergonomicsConfig")
+                if isinstance(erg, dict):
+                    camera_engine.ergonomics_config.update({k: v for k, v in erg.items() if k in camera_engine.ergonomics_config})
+                if isinstance(data.get("customGestures"), list):
+                    camera_engine.custom_gestures = [g for g in data["customGestures"] if isinstance(g, dict) and isinstance(g.get("signature"), list) and len(g["signature"]) == 10][:24]
+                if "wellnessIntervalMin" in data:
+                    try:
+                        camera_engine.power_features_config["wellnessIntervalMin"] = int(max(5, min(60, float(data["wellnessIntervalMin"]))))
+                    except Exception:
+                        pass
+                self._serve_json({"success": True, "profileName": str(data.get("profileName") or "Imported Profile")[:64]})
+            else:
+                self._serve_json({"success": False, "error": "Engine unavailable"}, status_code=503)
+            return
+
+        if path == "/api/verify_pair":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            client_ip = self.client_address[0] if self.client_address else ""
+            ok, entry, reason = _verify_pair_code(
+                data.get("code", ""),
+                client_ip=client_ip,
+                device_name=data.get("name", "Mobile Device"),
+                rtt_ms=data.get("rtt_ms"),
+            )
+            if ok:
+                info = _get_pair_payload(regenerate=False)
+                self._serve_json({"success": True, "device": entry, **info})
+            elif reason == "RATE_LIMITED":
+                self._serve_json({"success": False, "error": "Too many attempts. Try again in 60 seconds."}, status_code=429)
+            else:
+                self._serve_json({"success": False, "error": "Invalid pair code"}, status_code=401)
+            return
+
+        if path == "/api/nearby_announce":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            client_ip = self.client_address[0] if self.client_address else "127.0.0.1"
+            dev = _upsert_nearby_device(data, client_ip=client_ip)
+            pair_info = _get_pair_payload(regenerate=False)
+            self._serve_json({
+                "success": True,
+                "device": dev,
+                "approved": bool(dev.get("approved")),
+                "connected": bool(dev.get("connected")),
+                "pair_code": pair_info["code"] if dev.get("approved") else None,
+                "host": pair_info["host"],
+            })
+            return
+
+        if path == "/api/nearby_connect":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            dev_id = str(data.get("device_id") or data.get("id") or "").strip()
+            if not dev_id:
+                self._serve_json({"success": False, "error": "device_id is required"}, status_code=400)
+                return
+            data["device_id"] = dev_id
+            data["connected"] = True
+            data["approved"] = True
+            dev = _upsert_nearby_device(data, client_ip=data.get("ip", "127.0.0.1"))
+            with _pair_lock:
+                pair_entry = {
+                    "ip": dev.get("ip") or "127.0.0.1",
+                    "name": dev.get("name") or "Nearby Mobile",
+                    "transport": dev.get("transport") or "Wi-Fi LAN",
+                    "paired_at": time.strftime("%H:%M:%S"),
+                }
+                _pair_state["devices"] = [
+                    d for d in _pair_state["devices"] if d.get("ip") != pair_entry["ip"] or d.get("name") != pair_entry["name"]
+                ][-9:] + [pair_entry]
+            self._serve_json({"success": True, "device": dev, **_get_nearby_payload(include_adb=False)})
+            return
+
+        if path == "/api/nearby_disconnect":
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                self._serve_json({"success": False, "error": "Invalid JSON"}, status_code=400)
+                return
+            dev_id = str(data.get("device_id") or data.get("id") or "").strip()
+            removed = None
+            with _nearby_lock:
+                if dev_id in _nearby_devices:
+                    removed = dict(_nearby_devices[dev_id])
+                    _nearby_devices[dev_id]["connected"] = False
+                    _nearby_devices[dev_id]["approved"] = False
+            if removed:
+                with _pair_lock:
+                    _pair_state["devices"] = [
+                        d for d in _pair_state["devices"]
+                        if d.get("ip") != removed.get("ip") or d.get("name") != removed.get("name")
+                    ]
+            self._serve_json({"success": True, **_get_nearby_payload(include_adb=False)})
+            return
 
         if path == "/api/mobile_camera_frame":
             if camera_engine is None:
@@ -2209,7 +3194,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             size = os.path.getsize(MODEL_PATH)
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers()
             self.send_header("Content-Length", str(size))
             self.end_headers()
             return
@@ -2221,7 +3206,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 content = f.read()
             self.send_response(200)
             self.send_header("Content-Type", content_type)
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers()
             if content_type.startswith("text/html"):
                 self.send_header("Cache-Control", "no-store, must-revalidate")
             self.send_header("Content-Length", str(len(content)))
@@ -2235,12 +3220,12 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
-    def _serve_json(self, data):
+    def _serve_json(self, data, status_code=200):
         try:
             payload = json.dumps(data).encode("utf-8")
-            self.send_response(200)
+            self.send_response(status_code)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers()
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
@@ -2258,7 +3243,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers()
             self.send_header("Cache-Control", "no-cache, private, no-store, must-revalidate")
             self.send_header("Pragma", "no-cache")
             self.send_header("Expires", "0")
@@ -2322,7 +3307,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 pass
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers()
             self.send_header("Cache-Control", "no-cache, private, no-store, must-revalidate")
             self.send_header("Pragma", "no-cache")
             self.send_header("Expires", "0")
@@ -2399,6 +3384,7 @@ def start_server():
 
     cam_thread = threading.Thread(target=_init_camera_async, daemon=True)
     cam_thread.start()
+    _start_nearby_udp_beacon()
 
     print("="*65 + "\n")
 
